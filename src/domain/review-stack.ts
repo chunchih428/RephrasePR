@@ -1,0 +1,109 @@
+export type ReviewLevel = 'high' | 'low' | 'uncertain'
+export type ReviewStatus =
+  | 'senior-approved'
+  | 'needs-senior-review'
+  | 'agent-checked'
+  | 'agent-warning'
+
+export type DiffLineKind = 'context' | 'addition' | 'deletion'
+
+export interface DiffLine {
+  oldLine: number | null
+  newLine: number | null
+  kind: DiffLineKind
+  content: string
+}
+
+export interface ChangedFile {
+  path: string
+  additions: number
+  deletions: number
+  lines: DiffLine[]
+}
+
+export interface ReframedCommit {
+  id: string
+  sequence: number
+  title: string
+  purpose: string
+  orderingReason: string
+  level: ReviewLevel
+  classificationReason: string
+  risk: 'low' | 'medium' | 'high'
+  status: ReviewStatus
+  crossRoundState: 'added' | 'changed' | 'dependency-affected' | 'unchanged'
+  dependencies: string[]
+  reviewQuestions: string[]
+  files: ChangedFile[]
+  hasDirection: boolean
+  confidence: number
+}
+
+export interface ReviewRound {
+  id: string
+  headSha: string
+  baseSha: string
+  label: string
+  state: 'current' | 'historical'
+  changedUnits: number
+  reviewed: boolean
+}
+
+export interface StackRevision {
+  id: string
+  title: string
+  generator: string
+  createdAt: string
+  verifiedTree: boolean
+  commits: ReframedCommit[]
+}
+
+export interface PullRequestWorkspace {
+  repository: {
+    owner: string
+    name: string
+    visibility: 'private' | 'public'
+  }
+  pullRequest: {
+    number: number
+    title: string
+    author: string
+    state: 'open' | 'draft' | 'closed' | 'merged'
+    baseBranch: string
+    headBranch: string
+  }
+  rounds: ReviewRound[]
+  activeRoundId: string
+  activeStack: StackRevision
+}
+
+export interface ReviewProgress {
+  seniorApproved: number
+  seniorTotal: number
+  agentChecked: number
+  agentTotal: number
+  attention: number
+}
+
+export function getReviewProgress(commits: ReframedCommit[]): ReviewProgress {
+  const senior = commits.filter((commit) => commit.level !== 'low')
+  const agent = commits.filter((commit) => commit.level === 'low')
+
+  return {
+    seniorApproved: senior.filter((commit) => commit.status === 'senior-approved').length,
+    seniorTotal: senior.length,
+    agentChecked: agent.filter((commit) => commit.status === 'agent-checked').length,
+    agentTotal: agent.length,
+    attention: commits.filter(
+      (commit) =>
+        commit.status === 'needs-senior-review' || commit.status === 'agent-warning',
+    ).length,
+  }
+}
+
+export function getChangedLineCount(commit: ReframedCommit): number {
+  return commit.files.reduce(
+    (total, file) => total + file.additions + file.deletions,
+    0,
+  )
+}

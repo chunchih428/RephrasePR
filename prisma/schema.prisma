@@ -1,0 +1,168 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RepositoryVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum StackRevisionState {
+  DRAFT
+  VALIDATING
+  VERIFIED
+  INVALID
+}
+
+enum ReviewLevel {
+  HIGH
+  LOW
+  UNCERTAIN
+}
+
+enum ArtifactState {
+  QUARANTINED
+  READY
+  REJECTED
+  DELETED
+}
+
+enum BackgroundJobState {
+  QUEUED
+  LEASED
+  COMPLETED
+  FAILED
+}
+
+model Repository {
+  id             String               @id @default(cuid())
+  githubId       BigInt               @unique
+  owner          String
+  name           String
+  visibility     RepositoryVisibility
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  pullRequests   PullRequest[]
+  artifacts      Artifact[]
+  backgroundJobs BackgroundJob[]
+
+  @@unique([owner, name])
+}
+
+model PullRequest {
+  id            String        @id @default(cuid())
+  repositoryId  String
+  githubNumber  Int
+  title         String
+  state         String
+  latestHeadSha String
+  updatedAt     DateTime      @updatedAt
+  repository    Repository    @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  reviewRounds  ReviewRound[]
+
+  @@unique([repositoryId, githubNumber])
+}
+
+model ReviewRound {
+  id              String          @id @default(cuid())
+  pullRequestId   String
+  baseSha         String
+  originalHeadSha String
+  createdAt       DateTime        @default(now())
+  pullRequest     PullRequest     @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+  stackRevisions  StackRevision[]
+  activeStack     ActiveStack?
+
+  @@unique([pullRequestId, baseSha, originalHeadSha])
+  @@index([pullRequestId, createdAt])
+}
+
+model StackRevision {
+  id             String             @id @default(cuid())
+  reviewRoundId  String
+  revisionNumber Int
+  title          String
+  generator      String
+  state          StackRevisionState @default(DRAFT)
+  finalTreeSha   String?
+  publishedAt    DateTime?
+  createdAt      DateTime           @default(now())
+  reviewRound    ReviewRound        @relation(fields: [reviewRoundId], references: [id], onDelete: Cascade)
+  commits        ReframedCommit[]
+  activeForRound ActiveStack?
+
+  @@unique([reviewRoundId, revisionNumber])
+  @@index([reviewRoundId, state])
+}
+
+model ActiveStack {
+  reviewRoundId   String        @id
+  stackRevisionId String        @unique
+  selectedBy      String
+  selectedAt      DateTime      @default(now())
+  version         Int           @default(1)
+  reviewRound     ReviewRound   @relation(fields: [reviewRoundId], references: [id], onDelete: Cascade)
+  stackRevision   StackRevision @relation(fields: [stackRevisionId], references: [id], onDelete: Restrict)
+}
+
+model ReframedCommit {
+  id                   String        @id @default(cuid())
+  stackRevisionId      String
+  stableKey            String
+  sequence             Int
+  title                String
+  purpose              String
+  orderingReason       String
+  level                ReviewLevel
+  classificationReason String
+  risk                 String
+  patchArtifactId      String?
+  treeSha              String?
+  stackRevision        StackRevision @relation(fields: [stackRevisionId], references: [id], onDelete: Cascade)
+
+  @@unique([stackRevisionId, sequence])
+  @@unique([stackRevisionId, stableKey])
+}
+
+model Artifact {
+  id           String        @id @default(cuid())
+  repositoryId String
+  objectKey    String
+  checksum     String
+  mediaType    String
+  byteLength   BigInt
+  state        ArtifactState @default(QUARANTINED)
+  createdAt    DateTime      @default(now())
+  repository   Repository    @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+
+  @@unique([repositoryId, checksum, objectKey])
+  @@index([repositoryId, state])
+}
+
+model BackgroundJob {
+  id             String             @id @default(cuid())
+  repositoryId   String?
+  kind           String
+  state          BackgroundJobState @default(QUEUED)
+  payload        Json
+  idempotencyKey String
+  correlationId  String
+  availableAt    DateTime           @default(now())
+  leaseOwner     String?
+  leaseExpiresAt DateTime?
+  attempts       Int                @default(0)
+  lastErrorCode  String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+  repository     Repository?        @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+
+  @@unique([kind, idempotencyKey])
+  @@index([state, availableAt])
+  @@index([repositoryId, state])
+}

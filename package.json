@@ -1,0 +1,38 @@
+{
+  "name": "review-stack",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --webpack",
+    "build": "next build --webpack",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run lint && npm run typecheck && npm run test && npm run build",
+    "security:deps": "npm audit --audit-level=high",
+    "security:baseline": "vitest run src/security src/config/runtime-readiness.test.ts",
+    "security:check": "npm run security:deps && npm run security:baseline",
+    "release:check": "npm run check && npm run security:check"
+  },
+  "dependencies": {
+    "@primer/octicons-react": "19.38.0",
+    "@primer/primitives": "11.10.0",
+    "@primer/react": "38.40.0",
+    "next": "16.3.5",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-is": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/react-is": "^19.0.0",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.3.5",
+    "typescript": "6.0.3",
+    "vite": "7.3.6",
+    "vitest": "4.1.11"
+  }
+}
