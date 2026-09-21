@@ -11,12 +11,17 @@ import Link from 'next/link'
 import {usePathname} from 'next/navigation'
 import type {ReactNode} from 'react'
 
-import {fixtureWorkspaceHref} from '@/fixtures/workspace'
 import {Octicon} from '@/components/octicon'
+
+function parsePullRequestPath(pathname: string) {
+  const match = /^\/([^/]+)\/([^/]+)\/pulls\/(\d+)(?:\/|$)/.exec(pathname)
+  if (!match) return null
+  return {owner: match[1], repository: match[2], number: match[3]}
+}
 
 export function AppShell({children}: {children: ReactNode}) {
   const pathname = usePathname()
-  const isWorkspace = pathname.includes('/pulls/184')
+  const pullRequest = parsePullRequestPath(pathname)
 
   return (
     <div className="app-frame">
@@ -28,14 +33,18 @@ export function AppShell({children}: {children: ReactNode}) {
             </span>
             <span className="brand-name">Review Stack</span>
           </Link>
-          {isWorkspace ? (
+          {pullRequest ? (
             <nav className="header-breadcrumb" aria-label="Repository breadcrumb">
               <span>/</span>
-              <Link href="/repositories">octo-labs</Link>
+              <Link href="/repositories">{pullRequest.owner}</Link>
               <span>/</span>
-              <Link href="/octo-labs/checkout-platform/pulls">checkout-platform</Link>
+              <Link href={`/${pullRequest.owner}/${pullRequest.repository}/pulls`}>
+                {pullRequest.repository}
+              </Link>
               <span>/</span>
-              <Link href={fixtureWorkspaceHref}>#184</Link>
+              <Link href={`/${pullRequest.owner}/${pullRequest.repository}/pulls/${pullRequest.number}/overview`}>
+                #{pullRequest.number}
+              </Link>
             </nav>
           ) : null}
         </div>

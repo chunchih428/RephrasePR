@@ -335,7 +335,7 @@ export function PullRequestOverview({
                   <div className={styles.roundCardHeader}>
                     <div className={styles.roundTitleGroup}>
                       <div className={styles.roundSequenceBadge}>
-                        {`Round ${round.roundNumber}`}
+                        {round.roundNumber === undefined ? 'Review Round' : `Round ${round.roundNumber}`}
                       </div>
 
                       {/* Freshness Badge - Acceptance check: current & historical rounds are visually distinct */}

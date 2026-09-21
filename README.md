@@ -1,6 +1,6 @@
 # Review Stack
 
-Review Stack is a GitHub-connected review workspace that reorganizes a large pull request into a verified sequence of high-to-low review decisions. This repository implements the Slice 0 foundation and the local Slice 1 bundle-validation workflow from `Spec/07-implementation-plan.md`.
+Review Stack is a GitHub-connected review workspace that reorganizes a large pull request into a verified sequence of high-to-low review decisions. This repository implements the Slice 0 foundation, the local Slice 1 bundle-validation workflow, and the locally integrated Slice 2 read-only GitHub/immutable-round fixture boundary from `Spec/07-implementation-plan.md`.
 
 ## Run locally
 

@@ -15,6 +15,8 @@ Production-ready means the exact deployed commit has passed functional, security
 - Versioned `.reviewstack` JSON Schemas, checksum validation, and strict archive member/size/path/type limits.
 - Deterministic fixture Git bundle plus isolated local worker process, disabled hooks/config, ephemeral worktrees, sequential patch application, and exact final-tree verification.
 - Fail-closed publication: invalid archives, failed patches, and tree mismatches produce safe diagnostics and never become reviewable.
+- Versioned, read-only GitHub API contracts; deny-by-default identity/repository authorization ports; exact-SHA PR import; HMAC-verified and idempotent webhook ingestion; immutable Review Round fixture persistence; and adversarial authorization/replay/concurrency tests.
+- Fixture-driven GitHub repository, PR, and Review Round UI with explicit current/historical/stale/degraded/lost-access states and a DTO-to-view-model integration boundary.
 - Production and development-tool dependency audit gate.
 - Fail-closed runtime guard: the current build returns `503` when configured as `staging` or `production`.
 - CI and dependency update automation.
@@ -26,9 +28,9 @@ The application must not receive real private repository data or external produc
 
 | Area | Required state | Owning slice |
 | --- | --- | --- |
-| Authentication | Production identity provider, secure session lifecycle, CSRF protection, logout and revocation | Slice 2 |
-| Repository authorization | Current GitHub access checked on every source-bearing request and artifact grant | Slice 2 |
-| Secrets | Secret manager, rotation procedure, environment separation, no long-lived installation token storage | Slice 2 |
+| Authentication | Replace the tested Slice 2 fixture port with a production identity provider, secure session lifecycle, CSRF protection, logout and revocation | Slice 2 production adapter |
+| Repository authorization | Replace the tested deny-by-default fixture port with current GitHub access checks on every source-bearing request and artifact grant | Slice 2 production adapter |
+| Secrets | Secret manager, rotation procedure, environment separation, no long-lived installation token storage | Slice 2 production adapter |
 | Database | Production PostgreSQL adapter, migrations, backups, restore exercise, least-privilege role | Slices 1–2 |
 | Object storage | Private encrypted bucket, repository namespace isolation, short-lived signed access, retention deletion | Slice 1 |
 | Bundle ingestion | Replace the tested local quarantine adapter with encrypted durable storage; add edge rate/concurrency limits and retention deletion | Production hardening |

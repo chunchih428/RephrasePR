@@ -266,8 +266,12 @@ export function PullRequestsView({
                           <span>
                             into <code>{pr.baseBranch}</code> from <code>{pr.headBranch}</code>
                           </span>
-                          <span>·</span>
-                          <span>{pr.roundCount} {pr.roundCount === 1 ? 'round' : 'rounds'}</span>
+                          {pr.roundCount === undefined ? null : (
+                            <>
+                              <span>·</span>
+                              <span>{pr.roundCount} {pr.roundCount === 1 ? 'round' : 'rounds'}</span>
+                            </>
+                          )}
                           {pr.openDirectionsCount > 0 ? (
                             <>
                               <span>·</span>

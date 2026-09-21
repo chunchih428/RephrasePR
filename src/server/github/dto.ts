@@ -41,8 +41,14 @@ export function importResultDto(result: SynchronizePullRequestResult) {
       originalHeadSha: result.reviewRound.originalHeadSha,
       createdAt: result.reviewRound.createdAt,
       status:
-        result.pullRequest.latestReviewRoundId === result.reviewRound.id ? 'current' : 'historical',
+        result.pullRequest.latestReviewRoundId === result.reviewRound.id
+          ? ('current' as const)
+          : ('historical' as const),
     },
     roundCreated: result.roundCreated,
   }
 }
+
+export type GitHubRepositoryDto = ReturnType<typeof repositoryDto>
+export type GitHubPullRequestDto = ReturnType<typeof pullRequestDto>
+export type GitHubImportResultDto = ReturnType<typeof importResultDto>

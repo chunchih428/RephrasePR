@@ -33,7 +33,7 @@ export interface GitHubInstallation {
 }
 
 export interface GitHubRepository {
-  id: number
+  id: string | number
   owner: string
   name: string
   fullName: string
@@ -44,7 +44,7 @@ export interface GitHubRepository {
   activeReviewStackCount: number
   lastSyncedAt: string
   syncStatus: RepositorySyncStatus
-  installationId: number
+  installationId?: number
 }
 
 export interface GitHubPullRequestSummary {
@@ -58,8 +58,8 @@ export interface GitHubPullRequestSummary {
   headBranch: string
   baseSha: string
   headSha: string
-  roundCount: number
-  activeRoundId: string
+  roundCount?: number
+  activeRoundId?: string
   activeStackId?: string
   activeStackTitle?: string
   activeStackStatus: StackLifecycleStatus
@@ -71,13 +71,13 @@ export interface GitHubPullRequestSummary {
   agentTotal: number
   openDirectionsCount: number
   updatedAt: string
-  createdAt: string
+  createdAt?: string
   assignedToUser?: boolean
 }
 
 export interface ReviewRoundHistoryItem {
   id: string
-  roundNumber: number
+  roundNumber?: number
   headSha: string
   baseSha: string
   label: string
