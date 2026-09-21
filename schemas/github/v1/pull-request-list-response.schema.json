@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/github/v1/pull-request-list-response.schema.json",
+  "title": "Authorized GitHub pull request list response v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocolVersion", "repository", "pullRequests"],
+  "properties": {
+    "protocolVersion": {"const": "1.0"},
+    "repository": {"$ref": "repository.dto.schema.json"},
+    "pullRequests": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {"$ref": "pull-request.dto.schema.json"}
+    }
+  }
+}

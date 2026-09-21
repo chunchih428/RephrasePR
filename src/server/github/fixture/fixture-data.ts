@@ -1,0 +1,47 @@
+import type {FixtureIdentityEntry, FixtureRepositoryGrant} from '@/server/auth/fixture-auth'
+import type {GitHubPullRequestSnapshot} from '../types'
+import type {FixturePullRequestSequence} from './fixture-github-reader'
+
+export const FIXTURE_SESSION_TOKEN = 'fixture-session-reviewer'
+export const FIXTURE_WEBHOOK_SECRET = 'fixture-webhook-secret-change-me'
+
+export const fixtureRepository = Object.freeze({
+  githubRepositoryId: '424242',
+  installationId: '9001',
+  owner: 'octo-org',
+  name: 'payments-platform',
+  visibility: 'private' as const,
+})
+
+export const fixtureIdentityEntries: readonly FixtureIdentityEntry[] = [
+  {
+    token: FIXTURE_SESSION_TOKEN,
+    identity: {provider: 'github', providerUserId: '1001', login: 'fixture-reviewer'},
+  },
+]
+
+export const fixtureRepositoryGrants: readonly FixtureRepositoryGrant[] = [
+  {providerUserId: '1001', repository: fixtureRepository},
+]
+
+export const fixturePullRequest: GitHubPullRequestSnapshot = Object.freeze({
+  githubPullRequestId: '777001',
+  number: 128,
+  title: 'Separate payment authorization from capture',
+  authorLogin: 'fixture-author',
+  state: 'open' as const,
+  draft: false,
+  base: {
+    ref: 'main',
+    sha: '1111111111111111111111111111111111111111',
+  },
+  head: {
+    ref: 'feature/payment-lifecycle',
+    sha: '2222222222222222222222222222222222222222',
+  },
+  updatedAt: '2026-09-21T04:00:00.000Z',
+})
+
+export const fixturePullRequestSequences: readonly FixturePullRequestSequence[] = [
+  {repository: fixtureRepository, number: fixturePullRequest.number, snapshots: [fixturePullRequest]},
+]

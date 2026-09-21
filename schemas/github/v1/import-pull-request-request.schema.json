@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/github/v1/import-pull-request-request.schema.json",
+  "title": "Import GitHub pull request request v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["owner", "repository", "pullRequestNumber"],
+  "properties": {
+    "owner": {"type": "string", "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$"},
+    "repository": {"type": "string", "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9._-]{1,100}$"},
+    "pullRequestNumber": {"type": "integer", "minimum": 1, "maximum": 2147483647}
+  }
+}

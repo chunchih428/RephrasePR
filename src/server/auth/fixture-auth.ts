@@ -1,0 +1,91 @@
+import type {
+  GitHubIdentity,
+  GitHubIdentityPort,
+  RepositoryAccessDecision,
+  RepositoryAuthorizationPort,
+} from './contracts'
+import type {GitHubRepositoryRef, RepositoryLocator} from '@/server/github/types'
+import {repositoryKey} from '@/server/github/types'
+
+export interface FixtureIdentityEntry {
+  readonly token: string
+  readonly identity: GitHubIdentity
+}
+
+export interface FixtureRepositoryGrant {
+  readonly providerUserId: string
+  readonly repository: GitHubRepositoryRef
+  readonly status?: 'allowed' | 'denied' | 'unknown'
+}
+
+export class FixtureGitHubIdentityAdapter implements GitHubIdentityPort {
+  private readonly identities: ReadonlyMap<string, GitHubIdentity>
+
+  constructor(entries: readonly FixtureIdentityEntry[]) {
+    this.identities = new Map(entries.map((entry) => [entry.token, Object.freeze({...entry.identity})]))
+  }
+
+  async resolveBearerToken(token: string) {
+    return this.identities.get(token) ?? null
+  }
+}
+
+export class FixtureRepositoryAuthorizationAdapter implements RepositoryAuthorizationPort {
+  private readonly decisions = new Map<string, RepositoryAccessDecision[]>()
+
+  constructor(
+    grants: readonly FixtureRepositoryGrant[],
+    private readonly now: () => Date = () => new Date(),
+    decisionSequences: Readonly<Record<string, readonly RepositoryAccessDecision[]>> = {},
+  ) {
+    for (const grant of grants) {
+      const key = this.key(grant.providerUserId, grant.repository)
+      this.decisions.set(key, [
+        {
+          status: grant.status ?? 'allowed',
+          checkedAt: this.now().toISOString(),
+          repository: grant.status === 'allowed' || !grant.status ? grant.repository : undefined,
+        },
+      ])
+    }
+    for (const [key, values] of Object.entries(decisionSequences)) {
+      this.decisions.set(key, values.map((value) => ({...value})))
+    }
+  }
+
+  async checkRepositoryAccess(
+    identity: GitHubIdentity,
+    locator: RepositoryLocator,
+  ) {
+    const sequence = this.decisions.get(this.key(identity.providerUserId, locator))
+    if (!sequence?.length) {
+      return {status: 'unknown', checkedAt: this.now().toISOString()} as const
+    }
+    if (sequence.length === 1) return sequence[0]
+    return sequence.shift()!
+  }
+
+  async listAccessibleRepositories(identity: GitHubIdentity) {
+    const repositories: GitHubRepositoryRef[] = []
+    for (const [key, decisions] of this.decisions) {
+      if (!key.startsWith(`${identity.providerUserId}:`)) continue
+      const decision = decisions[0]
+      if (decision?.status === 'allowed' && decision.repository) {
+        repositories.push(decision.repository)
+      }
+    }
+    return {
+      status: 'allowed' as const,
+      checkedAt: this.now().toISOString(),
+      repositories,
+    }
+  }
+
+  private key(providerUserId: string, locator: RepositoryLocator) {
+    return `${providerUserId}:${repositoryKey(locator)}`
+  }
+}
+
+export function fixtureDecisionKey(providerUserId: string, locator: RepositoryLocator) {
+  return `${providerUserId}:${repositoryKey(locator)}`
+}

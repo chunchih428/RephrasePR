@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/github/v1/problem.schema.json",
+  "title": "Review Stack API problem v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["error"],
+  "properties": {
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": {
+          "enum": [
+            "AUTHENTICATION_REQUIRED",
+            "REPOSITORY_ACCESS_DENIED",
+            "PULL_REQUEST_NOT_FOUND",
+            "GITHUB_RATE_LIMITED",
+            "GITHUB_UNAVAILABLE",
+            "INVALID_REQUEST",
+            "REQUEST_BODY_TOO_LARGE",
+            "SNAPSHOT_CONFLICT",
+            "WEBHOOK_BODY_TOO_LARGE",
+            "WEBHOOK_DELIVERY_INVALID",
+            "WEBHOOK_DELIVERY_CONFLICT",
+            "WEBHOOK_EVENT_INVALID",
+            "WEBHOOK_SIGNATURE_INVALID",
+            "WEBHOOK_NOT_FOUND",
+            "FIXTURE_MODE_DISABLED",
+            "INTERNAL_ERROR"
+          ]
+        },
+        "message": {"type": "string", "minLength": 1, "maxLength": 1000},
+        "retryAt": {"type": "string", "format": "date-time"}
+      }
+    }
+  }
+}

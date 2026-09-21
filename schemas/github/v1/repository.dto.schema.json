@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/github/v1/repository.dto.schema.json",
+  "title": "Authorized GitHub repository DTO v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "owner", "name", "visibility"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^[1-9][0-9]{0,19}$"},
+    "owner": {"type": "string", "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$"},
+    "name": {"type": "string", "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9._-]{1,100}$"},
+    "visibility": {"enum": ["public", "private"]}
+  }
+}

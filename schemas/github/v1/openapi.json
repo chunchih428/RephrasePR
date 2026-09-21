@@ -1,0 +1,280 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Review Stack GitHub boundary",
+    "version": "1.0.0",
+    "description": "Read-only GitHub repository and pull-request synchronization for Slice 2. User-facing operations require authentication plus a current repository authorization decision. Unknown or denied authorization returns no repository, pull-request, round, or source metadata. No operation in this contract writes GitHub refs, contents, pull requests, reviews, merges, or checks. Every response is non-cacheable."
+  },
+  "servers": [{"url": "/", "description": "Current Review Stack deployment"}],
+  "tags": [
+    {"name": "GitHub", "description": "Authenticated, currently authorized, read-only GitHub views and import."},
+    {"name": "GitHub webhooks", "description": "Signed GitHub delivery ingestion. Signature verification uses the exact raw request bytes before JSON parsing."}
+  ],
+  "security": [{"bearerAuth": []}],
+  "paths": {
+    "/api/github/import-pr": {
+      "post": {
+        "operationId": "importGitHubPullRequest",
+        "tags": ["GitHub"],
+        "summary": "Import or refresh an authorized pull request without source-side effects",
+        "description": "Re-checks current repository access, reads one metadata/ref snapshot from GitHub, and creates or reuses the immutable Review Round for that observed PR/Base/Head tuple. A later snapshot creates another round and never rewrites the first.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {"schema": {"$ref": "./import-pull-request-request.schema.json"}}
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The authorized pull request and exact immutable round observed during import.",
+            "headers": {
+              "Cache-Control": {"$ref": "#/components/headers/NoStore"},
+              "X-Content-Type-Options": {"$ref": "#/components/headers/NoSniff"}
+            },
+            "content": {"application/json": {"schema": {"$ref": "./import-pull-request-response.schema.json"}}}
+          },
+          "201": {
+            "description": "The authorized pull request was imported and its exact immutable round was created.",
+            "headers": {
+              "Cache-Control": {"$ref": "#/components/headers/NoStore"},
+              "X-Content-Type-Options": {"$ref": "#/components/headers/NoSniff"}
+            },
+            "content": {"application/json": {"schema": {"$ref": "./import-pull-request-response.schema.json"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/AccessDenied"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "409": {"$ref": "#/components/responses/RefConflict"},
+          "413": {"$ref": "#/components/responses/PayloadTooLarge"},
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "503": {"$ref": "#/components/responses/GitHubUnavailable"}
+        }
+      }
+    },
+    "/api/github/repositories": {
+      "get": {
+        "operationId": "listAuthorizedGitHubRepositories",
+        "tags": ["GitHub"],
+        "summary": "List repositories that the current user may access now",
+        "description": "The server obtains a current or policy-TTL-bounded authorization result before including each repository. Cached private metadata is omitted when access is denied or unknown.",
+        "responses": {
+          "200": {
+            "description": "A page containing only currently authorized repositories.",
+            "headers": {
+              "Cache-Control": {"$ref": "#/components/headers/NoStore"},
+              "X-Content-Type-Options": {"$ref": "#/components/headers/NoSniff"}
+            },
+            "content": {"application/json": {"schema": {"$ref": "./repository-list-response.schema.json"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "503": {"$ref": "#/components/responses/GitHubUnavailable"}
+        }
+      }
+    },
+    "/api/github/repositories/{owner}/{repository}/pull-requests": {
+      "get": {
+        "operationId": "listAuthorizedGitHubPullRequests",
+        "tags": ["GitHub"],
+        "summary": "List pull requests after current repository authorization",
+        "description": "Authorization is checked before loading cached or remote private metadata. Denied or unknown authorization returns a problem without repository or pull-request fields.",
+        "parameters": [
+          {"$ref": "#/components/parameters/Owner"},
+          {"$ref": "#/components/parameters/Repository"}
+        ],
+        "responses": {
+          "200": {
+            "description": "An authorized repository and page of synchronized pull-request metadata.",
+            "headers": {
+              "Cache-Control": {"$ref": "#/components/headers/NoStore"},
+              "X-Content-Type-Options": {"$ref": "#/components/headers/NoSniff"}
+            },
+            "content": {"application/json": {"schema": {"$ref": "./pull-request-list-response.schema.json"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/Unauthenticated"},
+          "403": {"$ref": "#/components/responses/AccessDenied"},
+          "404": {"$ref": "#/components/responses/NotFound"},
+          "429": {"$ref": "#/components/responses/RateLimited"},
+          "503": {"$ref": "#/components/responses/GitHubUnavailable"}
+        }
+      }
+    },
+    "/api/webhooks/github": {
+      "post": {
+        "operationId": "acceptGitHubWebhook",
+        "tags": ["GitHub webhooks"],
+        "summary": "Verify and accept a GitHub webhook delivery through the persistence boundary",
+        "description": "The handler bounds the body, verifies X-Hub-Signature-256 against the exact raw bytes in constant time, hashes those bytes, then parses and projects only required fields. X-GitHub-Delivery is the idempotency key. Repeating the same delivery ID and payload hash returns duplicate=true; reusing an ID with different bytes returns WEBHOOK_DELIVERY_CONFLICT. Raw payloads and secrets are never logged or stored in relational rows. The local fixture adapter is memory-only and disabled outside local non-production execution; a production adapter must commit durable storage before returning 202.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "X-Hub-Signature-256",
+            "in": "header",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^sha256=[a-f0-9]{64}$"}
+          },
+          {
+            "name": "X-GitHub-Delivery",
+            "in": "header",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^[A-Za-z0-9-]{1,128}$"}
+          },
+          {
+            "name": "X-GitHub-Event",
+            "in": "header",
+            "required": true,
+            "schema": {"type": "string", "const": "pull_request"}
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "description": "Raw GitHub payload. GitHub fields not consumed by Review Stack are permitted here and discarded when producing the strict normalized envelope.",
+                "required": ["action", "installation", "repository", "pull_request"],
+                "properties": {
+                  "action": {"type": "string"},
+                  "installation": {
+                    "type": "object",
+                    "required": ["id"],
+                    "properties": {"id": {"type": "integer", "minimum": 1}}
+                  },
+                  "repository": {
+                    "type": "object",
+                    "required": ["id", "full_name"],
+                    "properties": {
+                      "id": {"type": "integer", "minimum": 1},
+                      "full_name": {"type": "string", "maxLength": 200}
+                    }
+                  },
+                  "pull_request": {
+                    "type": "object",
+                    "required": ["number", "base", "head"],
+                    "properties": {
+                      "number": {"type": "integer", "minimum": 1},
+                      "base": {"type": "object", "required": ["sha"], "properties": {"sha": {"type": "string"}}},
+                      "head": {"type": "object", "required": ["sha"], "properties": {"sha": {"type": "string"}}}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The delivery was committed by the configured persistence adapter or was an identical replay already recorded.",
+            "headers": {
+              "Cache-Control": {"$ref": "#/components/headers/NoStore"},
+              "X-Content-Type-Options": {"$ref": "#/components/headers/NoSniff"}
+            },
+            "content": {"application/json": {"schema": {"$ref": "./webhook-accepted-response.schema.json"}}}
+          },
+          "400": {"$ref": "#/components/responses/BadRequest"},
+          "401": {"$ref": "#/components/responses/InvalidWebhookSignature"},
+          "409": {"$ref": "#/components/responses/WebhookConflict"},
+          "413": {"$ref": "#/components/responses/PayloadTooLarge"},
+          "500": {"$ref": "#/components/responses/InternalError"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Fixture sessions use an explicit bearer credential. Authentication does not replace a fresh repository authorization decision."
+      }
+    },
+    "headers": {
+      "NoStore": {
+        "description": "Prevents storage of authorized metadata, webhook acknowledgements, and errors.",
+        "required": true,
+        "schema": {"type": "string", "const": "no-store, max-age=0"}
+      },
+      "NoSniff": {
+        "description": "Disables response MIME sniffing.",
+        "required": true,
+        "schema": {"type": "string", "const": "nosniff"}
+      }
+    },
+    "parameters": {
+      "Owner": {
+        "name": "owner",
+        "in": "path",
+        "required": true,
+        "schema": {"type": "string", "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$"}
+      },
+      "Repository": {
+        "name": "repository",
+        "in": "path",
+        "required": true,
+        "schema": {"type": "string", "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9._-]{1,100}$"}
+      }
+    },
+    "responses": {
+      "BadRequest": {"$ref": "#/components/responses/Problem400"},
+      "Unauthenticated": {"$ref": "#/components/responses/Problem401"},
+      "AccessDenied": {"$ref": "#/components/responses/Problem403"},
+      "NotFound": {"$ref": "#/components/responses/Problem404"},
+      "RefConflict": {"$ref": "#/components/responses/Problem409"},
+      "RateLimited": {"$ref": "#/components/responses/Problem429"},
+      "GitHubUnavailable": {"$ref": "#/components/responses/Problem503"},
+      "InvalidWebhookSignature": {"$ref": "#/components/responses/Problem401"},
+      "WebhookConflict": {"$ref": "#/components/responses/Problem409"},
+      "PayloadTooLarge": {"$ref": "#/components/responses/Problem413"},
+      "InternalError": {"$ref": "#/components/responses/Problem500"},
+      "Problem400": {
+        "description": "The request or required webhook headers are invalid.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/NoStore"}, "X-Content-Type-Options": {"$ref": "#/components/headers/NoSniff"}},
+        "content": {"application/json": {"schema": {"$ref": "./problem.schema.json"}}}
+      },
+      "Problem401": {
+        "description": "Authentication is required or the webhook signature is invalid. Details never echo credentials or signatures.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/NoStore"}, "X-Content-Type-Options": {"$ref": "#/components/headers/NoSniff"}},
+        "content": {"application/json": {"schema": {"$ref": "./problem.schema.json"}}}
+      },
+      "Problem403": {
+        "description": "Current repository authorization is denied or unknown. The body contains no repository, pull-request, round, source, discussion, or existence metadata.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/NoStore"}, "X-Content-Type-Options": {"$ref": "#/components/headers/NoSniff"}},
+        "content": {"application/json": {"schema": {"$ref": "./problem.schema.json"}}}
+      },
+      "Problem404": {
+        "description": "The authorized resource does not exist. Authorization is evaluated before returning resource-specific not-found information.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/NoStore"}, "X-Content-Type-Options": {"$ref": "#/components/headers/NoSniff"}},
+        "content": {"application/json": {"schema": {"$ref": "./problem.schema.json"}}}
+      },
+      "Problem409": {
+        "description": "GitHub returned conflicting snapshots for the same update time, or a delivery ID was reused for different bytes. Retry PR import; never retry a conflicting delivery ID with altered bytes.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/NoStore"}, "X-Content-Type-Options": {"$ref": "#/components/headers/NoSniff"}},
+        "content": {"application/json": {"schema": {"$ref": "./problem.schema.json"}}}
+      },
+      "Problem413": {
+        "description": "The webhook body exceeds the configured limit and was rejected before JSON parsing.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/NoStore"}, "X-Content-Type-Options": {"$ref": "#/components/headers/NoSniff"}},
+        "content": {"application/json": {"schema": {"$ref": "./problem.schema.json"}}}
+      },
+      "Problem429": {
+        "description": "The request is rate limited locally or by GitHub. The problem contains no private GitHub response body.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/NoStore"}, "X-Content-Type-Options": {"$ref": "#/components/headers/NoSniff"}},
+        "content": {"application/json": {"schema": {"$ref": "./problem.schema.json"}}}
+      },
+      "Problem500": {
+        "description": "An internal error occurred. The body and logs omit raw webhook bytes, source, tokens, signatures, and private metadata.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/NoStore"}, "X-Content-Type-Options": {"$ref": "#/components/headers/NoSniff"}},
+        "content": {"application/json": {"schema": {"$ref": "./problem.schema.json"}}}
+      },
+      "Problem503": {
+        "description": "GitHub authorization or metadata could not be refreshed. The server fails closed and does not return stale private data.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/NoStore"}, "X-Content-Type-Options": {"$ref": "#/components/headers/NoSniff"}},
+        "content": {"application/json": {"schema": {"$ref": "./problem.schema.json"}}}
+      }
+    }
+  }
+}

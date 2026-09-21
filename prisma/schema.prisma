@@ -47,45 +47,114 @@ enum ValidationAttemptState {
   INVALID
 }
 
+enum GitHubAccountType {
+  USER
+  ORGANIZATION
+}
+
+enum GitHubRepositorySelection {
+  ALL
+  SELECTED
+}
+
+enum PullRequestState {
+  OPEN
+  CLOSED
+  MERGED
+}
+
+enum GitHubWebhookDeliveryState {
+  RECEIVED
+  PROCESSING
+  COMPLETED
+  FAILED
+  IGNORED
+}
+
+model GitHubInstallation {
+  id                    String                    @id @default(cuid())
+  githubInstallationId  BigInt                    @unique
+  githubAccountId       BigInt
+  accountLogin          String
+  accountType           GitHubAccountType
+  repositorySelection   GitHubRepositorySelection
+  suspendedAt           DateTime?
+  disconnectedAt        DateTime?
+  lastSyncedAt          DateTime?
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
+  repositories          Repository[]
+  webhookDeliveries     GitHubWebhookDelivery[]
+
+  @@index([githubAccountId])
+  @@index([accountLogin])
+}
+
 model Repository {
-  id             String               @id @default(cuid())
-  githubId       BigInt               @unique
-  owner          String
-  name           String
-  visibility     RepositoryVisibility
-  createdAt      DateTime             @default(now())
-  updatedAt      DateTime             @updatedAt
-  pullRequests   PullRequest[]
-  artifacts      Artifact[]
-  backgroundJobs BackgroundJob[]
+  id                 String                         @id @default(cuid())
+  installationId     String
+  githubId           BigInt                         @unique
+  githubNodeId       String                         @unique
+  owner              String
+  name               String
+  visibility         RepositoryVisibility
+  defaultBranch      String
+  archived           Boolean                        @default(false)
+  lastSyncedAt       DateTime?
+  createdAt          DateTime                       @default(now())
+  updatedAt          DateTime                       @updatedAt
+  installation       GitHubInstallation             @relation(fields: [installationId], references: [id], onDelete: Restrict)
+  pullRequests       PullRequest[]
+  webhookDeliveries  GitHubWebhookDelivery[]
+  artifacts          Artifact[]
+  backgroundJobs     BackgroundJob[]
   validationAttempts ReviewStackValidationAttempt[]
 
   @@unique([owner, name])
+  @@index([installationId])
 }
 
 model PullRequest {
-  id            String        @id @default(cuid())
-  repositoryId  String
-  githubNumber  Int
-  title         String
-  state         String
-  latestHeadSha String
-  updatedAt     DateTime      @updatedAt
-  repository    Repository    @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
-  reviewRounds  ReviewRound[]
+  id                      String           @id @default(cuid())
+  repositoryId            String
+  githubId                BigInt           @unique
+  githubNodeId            String           @unique
+  githubNumber            Int
+  title                   String
+  authorLogin             String
+  state                   PullRequestState
+  isDraft                 Boolean          @default(false)
+  baseRefName             String
+  latestBaseSha           String
+  headRefName             String
+  latestHeadSha           String
+  headRepositoryGithubId  BigInt?
+  headRepositoryOwner     String?
+  headRepositoryName      String?
+  githubCreatedAt         DateTime
+  githubUpdatedAt         DateTime
+  lastSyncedAt            DateTime
+  closedAt                DateTime?
+  mergedAt                DateTime?
+  createdAt               DateTime         @default(now())
+  updatedAt               DateTime         @updatedAt
+  repository              Repository       @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  reviewRounds            ReviewRound[]
 
   @@unique([repositoryId, githubNumber])
+  @@index([repositoryId, state, githubUpdatedAt])
 }
 
 model ReviewRound {
-  id              String          @id @default(cuid())
-  pullRequestId   String
-  baseSha         String
-  originalHeadSha String
-  createdAt       DateTime        @default(now())
-  pullRequest     PullRequest     @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
-  stackRevisions  StackRevision[]
-  activeStack     ActiveStack?
+  id                 String                         @id @default(cuid())
+  pullRequestId      String
+  baseSha            String
+  originalHeadSha    String
+  createdAt          DateTime                       @default(now())
+  pullRequest        PullRequest                    @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+  stackRevisions     StackRevision[]
+  activeStack        ActiveStack?
+  webhookDeliveries  GitHubWebhookDelivery[]
   validationAttempts ReviewStackValidationAttempt[]
 
   @@unique([pullRequestId, baseSha, originalHeadSha])
@@ -212,4 +281,34 @@ model BackgroundJob {
   @@unique([kind, idempotencyKey])
   @@index([state, availableAt])
   @@index([repositoryId, state])
+}
+
+model GitHubWebhookDelivery {
+  id                String                     @id @default(cuid())
+  githubDeliveryId  String                     @unique
+  installationId    String?
+  repositoryId      String?
+  reviewRoundId     String?
+  pullRequestNumber Int?
+  eventName         String
+  action            String?
+  payloadSha256     String
+  payloadReference  String?
+  state             GitHubWebhookDeliveryState @default(RECEIVED)
+  attemptCount      Int                        @default(0)
+  lastErrorCode     String?
+  receivedAt        DateTime                   @default(now())
+  processingAt      DateTime?
+  processedAt       DateTime?
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+  installation      GitHubInstallation?        @relation(fields: [installationId], references: [id], onDelete: SetNull)
+  repository        Repository?                @relation(fields: [repositoryId], references: [id], onDelete: SetNull)
+  reviewRound       ReviewRound?               @relation(fields: [reviewRoundId], references: [id], onDelete: SetNull)
+
+  @@index([state, receivedAt])
+  @@index([installationId, receivedAt])
+  @@index([repositoryId, receivedAt])
+  @@index([repositoryId, pullRequestNumber])
+  @@index([reviewRoundId])
 }
