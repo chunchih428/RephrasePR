@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/reviewstack/v1/manifest.schema.json",
+  "title": "Review Stack bundle manifest v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocolVersion",
+    "kind",
+    "repository",
+    "pullRequestNumber",
+    "baseSha",
+    "originalHeadSha",
+    "resultPath",
+    "members"
+  ],
+  "properties": {
+    "protocolVersion": {"const": "1.0"},
+    "kind": {"const": "review-stack"},
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["owner", "name"],
+      "properties": {
+        "owner": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,100}$"},
+        "name": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,100}$"}
+      }
+    },
+    "pullRequestNumber": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+    "baseSha": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+    "originalHeadSha": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+    "resultPath": {"const": "agent-result.json"},
+    "members": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 34,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "sha256", "byteLength"],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^(agent-result\\.json|commits/[0-9]{3}\\.patch)$",
+            "maxLength": 128
+          },
+          "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "byteLength": {"type": "integer", "minimum": 1, "maximum": 8388608}
+        }
+      }
+    }
+  }
+}

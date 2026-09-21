@@ -49,6 +49,7 @@ type QueueMode = 'all' | 'senior' | 'mine'
 const statusCopy: Record<ReviewStatus, string> = {
   'senior-approved': 'Senior approved',
   'needs-senior-review': 'Needs senior review',
+  'needs-agent-check': 'Needs agent check',
   'agent-checked': 'Agent checked',
   'agent-warning': 'Agent warning',
 }
@@ -154,6 +155,7 @@ function FileTree({
 }
 
 function DiffViewer({file}: {file: ChangedFile}) {
+  const [layout, setLayout] = useState<'unified' | 'split'>('unified')
   const fallbackLines = [
     {oldLine: 1, newLine: 1, kind: 'context' as const, content: '// Diff preview is available in Slice 1.'},
     {oldLine: 2, newLine: 2, kind: 'context' as const, content: '// The fixture preserves file-level change totals for layout testing.'},
@@ -173,25 +175,60 @@ function DiffViewer({file}: {file: ChangedFile}) {
             <span className="deletions">−{file.deletions}</span>
           </span>
           <div className="segmented compact" aria-label="Diff layout">
-            <button type="button" className="active">Unified</button>
-            <button type="button">Split</button>
+            <button
+              type="button"
+              className={layout === 'unified' ? 'active' : ''}
+              onClick={() => setLayout('unified')}
+            >
+              Unified
+            </button>
+            <button
+              type="button"
+              className={layout === 'split' ? 'active' : ''}
+              onClick={() => setLayout('split')}
+            >
+              Split
+            </button>
           </div>
           <IconButton aria-label="Diff options" icon={KebabHorizontalIcon} size="small" variant="invisible" />
         </div>
       </div>
       <div className="hunk-header">@@ representative change @@</div>
-      <div className="code-table" role="table" aria-label="Code changes">
-        {lines.map((line, index) => (
-          <div className={`code-line ${line.kind}`} role="row" key={`${index}-${line.content}`}>
-            <span className="line-number" role="cell">{line.oldLine ?? ''}</span>
-            <span className="line-number" role="cell">{line.newLine ?? ''}</span>
-            <span className="line-sign" aria-hidden="true">
-              {line.kind === 'addition' ? '+' : line.kind === 'deletion' ? '−' : ' '}
-            </span>
-            <code role="cell">{line.content || ' '}</code>
-          </div>
-        ))}
-      </div>
+      {layout === 'unified' ? (
+        <div className="code-table" role="table" aria-label="Code changes">
+          {lines.map((line, index) => (
+            <div className={`code-line ${line.kind}`} role="row" key={`${index}-${line.content}`}>
+              <span className="line-number" role="cell">{line.oldLine ?? ''}</span>
+              <span className="line-number" role="cell">{line.newLine ?? ''}</span>
+              <span className="line-sign" aria-hidden="true">
+                {line.kind === 'addition' ? '+' : line.kind === 'deletion' ? '−' : ' '}
+              </span>
+              <code role="cell">{line.content || ' '}</code>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="code-split-table" role="table" aria-label="Code changes split view">
+          {lines.map((line, index) => (
+            <div className="code-split-row" role="row" key={`split-${index}-${line.content}`}>
+              <div
+                className={`code-split-cell left ${line.kind === 'deletion' ? 'deletion' : line.kind === 'addition' ? 'empty' : ''}`}
+              >
+                <span className="line-number">{line.oldLine ?? ''}</span>
+                <span className="line-sign">{line.kind === 'deletion' ? '−' : ' '}</span>
+                <code>{line.kind === 'deletion' || line.kind === 'context' ? line.content || ' ' : ' '}</code>
+              </div>
+              <div
+                className={`code-split-cell right ${line.kind === 'addition' ? 'addition' : line.kind === 'deletion' ? 'empty' : ''}`}
+              >
+                <span className="line-number">{line.newLine ?? ''}</span>
+                <span className="line-sign">{line.kind === 'addition' ? '+' : ' '}</span>
+                <code>{line.kind === 'addition' || line.kind === 'context' ? line.content || ' ' : ' '}</code>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   )
 }
@@ -284,6 +321,8 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
   const [selectedId, setSelectedId] = useState(workspace.activeStack.commits[0].id)
   const [activeFilePath, setActiveFilePath] = useState(workspace.activeStack.commits[0].files[0].path)
   const [stackVisible, setStackVisible] = useState(true)
+  const [stackLifecycle, setStackLifecycle] = useState(workspace.activeStack.lifecycle ?? 'active')
+  const [activating, setActivating] = useState(false)
 
   const visibleCommits = useMemo(() => {
     if (queueMode === 'all') return workspace.activeStack.commits
@@ -308,6 +347,20 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
   function selectCommit(commit: ReframedCommit) {
     setSelectedId(commit.id)
     setActiveFilePath(commit.files[0].path)
+  }
+
+  async function activateStack() {
+    if (!/^[a-f0-9]{32}$/.test(workspace.activeStack.id)) return
+    setActivating(true)
+    try {
+      const response = await fetch(
+        `/api/fixture/review-stacks/${workspace.activeStack.id}/activate`,
+        {method: 'POST'},
+      )
+      if (response.ok) setStackLifecycle('active')
+    } finally {
+      setActivating(false)
+    }
   }
 
   useEffect(() => {
@@ -350,7 +403,7 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
         </div>
         <div className="pr-context-actions">
           <Label variant="success">Current</Label>
-          <span className="sha-copy"><Octicon icon={GitCommitIcon} /> c31d4a7</span>
+          <span className="sha-copy"><Octicon icon={GitCommitIcon} /> {workspace.rounds[0].headSha}</span>
           <Button trailingVisual={ChevronDownIcon}>Round</Button>
           <Button leadingVisual={LinkExternalIcon}>Open in GitHub</Button>
         </div>
@@ -361,7 +414,7 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
         <Link href={`${roundBase}/stack/${workspace.activeStack.id}`} className="active">
           <Octicon icon={DiffIcon} /> Review Stack <CounterLabel>{workspace.activeStack.commits.length}</CounterLabel>
         </Link>
-        <Link href={`${roundBase}/original`}>Original Diff</Link>
+        <Link href={`${roundBase}/original?stack=${workspace.activeStack.id}`}>Original Diff</Link>
         <Link href={`${roundBase}/compare`}>Changes <CounterLabel>3</CounterLabel></Link>
         <Link href={`${roundBase}/directions`}>Directions <CounterLabel>2</CounterLabel></Link>
         <Link href={`${roundBase}/prototype`}>Staged PRs</Link>
@@ -388,7 +441,9 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
           <div>
             <div className="stack-title-line">
               <strong>{workspace.activeStack.title}</strong>
-              <Label variant="accent">Active</Label>
+              <Label variant={stackLifecycle === 'active' ? 'accent' : 'secondary'}>
+                {stackLifecycle === 'active' ? 'Active' : 'Verified draft'}
+              </Label>
               {workspace.activeStack.verifiedTree ? (
                 <Label variant="success"><Octicon icon={ShieldCheckIcon} /> Tree verified</Label>
               ) : null}
@@ -408,6 +463,11 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
         </div>
         <div className="summary-actions">
           <Button leadingVisual={CodeIcon}>Original diff</Button>
+          {stackLifecycle === 'draft' ? (
+            <Button variant="primary" disabled={activating} onClick={activateStack}>
+              {activating ? 'Activating…' : 'Make Active'}
+            </Button>
+          ) : null}
           <Button trailingVisual={ChevronDownIcon}>Revision 4</Button>
         </div>
       </section>

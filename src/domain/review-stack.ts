@@ -2,6 +2,7 @@ export type ReviewLevel = 'high' | 'low' | 'uncertain'
 export type ReviewStatus =
   | 'senior-approved'
   | 'needs-senior-review'
+  | 'needs-agent-check'
   | 'agent-checked'
   | 'agent-warning'
 
@@ -37,6 +38,7 @@ export interface ReframedCommit {
   files: ChangedFile[]
   hasDirection: boolean
   confidence: number
+  treeSha?: string
 }
 
 export interface ReviewRound {
@@ -55,6 +57,8 @@ export interface StackRevision {
   generator: string
   createdAt: string
   verifiedTree: boolean
+  finalTreeSha?: string
+  lifecycle?: 'draft' | 'active'
   commits: ReframedCommit[]
 }
 
@@ -96,7 +100,9 @@ export function getReviewProgress(commits: ReframedCommit[]): ReviewProgress {
     agentTotal: agent.length,
     attention: commits.filter(
       (commit) =>
-        commit.status === 'needs-senior-review' || commit.status === 'agent-warning',
+        commit.status === 'needs-senior-review' ||
+        commit.status === 'needs-agent-check' ||
+        commit.status === 'agent-warning',
     ).length,
   }
 }

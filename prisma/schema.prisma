@@ -40,6 +40,13 @@ enum BackgroundJobState {
   FAILED
 }
 
+enum ValidationAttemptState {
+  QUARANTINED
+  VALIDATING
+  VERIFIED
+  INVALID
+}
+
 model Repository {
   id             String               @id @default(cuid())
   githubId       BigInt               @unique
@@ -51,6 +58,7 @@ model Repository {
   pullRequests   PullRequest[]
   artifacts      Artifact[]
   backgroundJobs BackgroundJob[]
+  validationAttempts ReviewStackValidationAttempt[]
 
   @@unique([owner, name])
 }
@@ -78,6 +86,7 @@ model ReviewRound {
   pullRequest     PullRequest     @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
   stackRevisions  StackRevision[]
   activeStack     ActiveStack?
+  validationAttempts ReviewStackValidationAttempt[]
 
   @@unique([pullRequestId, baseSha, originalHeadSha])
   @@index([pullRequestId, createdAt])
@@ -88,14 +97,20 @@ model StackRevision {
   reviewRoundId  String
   revisionNumber Int
   title          String
+  summary        String
   generator      String
+  generatorVersion String
+  protocolVersion String
+  taskId         String
   state          StackRevisionState @default(DRAFT)
   finalTreeSha   String?
+  validationAttemptId String?       @unique
   publishedAt    DateTime?
   createdAt      DateTime           @default(now())
   reviewRound    ReviewRound        @relation(fields: [reviewRoundId], references: [id], onDelete: Cascade)
   commits        ReframedCommit[]
   activeForRound ActiveStack?
+  validationAttempt ReviewStackValidationAttempt? @relation(fields: [validationAttemptId], references: [id], onDelete: Restrict)
 
   @@unique([reviewRoundId, revisionNumber])
   @@index([reviewRoundId, state])
@@ -122,9 +137,14 @@ model ReframedCommit {
   level                ReviewLevel
   classificationReason String
   risk                 String
+  dependencies         String[]
+  reviewQuestions      String[]
+  assumptions          String[]
+  confidence           Float
   patchArtifactId      String?
   treeSha              String?
   stackRevision        StackRevision @relation(fields: [stackRevisionId], references: [id], onDelete: Cascade)
+  patchArtifact        Artifact?      @relation("CommitPatch", fields: [patchArtifactId], references: [id], onDelete: Restrict)
 
   @@unique([stackRevisionId, sequence])
   @@unique([stackRevisionId, stableKey])
@@ -140,9 +160,36 @@ model Artifact {
   state        ArtifactState @default(QUARANTINED)
   createdAt    DateTime      @default(now())
   repository   Repository    @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  validationAttempts ReviewStackValidationAttempt[]
+  commitPatches ReframedCommit[] @relation("CommitPatch")
 
   @@unique([repositoryId, checksum, objectKey])
   @@index([repositoryId, state])
+}
+
+model ReviewStackValidationAttempt {
+  id                String                 @id @default(cuid())
+  repositoryId      String
+  reviewRoundId     String
+  bundleArtifactId  String
+  bundleChecksum    String
+  idempotencyKey    String                 @unique
+  protocolVersion   String?
+  state             ValidationAttemptState @default(QUARANTINED)
+  diagnosticCode    String?
+  diagnosticMessage String?
+  diagnosticDetails Json?
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+  completedAt       DateTime?
+  repository        Repository             @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  reviewRound       ReviewRound            @relation(fields: [reviewRoundId], references: [id], onDelete: Cascade)
+  bundleArtifact    Artifact               @relation(fields: [bundleArtifactId], references: [id], onDelete: Restrict)
+  publishedStack    StackRevision?
+
+  @@index([reviewRoundId, state])
+  @@index([repositoryId, state])
+  @@index([bundleArtifactId])
 }
 
 model BackgroundJob {

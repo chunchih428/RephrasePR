@@ -11,28 +11,35 @@
     "test": "vitest run",
     "check": "npm run lint && npm run typecheck && npm run test && npm run build",
     "security:deps": "npm audit --audit-level=high",
-    "security:baseline": "vitest run src/security src/config/runtime-readiness.test.ts",
+    "security:baseline": "vitest run src/security src/config/runtime-readiness.test.ts src/server/reviewstack/bundle-validator.test.ts src/app/api/fixture/review-stacks/route.test.ts",
     "security:check": "npm run security:deps && npm run security:baseline",
-    "release:check": "npm run check && npm run security:check"
+    "release:check": "npm run check && npm run security:check",
+    "fixture:build": "node scripts/build-fixture-reviewstack.mjs"
   },
   "dependencies": {
     "@primer/octicons-react": "19.38.0",
     "@primer/primitives": "11.10.0",
     "@primer/react": "38.40.0",
+    "ajv": "8.20.0",
     "next": "16.3.5",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-is": "19.3.0"
+    "react-is": "19.3.0",
+    "tsx": "4.23.15",
+    "yauzl": "3.4.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@types/react-is": "^19.0.0",
+    "@types/yauzl": "2.10.3",
+    "@types/yazl": "3.3.1",
     "eslint": "9.39.5",
     "eslint-config-next": "16.3.5",
     "typescript": "6.0.3",
     "vite": "7.3.6",
-    "vitest": "4.1.11"
+    "vitest": "4.1.11",
+    "yazl": "3.3.1"
   }
 }

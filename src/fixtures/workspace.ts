@@ -59,6 +59,7 @@ export const fixtureWorkspace: PullRequestWorkspace = {
     generator: 'Local Codex · gpt-5.6',
     createdAt: '2026-09-20T12:48:00.000Z',
     verifiedTree: true,
+    lifecycle: 'active',
     commits: [
       {
         id: 'commit-boundary',

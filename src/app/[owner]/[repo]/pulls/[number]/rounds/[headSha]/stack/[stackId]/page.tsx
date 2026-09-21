@@ -1,6 +1,29 @@
 import {ReviewWorkspace} from '@/components/review-workspace'
 import {fixtureWorkspace} from '@/fixtures/workspace'
+import {readVerifiedWorkspace} from '@/server/reviewstack/attempt-store'
+import {notFound} from 'next/navigation'
 
-export default function StackPage() {
-  return <ReviewWorkspace workspace={fixtureWorkspace} />
+export const dynamic = 'force-dynamic'
+
+export default async function StackPage({
+  params,
+}: {
+  params: Promise<{owner: string; repo: string; number: string; headSha: string; stackId: string}>
+}) {
+  const {owner, repo, number, headSha, stackId} = await params
+  if (stackId === fixtureWorkspace.activeStack.id) {
+    return <ReviewWorkspace workspace={fixtureWorkspace} />
+  }
+  if (!/^[a-f0-9]{32}$/.test(stackId)) notFound()
+  const workspace = await readVerifiedWorkspace(stackId)
+  if (
+    !workspace ||
+    workspace.repository.owner !== owner ||
+    workspace.repository.name !== repo ||
+    String(workspace.pullRequest.number) !== number ||
+    workspace.rounds[0]?.headSha !== headSha
+  ) {
+    notFound()
+  }
+  return <ReviewWorkspace workspace={workspace} />
 }

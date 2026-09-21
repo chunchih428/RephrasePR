@@ -25,6 +25,8 @@ Application starts from documented commands and shows the fixture PR workspace w
 
 ## 3. Slice 1 — Verified local Review Stack
 
+**Implementation status:** Local fixture gate implemented and verified on 2026-09-21. Production traffic remains blocked by Section 14 and `docs/production-readiness.md`.
+
 ### Outcome
 
 User uploads one `.reviewstack` bundle for the fixture PR and reviews its sequential commits in a GitHub-like UI.

@@ -1,0 +1,228 @@
+import {randomUUID} from 'node:crypto'
+import {mkdir, mkdtemp, rename, rm, writeFile} from 'node:fs/promises'
+import path from 'node:path'
+
+import type {ChangedFile, PullRequestWorkspace, ReframedCommit} from '@/domain/review-stack'
+import fixtureIdentity from '../../../fixtures/repository.json'
+import type {ValidatedBundle} from './contract'
+import {parseNumstat, parseUnifiedDiff, statusForLevel} from './diff-parser'
+import {BundleValidationError} from './errors'
+import {runGit} from './git-runner'
+
+function dataRoot() {
+  return path.resolve(process.env.REVIEW_STACK_DATA_ROOT ?? '.data', 'reviewstack')
+}
+
+async function ensureFixtureCache() {
+  const cacheParent = path.join(dataRoot(), 'git-cache')
+  const cachePath = path.join(cacheParent, 'checkout-platform.git')
+  await mkdir(cacheParent, {recursive: true})
+  try {
+    runGit(['rev-parse', '--is-bare-repository'], {gitDirectory: cachePath})
+    return cachePath
+  } catch {
+    // A missing or stale cache is rebuilt below from the committed fixture bundle.
+  }
+
+  const staleCache = `${cachePath}.stale-${randomUUID()}`
+  try {
+    await rename(cachePath, staleCache)
+    await rm(staleCache, {recursive: true, force: true})
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  }
+
+  const temporaryCache = `${cachePath}.building-${randomUUID()}`
+  try {
+    runGit(['clone', '--bare', path.resolve('fixtures', 'checkout-platform.bundle'), temporaryCache], {
+      cwd: process.cwd(),
+      trustedLocalClone: true,
+    })
+    try {
+      await rename(temporaryCache, cachePath)
+    } catch (error) {
+      if (!['EEXIST', 'ENOTEMPTY', 'EPERM'].includes((error as NodeJS.ErrnoException).code ?? '')) {
+        throw error
+      }
+    }
+  } finally {
+    await rm(temporaryCache, {recursive: true, force: true})
+  }
+  runGit(['rev-parse', '--is-bare-repository'], {gitDirectory: cachePath})
+  return cachePath
+}
+
+function treeFor(cachePath: string, revision: string) {
+  return runGit(['rev-parse', `${revision}^{tree}`], {gitDirectory: cachePath}).trim()
+}
+
+function diffFiles(cachePath: string, fromTree: string, toTree: string): ChangedFile[] {
+  const stats = parseNumstat(
+    runGit(['diff', '--no-renames', '--numstat', fromTree, toTree, '--'], {gitDirectory: cachePath}),
+  )
+  const unified = runGit(
+    ['diff', '--no-renames', '--no-color', '--no-ext-diff', '--unified=3', fromTree, toTree, '--'],
+    {gitDirectory: cachePath},
+  )
+  return parseUnifiedDiff(unified, stats)
+}
+
+function assertSafeIndex(worktree: string, sequence: number) {
+  const entries = runGit(['ls-files', '--stage'], {cwd: worktree, diagnostic: {sequence}})
+  for (const line of entries.split('\n')) {
+    if (!line) continue
+    const mode = line.slice(0, 6)
+    if (mode === '120000' || mode === '160000') {
+      throw new BundleValidationError(
+        'PATCH_OUTPUT_UNSAFE',
+        'A patch produced a symbolic link or Git link, which is not permitted.',
+        {sequence},
+      )
+    }
+  }
+}
+
+export interface GitValidationResult {
+  workspace: PullRequestWorkspace
+  finalTreeSha: string
+  originalFiles: ChangedFile[]
+}
+
+export async function validateGitSequence(
+  bundle: ValidatedBundle,
+  stackId: string,
+): Promise<GitValidationResult> {
+  const cachePath = await ensureFixtureCache()
+  const expectedHeadTree = treeFor(cachePath, bundle.manifest.originalHeadSha)
+  const baseTree = treeFor(cachePath, bundle.manifest.baseSha)
+  const worktreesRoot = path.join(dataRoot(), 'worktrees')
+  await mkdir(worktreesRoot, {recursive: true})
+  const jobRoot = await mkdtemp(path.join(worktreesRoot, 'validation-'))
+  const worktree = path.join(jobRoot, 'checkout')
+  const patchDirectory = path.join(jobRoot, 'patches')
+  await mkdir(patchDirectory, {recursive: true})
+
+  const commits: ReframedCommit[] = []
+  let previousTree = baseTree
+  try {
+    runGit(['worktree', 'add', '--detach', worktree, bundle.manifest.baseSha], {
+      gitDirectory: cachePath,
+    })
+
+    for (const commit of bundle.result.stack.commits) {
+      const patch = bundle.members.get(commit.patchPath)!
+      const patchPath = path.join(patchDirectory, `${String(commit.sequence).padStart(3, '0')}.patch`)
+      await writeFile(patchPath, patch, {flag: 'wx', mode: 0o600})
+      const diagnostic = {sequence: commit.sequence, member: commit.patchPath}
+      runGit(['apply', '--check', '--index', '--whitespace=nowarn', '--', patchPath], {
+        cwd: worktree,
+        diagnostic,
+      })
+      runGit(['apply', '--index', '--whitespace=nowarn', '--', patchPath], {
+        cwd: worktree,
+        diagnostic,
+      })
+      assertSafeIndex(worktree, commit.sequence)
+      const currentTree = runGit(['write-tree'], {cwd: worktree, diagnostic}).trim()
+      const files = diffFiles(cachePath, previousTree, currentTree)
+      if (files.length === 0) {
+        throw new BundleValidationError(
+          'PATCH_SEQUENCE_INVALID',
+          'A Reframed Commit must produce a non-empty tree change.',
+          {sequence: commit.sequence, member: commit.patchPath},
+        )
+      }
+      commits.push({
+        id: commit.id,
+        sequence: commit.sequence,
+        title: commit.title,
+        purpose: commit.purpose,
+        orderingReason: commit.orderingReason,
+        level: commit.reviewLevel,
+        classificationReason: commit.classificationReason,
+        risk: commit.risk,
+        status: statusForLevel(commit.reviewLevel),
+        crossRoundState: 'added',
+        dependencies: commit.dependencies,
+        reviewQuestions: commit.reviewQuestions,
+        files,
+        hasDirection: false,
+        confidence: commit.confidence,
+        treeSha: currentTree,
+      })
+      previousTree = currentTree
+    }
+
+    if (previousTree !== expectedHeadTree) {
+      throw new BundleValidationError(
+        'FINAL_TREE_MISMATCH',
+        'The final patch sequence does not reproduce the Original Head tree.',
+        {expectedTreeSha: expectedHeadTree, actualTreeSha: previousTree},
+      )
+    }
+
+    const shortHead = bundle.manifest.originalHeadSha.slice(0, 7)
+    const shortBase = bundle.manifest.baseSha.slice(0, 7)
+    return {
+      finalTreeSha: previousTree,
+      originalFiles: diffFiles(cachePath, baseTree, expectedHeadTree),
+      workspace: {
+        repository: {
+          owner: bundle.manifest.repository.owner,
+          name: bundle.manifest.repository.name,
+          visibility: 'private',
+        },
+        pullRequest: {
+          number: bundle.manifest.pullRequestNumber,
+          title: 'Extract payment authorization from checkout orchestration',
+          author: 'fixture-author',
+          state: 'open',
+          baseBranch: 'main',
+          headBranch: 'fixture/payment-provider-boundary',
+        },
+        activeRoundId: `round-${shortHead}`,
+        rounds: [
+          {
+            id: `round-${shortHead}`,
+            headSha: shortHead,
+            baseSha: shortBase,
+            label: 'Current',
+            state: 'current',
+            changedUnits: commits.length,
+            reviewed: false,
+          },
+        ],
+        activeStack: {
+          id: stackId,
+          title: bundle.result.stack.title,
+          generator: `${bundle.result.generator.name} · ${bundle.result.generator.version}`,
+          createdAt: new Date().toISOString(),
+          verifiedTree: true,
+          finalTreeSha: previousTree,
+          lifecycle: 'draft',
+          commits,
+        },
+      },
+    }
+  } finally {
+    try {
+      runGit(['worktree', 'remove', '--force', worktree], {gitDirectory: cachePath})
+    } catch {
+      // The worktree may not have been registered if setup failed.
+    }
+    await rm(jobRoot, {recursive: true, force: true})
+    try {
+      runGit(['worktree', 'prune'], {gitDirectory: cachePath})
+    } catch {
+      // Cleanup is best-effort; the next validation also prunes stale metadata.
+    }
+  }
+}
+
+export const fixtureBinding = {
+  owner: 'octo-labs',
+  repository: 'checkout-platform',
+  pullRequestNumber: 184,
+  baseSha: fixtureIdentity.baseSha,
+  originalHeadSha: fixtureIdentity.headSha,
+} as const

@@ -12,12 +12,15 @@ import {
 } from '@primer/octicons-react'
 import {Button, CounterLabel, Heading, Label, ProgressBar, Text} from '@primer/react'
 import Link from 'next/link'
+import {useState} from 'react'
 
 import {fixtureWorkspace, fixtureWorkspaceHref} from '@/fixtures/workspace'
 import {getReviewProgress} from '@/domain/review-stack'
 import {Octicon} from '@/components/octicon'
+import {BundleUploadModal} from './bundle-upload-modal'
 
 export function Dashboard() {
+  const [isUploadOpen, setIsUploadOpen] = useState(false)
   const progress = getReviewProgress(fixtureWorkspace.activeStack.commits)
 
   return (
@@ -33,12 +36,19 @@ export function Dashboard() {
           </Text>
         </div>
         <div className="button-row">
-          <Button leadingVisual={UploadIcon}>Upload result</Button>
+          <Button leadingVisual={UploadIcon} onClick={() => setIsUploadOpen(true)}>
+            Upload result
+          </Button>
           <Button leadingVisual={PlusIcon} variant="primary">
             Connect GitHub
           </Button>
         </div>
       </section>
+
+      <BundleUploadModal
+        isOpen={isUploadOpen}
+        onClose={() => setIsUploadOpen(false)}
+      />
 
       <div className="dashboard-grid">
         <section className="dashboard-main" aria-labelledby="assigned-title">

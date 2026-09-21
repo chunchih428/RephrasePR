@@ -1,0 +1,143 @@
+import {createHash} from 'node:crypto'
+import {mkdir, readFile, rename, writeFile} from 'node:fs/promises'
+import path from 'node:path'
+
+import type {ChangedFile, PullRequestWorkspace} from '@/domain/review-stack'
+import type {SafeDiagnostic} from './errors'
+
+export type ValidationAttemptState = 'quarantined' | 'validating' | 'verified' | 'invalid'
+
+export interface ValidationAttempt {
+  id: string
+  state: ValidationAttemptState
+  originalName: string
+  bundleSha256: string
+  byteLength: number
+  createdAt: string
+  updatedAt: string
+  target?: {
+    repository: string
+    pullRequestNumber: number
+    baseSha: string
+    originalHeadSha: string
+  }
+  finalTreeSha?: string
+  activatedAt?: string
+  diagnostic?: SafeDiagnostic
+}
+
+function attemptsRoot() {
+  return path.resolve(process.env.REVIEW_STACK_DATA_ROOT ?? '.data', 'reviewstack', 'attempts')
+}
+
+function assertAttemptId(attemptId: string) {
+  if (!/^[a-f0-9]{32}$/.test(attemptId)) throw new Error('Invalid validation attempt ID.')
+  return attemptId
+}
+
+function attemptDirectory(attemptId: string) {
+  return path.join(attemptsRoot(), assertAttemptId(attemptId))
+}
+
+async function writeJsonAtomic(destination: string, value: unknown) {
+  const temporary = `${destination}.${process.pid}.${Date.now()}.tmp`
+  await writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, {flag: 'wx', mode: 0o600})
+  await rename(temporary, destination)
+}
+
+export async function createValidationAttempt(body: Buffer, originalName: string) {
+  const bundleSha256 = createHash('sha256').update(body).digest('hex')
+  const id = bundleSha256.slice(0, 32)
+  const directory = attemptDirectory(id)
+  await mkdir(attemptsRoot(), {recursive: true})
+  try {
+    await mkdir(directory)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+    for (let attemptNumber = 0; attemptNumber < 50; attemptNumber += 1) {
+      const existing = await readValidationAttempt(id)
+      if (existing) return {attempt: existing, created: false}
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+    throw new Error('An identical bundle upload is still being initialized.')
+  }
+
+  const now = new Date().toISOString()
+  const attempt: ValidationAttempt = {
+    id,
+    state: 'quarantined',
+    originalName: originalName.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 160),
+    bundleSha256,
+    byteLength: body.byteLength,
+    createdAt: now,
+    updatedAt: now,
+  }
+  await writeFile(path.join(directory, 'bundle.reviewstack'), body, {flag: 'wx', mode: 0o600})
+  await writeJsonAtomic(path.join(directory, 'attempt.json'), attempt)
+  return {attempt, created: true}
+}
+
+export async function readValidationAttempt(attemptId: string): Promise<ValidationAttempt | null> {
+  try {
+    const body = await readFile(path.join(attemptDirectory(attemptId), 'attempt.json'), 'utf8')
+    return JSON.parse(body) as ValidationAttempt
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw error
+  }
+}
+
+export async function updateValidationAttempt(
+  attemptId: string,
+  update: Partial<Omit<ValidationAttempt, 'id' | 'createdAt' | 'bundleSha256' | 'byteLength'>>,
+) {
+  const current = await readValidationAttempt(attemptId)
+  if (!current) throw new Error('Validation attempt does not exist.')
+  const next: ValidationAttempt = {...current, ...update, updatedAt: new Date().toISOString()}
+  await writeJsonAtomic(path.join(attemptDirectory(attemptId), 'attempt.json'), next)
+  return next
+}
+
+export async function readQuarantinedBundle(attemptId: string) {
+  return readFile(path.join(attemptDirectory(attemptId), 'bundle.reviewstack'))
+}
+
+export async function publishVerifiedAttempt(
+  attemptId: string,
+  workspace: PullRequestWorkspace,
+  originalFiles: ChangedFile[],
+  finalTreeSha: string,
+) {
+  const directory = attemptDirectory(attemptId)
+  await writeJsonAtomic(path.join(directory, 'workspace.json'), workspace)
+  await writeJsonAtomic(path.join(directory, 'original-diff.json'), originalFiles)
+  return updateValidationAttempt(attemptId, {state: 'verified', finalTreeSha, diagnostic: undefined})
+}
+
+export async function readVerifiedWorkspace(attemptId: string) {
+  const attempt = await readValidationAttempt(attemptId)
+  if (!attempt || attempt.state !== 'verified') return null
+  const body = await readFile(path.join(attemptDirectory(attemptId), 'workspace.json'), 'utf8')
+  return JSON.parse(body) as PullRequestWorkspace
+}
+
+export async function readVerifiedOriginalDiff(attemptId: string) {
+  const attempt = await readValidationAttempt(attemptId)
+  if (!attempt || attempt.state !== 'verified') return null
+  const body = await readFile(path.join(attemptDirectory(attemptId), 'original-diff.json'), 'utf8')
+  return JSON.parse(body) as ChangedFile[]
+}
+
+export async function activateVerifiedAttempt(attemptId: string) {
+  const attempt = await readValidationAttempt(attemptId)
+  if (!attempt || attempt.state !== 'verified') return null
+  const workspace = await readVerifiedWorkspace(attemptId)
+  if (!workspace) return null
+  if (workspace.activeStack.lifecycle !== 'active') {
+    workspace.activeStack.lifecycle = 'active'
+    await writeJsonAtomic(path.join(attemptDirectory(attemptId), 'workspace.json'), workspace)
+  }
+  const activatedAt = attempt.activatedAt ?? new Date().toISOString()
+  await updateValidationAttempt(attemptId, {activatedAt})
+  return {activatedAt}
+}
