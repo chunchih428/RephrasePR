@@ -1,0 +1,158 @@
+.banner {
+  background: linear-gradient(135deg, var(--bgColor-muted, #f6f8fa) 0%, #ffffff 100%);
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 12px;
+  padding: 14px 20px;
+  margin-bottom: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+  transition: box-shadow 0.2s ease;
+}
+
+.banner:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+}
+
+.compact {
+  padding: 10px 16px;
+  margin-bottom: 16px;
+}
+
+.statusRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.statusBadgeGroup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fixtureLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.securityNote {
+  font-size: 13px;
+  color: var(--fgColor-muted, #59636e);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.securityIcon {
+  color: var(--fgColor-success, #1a7f37);
+}
+
+.activeStateIndicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  padding: 3px 10px;
+  background-color: var(--bgColor-default, #ffffff);
+  border: 1px solid var(--borderColor-muted, #d8dee4);
+  border-radius: 9999px;
+}
+
+.stateText {
+  color: var(--fgColor-default, #1f2328);
+  font-weight: 500;
+}
+
+.stateDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--fgColor-success, #1a7f37);
+  box-shadow: 0 0 0 2px rgba(26, 127, 55, 0.2);
+}
+
+.stateDot[data-state='disconnected'],
+.stateDot[data-state='access-denied'] {
+  background-color: var(--fgColor-danger, #cf222e);
+  box-shadow: 0 0 0 2px rgba(207, 34, 46, 0.2);
+}
+
+.stateDot[data-state='installation-required'],
+.stateDot[data-state='rate-limited'] {
+  background-color: var(--fgColor-attention, #9a6700);
+  box-shadow: 0 0 0 2px rgba(154, 103, 0, 0.2);
+}
+
+.stateDot[data-state='loading'] {
+  background-color: var(--fgColor-accent, #0969da);
+  box-shadow: 0 0 0 2px rgba(9, 105, 218, 0.2);
+}
+
+.stateDot[data-state='empty'] {
+  background-color: var(--fgColor-muted, #59636e);
+  box-shadow: 0 0 0 2px rgba(89, 99, 110, 0.2);
+}
+
+.switcherRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px solid var(--borderColor-muted, #e8ecf0);
+}
+
+.switcherLabel {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--fgColor-muted, #59636e);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.buttonGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.stateButton {
+  background-color: var(--bgColor-default, #ffffff);
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 9999px;
+  padding: 4px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fgColor-default, #1f2328);
+  cursor: pointer;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.stateButton:hover {
+  background-color: var(--bgColor-muted, #f6f8fa);
+  border-color: var(--borderColor-emphasis, #8c959f);
+  transform: translateY(-1px);
+}
+
+.activeStateButton {
+  background-color: var(--fgColor-default, #1f2328);
+  color: #ffffff;
+  border-color: var(--fgColor-default, #1f2328);
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.activeStateButton:hover {
+  background-color: var(--fgColor-default, #1f2328);
+  color: #ffffff;
+  transform: none;
+}

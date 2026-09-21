@@ -1,16 +1,73 @@
-import {ProductRoutePlaceholder} from '@/components/product-route-placeholder'
+import {PullRequestOverview} from '@/components/github/pull-request-overview'
+import {PrNotFoundView} from '@/components/github/connection-states'
+import {
+  getPullRequestOverviewData,
+  lostAccessOverviewFixture,
+} from '@/fixtures/github'
+import type {GitHubConnectionState} from '@/fixtures/github'
+
+export const dynamic = 'force-dynamic'
 
 export default async function OverviewPage({
   params,
+  searchParams,
 }: {
   params: Promise<{owner: string; repo: string; number: string}>
+  searchParams?: Promise<{state?: string}>
 }) {
   const {owner, repo, number} = await params
+  const resolvedSearchParams = searchParams ? await searchParams : {}
+  const rawState = resolvedSearchParams.state
+  const validStates: GitHubConnectionState[] = [
+    'connected',
+    'disconnected',
+    'installation-required',
+    'loading',
+    'empty',
+    'access-denied',
+    'rate-limited',
+  ]
+  const initialState = rawState && validStates.includes(rawState as GitHubConnectionState)
+    ? (rawState as GitHubConnectionState)
+    : 'connected'
+
+  if (initialState === 'access-denied' || rawState === 'lost-access') {
+    return (
+      <PullRequestOverview
+        owner={owner}
+        repo={repo}
+        number={number}
+        initialState="access-denied"
+        data={lostAccessOverviewFixture}
+      />
+    )
+  }
+
+  if (rawState === 'not-found') {
+    return (
+      <div style={{padding: '32px 0'}}>
+        <PrNotFoundView owner={owner} repo={repo} number={number} />
+      </div>
+    )
+  }
+
+  const prData = getPullRequestOverviewData(owner, repo, number)
+
+  if (!prData) {
+    return (
+      <div style={{padding: '32px 0'}}>
+        <PrNotFoundView owner={owner} repo={repo} number={number} />
+      </div>
+    )
+  }
+
   return (
-    <ProductRoutePlaceholder
-      eyebrow={`${owner} / ${repo} · PR #${number}`}
-      title="Review history overview"
-      description="The first coded pass focuses on the core Review Stack workspace. Round history cards will be added after its interaction model is validated."
+    <PullRequestOverview
+      owner={owner}
+      repo={repo}
+      number={number}
+      initialState={initialState}
+      data={prData}
     />
   )
 }

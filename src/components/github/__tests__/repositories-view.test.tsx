@@ -1,0 +1,101 @@
+import React from 'react'
+import {renderToString} from 'react-dom/server'
+import {describe, expect, it} from 'vitest'
+
+import {MirrorModal} from '../mirror-modal'
+import {RepositoriesView} from '../repositories-view'
+
+describe('RepositoriesView component', () => {
+  it('renders connected repositories list with accessible landmarks and details', () => {
+    const html = renderToString(<RepositoriesView initialState="connected" />)
+
+    // Heading and landmarks
+    expect(html).toContain('Connected repositories')
+    expect(html).toContain('GitHub integration · Read-only')
+    expect(html).toContain('role="feed"')
+    expect(html).toContain('aria-label="Repository list"')
+
+    // Repositories listed
+    expect(html).toContain('checkout-platform')
+    expect(html).toContain('runtime')
+    expect(html).toContain('payment-service')
+    expect(html).toContain('legacy-billing')
+    expect(html).toContain('onnxruntime-qnn')
+    expect(html).toContain('Target Mirror')
+    expect(html).toContain('https://github.com/onnxruntime/onnxruntime-qnn')
+    expect(html).toContain('⚡ Blobless 240 KB')
+
+    // One-click mirror action and storage cache quota
+    expect(html).toContain('+ One-click Mirror Target Repo')
+    expect(html).toContain('Review Stack Cache:')
+    expect(html).toContain('Blobless Virtual Slices')
+    expect(html).toContain('99.9% Storage Saved')
+    expect(html).toContain('Prune Unreferenced Cache')
+
+    // Referenced Target PR #42 on onnxruntime-qnn
+    expect(html).toContain('📌 Referenced Target PR')
+    expect(html).toContain('PR #42')
+
+    // Read-only indicator and no mutation buttons
+    expect(html).toContain('Read-only')
+    expect(html).not.toContain('Create repository')
+    expect(html).not.toContain('New repository')
+    expect(html).not.toContain('Push commit')
+  })
+
+  it('renders disconnected state when initialState is disconnected', () => {
+    const html = renderToString(<RepositoriesView initialState="disconnected" />)
+
+    expect(html).toContain('Connect repository provider')
+    expect(html).toContain('Strictly read-only integration')
+    expect(html).toContain('Review Stack never requests write permission')
+    expect(html).not.toContain('checkout-platform')
+  })
+
+  it('renders installation-required state', () => {
+    const html = renderToString(<RepositoriesView initialState="installation-required" />)
+
+    expect(html).toContain('Install Review Stack on')
+    expect(html).toContain('Installation required')
+    expect(html).toContain('Enforced security boundary')
+  })
+
+  it('renders lost access state when access is denied', () => {
+    const html = renderToString(<RepositoriesView initialState="access-denied" />)
+
+    expect(html).toContain('Repository access revoked')
+    expect(html).toContain('Access denied')
+    expect(html).toContain('Zero-knowledge lockdown')
+    expect(html).toContain('Cached source, commit summaries, and discussions purged')
+  })
+
+  it('renders rate-limited degraded mode screen', () => {
+    const html = renderToString(<RepositoriesView initialState="rate-limited" />)
+
+    expect(html).toContain('GitHub API rate limited')
+    expect(html).toContain('Degraded mode')
+    expect(html).toContain('Local fixture fallback')
+  })
+
+  it('renders empty repositories state when repository list is empty', () => {
+    const html = renderToString(
+      <RepositoriesView initialState="connected" repositories={[]} />,
+    )
+
+    expect(html).toContain('No repositories found')
+  })
+
+  it('renders MirrorModal with blobless preset chips and one-click PR reference selection', () => {
+    const html = renderToString(<MirrorModal isOpen={true} onClose={() => {}} />)
+
+    expect(html).toContain('One-Click Lightweight Target Mirror')
+    expect(html).toContain('1. Target Repository Preset')
+    expect(html).toContain('onnxruntime / onnxruntime-qnn')
+    expect(html).toContain('2. Select Target PR to Reference (一鍵選擇對照 PR)')
+    expect(html).toContain('Add QNN HTP FP16 precision quantization and context binary caching')
+    expect(html).toContain('Fix shared memory leak in QNN EP session initialization')
+    expect(html).toContain('Virtual Blobless Slice')
+    expect(html).toContain('Saved 99.9% vs 1.4 GB')
+    expect(html).toContain('Mirror &amp; Reference PR #42')
+  })
+})
