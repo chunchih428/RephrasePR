@@ -1,14 +1,16 @@
 # Parallel work board
 
-**Baseline:** `630ed6015e59511ceaa91cb7a6245dd9705e447c`
+**Product baseline:** `630ed6015e59511ceaa91cb7a6245dd9705e447c`
 
-**Active slice:** Slice 2 — GitHub connection and immutable rounds
+**Parallel execution baseline:** `8213f81761175246d8cb37aeea2d4292dc646c39`
+
+**Completed slice:** Slice 2 — GitHub connection and immutable rounds (local fixture/integration gate)
 
 | Lane | Branch | Worktree | Brief | State |
 | --- | --- | --- | --- | --- |
-| Codex backend/security | `codex/slice2-backend` | `../RephrasePR-worktrees/codex-s2-backend` | `tasks/codex-s2-backend.md` | Ready |
-| Gemini product UI | `gemini/slice2-ui` | `../RephrasePR-worktrees/gemini-s2-ui` | `tasks/gemini-s2-ui.md` | Ready |
-| Integration | `main` | primary checkout | `tasks/integrate-slice2.md` | Blocked on both handoffs |
+| Codex backend/security | `codex/slice2-backend` | `../RephrasePR-worktrees/codex-s2-backend` | `tasks/codex-s2-backend.md` | Complete — `758fbc6` |
+| Gemini product UI | `gemini/slice2-ui` | `../RephrasePR-worktrees/gemini-s2-ui` | `tasks/gemini-s2-ui.md` | Complete — `63ab46e` |
+| Integration | `main` | primary checkout | `tasks/integrate-slice2.md` | Local gate passed — `ea5e2d6` |
 
 ## Parallel waves
 

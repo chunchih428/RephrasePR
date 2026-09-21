@@ -9,14 +9,14 @@
 
 ## Current delivery state
 
-- Slice 0 passed its gate in commit `9f68711`; Slice 1 passes its local fixture gate. Slice 2 is assigned through the parallel work board.
+- Slice 0 passed its gate in commit `9f68711`; Slice 1 and Slice 2 pass their local fixture/integration gates. Slice 3 has not begun.
 - Keep the application runnable from local fixture data without GitHub or another external service.
-- Do not implement human review mutations, agent task brokering, or later-slice behavior while Slice 2 is active.
+- Do not implement human review mutations, agent task brokering, or later-slice behavior until its owning slice begins.
 - Use Primer components and tokens before introducing a custom UI primitive.
 
 ## Parallel-agent coordination
 
-- Slice 2 work begins through `docs/coordination/BOARD.md` and its linked task briefs.
+- Slice 2 parallel work is complete; its lane and integration evidence is recorded under `docs/coordination/handoffs/`.
 - Work only in the branch and worktree assigned by the active brief. Never let two agents edit the same checkout.
 - Respect the file-ownership boundary in the brief. If another lane owns a required file, record the request in the handoff instead of editing it.
 - Do not merge, rebase, cherry-pick, or push another lane. The integration lane owns cross-lane wiring and final merge order.
