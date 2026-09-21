@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/github/v1/review-round.dto.schema.json",
+  "title": "Immutable review round DTO v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "pullRequestId", "baseSha", "originalHeadSha", "createdAt", "status"],
+  "properties": {
+    "id": {"type": "string", "minLength": 1, "maxLength": 128},
+    "pullRequestId": {"type": "string", "minLength": 1, "maxLength": 128},
+    "baseSha": {"type": "string", "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"},
+    "originalHeadSha": {"type": "string", "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"},
+    "createdAt": {"type": "string", "format": "date-time"},
+    "status": {"enum": ["current", "historical"]}
+  }
+}

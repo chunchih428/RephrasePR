@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/github/v1/repository-list-response.schema.json",
+  "title": "Authorized GitHub repository list response v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocolVersion", "repositories"],
+  "properties": {
+    "protocolVersion": {"const": "1.0"},
+    "repositories": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {"$ref": "repository.dto.schema.json"}
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/github/v1/webhook-accepted-response.schema.json",
+  "title": "GitHub webhook accepted response v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["deliveryId", "accepted", "duplicate"],
+  "properties": {
+    "deliveryId": {"type": "string", "pattern": "^[A-Za-z0-9-]{1,128}$"},
+    "accepted": {"const": true},
+    "duplicate": {"type": "boolean"}
+  }
+}

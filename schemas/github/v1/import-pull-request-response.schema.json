@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/github/v1/import-pull-request-response.schema.json",
+  "title": "Import GitHub pull request response v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocolVersion", "repository", "pullRequest", "reviewRound", "roundCreated"],
+  "properties": {
+    "protocolVersion": {"const": "1.0"},
+    "repository": {"$ref": "repository.dto.schema.json"},
+    "pullRequest": {"$ref": "pull-request.dto.schema.json"},
+    "reviewRound": {"$ref": "review-round.dto.schema.json"},
+    "roundCreated": {"type": "boolean"}
+  }
+}
