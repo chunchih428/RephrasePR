@@ -1,11 +1,25 @@
-import {ProductRoutePlaceholder} from '@/components/product-route-placeholder'
+import {RepositoriesView} from '@/components/github/repositories-view'
+import type {GitHubConnectionState} from '@/fixtures/github/types'
 
-export default function RepositoriesPage() {
-  return (
-    <ProductRoutePlaceholder
-      eyebrow="Repositories"
-      title="Connected repositories"
-      description="GitHub installation and repository synchronization begin in Slice 2. The fixture workspace is available now."
-    />
-  )
+export const dynamic = 'force-dynamic'
+
+export default async function RepositoriesPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{state?: string}>
+}) {
+  const resolvedSearchParams = searchParams ? await searchParams : {}
+  const stateParam = resolvedSearchParams.state as GitHubConnectionState | undefined
+  const validStates: GitHubConnectionState[] = [
+    'connected',
+    'disconnected',
+    'installation-required',
+    'loading',
+    'empty',
+    'access-denied',
+    'rate-limited',
+  ]
+  const initialState = stateParam && validStates.includes(stateParam) ? stateParam : 'connected'
+
+  return <RepositoriesView initialState={initialState} />
 }

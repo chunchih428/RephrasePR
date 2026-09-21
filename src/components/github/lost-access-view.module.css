@@ -1,0 +1,144 @@
+.container {
+  max-width: 680px;
+  margin: 40px auto;
+  padding: 0 16px;
+}
+
+.alertCard {
+  background-color: var(--bgColor-default, #ffffff);
+  border: 1px solid var(--borderColor-danger-muted, #ff8182);
+  border-left: 4px solid var(--fgColor-danger, #cf222e);
+  border-radius: 6px;
+  padding: 32px;
+  box-shadow: 0 1px 3px rgba(31, 35, 40, 0.12);
+}
+
+.iconCircle {
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
+  background-color: var(--bgColor-danger-muted, #ffebe9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+
+.dangerIcon {
+  color: var(--fgColor-danger, #cf222e);
+}
+
+.header {
+  margin-bottom: 24px;
+}
+
+.badgeRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.securityTag {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-weight: 600;
+  color: var(--fgColor-danger, #cf222e);
+}
+
+.title {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--fgColor-default, #1f2328);
+  margin: 0 0 8px 0;
+}
+
+.repoTarget {
+  font-size: 14px;
+  color: var(--fgColor-muted, #59636e);
+}
+
+.repoTarget code {
+  background-color: var(--bgColor-muted, #f6f8fa);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 13px;
+}
+
+.content {
+  margin-bottom: 28px;
+}
+
+.policyNotice {
+  background-color: var(--bgColor-danger-muted, #ffebe9);
+  border: 1px solid var(--borderColor-danger-muted, #ff8182);
+  border-radius: 6px;
+  padding: 16px;
+  margin-bottom: 20px;
+}
+
+.noticeHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fgColor-danger, #cf222e);
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+
+.noticeText {
+  font-size: 13px;
+  color: var(--fgColor-default, #1f2328);
+  margin: 0;
+  line-height: 1.5;
+}
+
+.auditDetails {
+  background-color: var(--bgColor-muted, #f6f8fa);
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 6px;
+  padding: 16px;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.detailRow {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  gap: 16px;
+}
+
+.detailRow dt {
+  color: var(--fgColor-muted, #59636e);
+  font-weight: 500;
+}
+
+.detailRow dd {
+  margin: 0;
+  color: var(--fgColor-default, #1f2328);
+  text-align: right;
+  font-weight: 500;
+}
+
+.scrubbedBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--fgColor-danger, #cf222e);
+  font-weight: 600;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.backLink {
+  text-decoration: none;
+}
