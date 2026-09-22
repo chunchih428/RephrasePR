@@ -28,6 +28,10 @@ import {useState} from 'react'
 
 import {Octicon} from '@/components/octicon'
 import {
+  fixtureStackRevisions,
+  StackRevisionSwitcher,
+} from '@/components/stack-revisions'
+import {
   pr184Overview,
   staleRoundOverviewFixture,
   lostAccessOverviewFixture,
@@ -59,6 +63,8 @@ export function PullRequestOverview({
   data = pr184Overview,
 }: PullRequestOverviewProps) {
   const [connectionState, setConnectionState] = useState<GitHubConnectionState>(initialState)
+  const [selectedRevisionId, setSelectedRevisionId] = useState('fixture-revision-2')
+  const [activeRevisionId, setActiveRevisionId] = useState('fixture-revision-1')
 
   // Use the appropriate fixture based on simulated state
   const activeData: PullRequestOverviewData =
@@ -450,6 +456,18 @@ export function PullRequestOverview({
               )
             })}
           </div>
+
+          <StackRevisionSwitcher
+            revisions={[...fixtureStackRevisions]}
+            selectedRevisionId={selectedRevisionId}
+            activeRevisionId={activeRevisionId}
+            canActivate
+            onPreview={setSelectedRevisionId}
+            onMakeActive={(revisionId) => {
+              setSelectedRevisionId(revisionId)
+              setActiveRevisionId(revisionId)
+            }}
+          />
         </div>
 
         {/* Side Column: Attention Panel & Actions */}
@@ -520,12 +538,16 @@ export function PullRequestOverview({
             </div>
 
             <div className={styles.actionList}>
-              <Button block leadingVisual={SyncIcon} disabled title="Fixture mode active">
-                Generate or update stack (Local agent)
-              </Button>
-              <Button block leadingVisual={UploadIcon} disabled title="Fixture mode active">
-                Upload result (.reviewstack)
-              </Button>
+              <Link href="/tasks/task_fixture_waiting" className={styles.linkNoUnderline}>
+                <Button block leadingVisual={SyncIcon}>
+                  Generate stack with local agent
+                </Button>
+              </Link>
+              <Link href="/agents" className={styles.linkNoUnderline}>
+                <Button block leadingVisual={UploadIcon}>
+                  Use your own agent
+                </Button>
+              </Link>
               <Link
                 href={`${prBase}/rounds/${currentHeadSha}/compare`}
                 className={styles.linkNoUnderline}

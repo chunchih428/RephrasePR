@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/agent/v1/problem.schema.json",
+  "title": "Agent protocol problem v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["error"],
+  "properties": {
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": {
+          "enum": [
+            "AUTHENTICATION_REQUIRED",
+            "REPOSITORY_ACCESS_DENIED",
+            "TASK_NOT_FOUND",
+            "TASK_EXPIRED",
+            "TASK_ALREADY_SUCCEEDED",
+            "INVALID_REQUEST",
+            "INVALID_IDEMPOTENCY_KEY",
+            "IDEMPOTENCY_CONFLICT",
+            "PROTOCOL_UNSUPPORTED",
+            "UNSAFE_BUNDLE",
+            "SCHEMA_INVALID",
+            "SHA_BINDING_MISMATCH",
+            "PATCH_CHECKSUM_MISMATCH",
+            "PATCH_APPLICATION_FAILED",
+            "FINAL_TREE_MISMATCH",
+            "HUNK_COVERAGE_INVALID",
+            "DEPENDENCY_CYCLE",
+            "STACK_NOT_VERIFIED",
+            "ACTIVATION_CONFLICT",
+            "PAYLOAD_TOO_LARGE",
+            "RATE_LIMITED",
+            "INTERNAL_ERROR"
+          ]
+        },
+        "message": {"type": "string", "minLength": 1, "maxLength": 1000},
+        "attemptId": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"}
+      }
+    }
+  }
+}

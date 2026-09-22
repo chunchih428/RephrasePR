@@ -155,6 +155,7 @@ function assertMembers(
 export async function validateBundleContract(
   body: Buffer,
   binding: FixtureBinding,
+  expectedTaskId?: string,
 ): Promise<ValidatedBundle> {
   const members = await inspectReviewStackArchive(body)
   const manifestValue = parseJson('manifest.json', members.get('manifest.json')!)
@@ -178,6 +179,13 @@ export async function validateBundleContract(
       member: manifestValue.resultPath,
       issue: firstSchemaError(validateResultSchema.errors),
     })
+  }
+  if (expectedTaskId && resultValue.taskId !== expectedTaskId) {
+    throw new BundleValidationError(
+      'SHA_BINDING_MISMATCH',
+      'The result task ID does not match the task that accepted this bundle.',
+      {expectedTaskId, declaredTaskId: resultValue.taskId},
+    )
   }
   assertMembers(manifestValue, resultValue, members)
   return {manifest: manifestValue, result: resultValue, members}

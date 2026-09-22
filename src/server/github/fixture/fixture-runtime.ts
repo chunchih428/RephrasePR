@@ -28,6 +28,7 @@ export function createFixtureGitHubRuntime(now: () => Date = () => new Date()) {
   const deliveries = new InMemoryWebhookDeliveryStore()
 
   return Object.freeze({
+    authorization,
     imports: new GitHubImportService(authorization, github, reviewRounds),
     webhookIngestion: new GitHubWebhookIngestionService(deliveries, now),
     webhookSync: new GitHubWebhookSyncService(deliveries, github, reviewRounds, now),

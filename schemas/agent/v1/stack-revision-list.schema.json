@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/agent/v1/stack-revision-list.schema.json",
+  "title": "Stack Revision list v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items"],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "reviewRoundId", "revisionNumber", "state", "generator", "createdAt"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+          "reviewRoundId": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+          "revisionNumber": {"type": "integer", "minimum": 1},
+          "state": {"enum": ["verified"]},
+          "generator": {"type": "string", "minLength": 1, "maxLength": 120},
+          "generatorVersion": {"type": "string", "minLength": 1, "maxLength": 64},
+          "title": {"type": "string", "minLength": 1, "maxLength": 200},
+          "createdAt": {"type": "string", "format": "date-time"},
+          "publishedAt": {"type": "string", "format": "date-time"}
+        }
+      }
+    },
+    "nextCursor": {"type": "string", "minLength": 1, "maxLength": 1024}
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/agent/v1/create-task-request.schema.json",
+  "title": "Create generate_stack task request v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["capability"],
+  "properties": {
+    "capability": {"const": "generate_stack"}
+  }
+}

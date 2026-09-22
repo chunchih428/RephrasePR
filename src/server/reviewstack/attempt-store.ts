@@ -3,6 +3,7 @@ import {mkdir, readFile, rename, writeFile} from 'node:fs/promises'
 import path from 'node:path'
 
 import type {ChangedFile, PullRequestWorkspace} from '@/domain/review-stack'
+import type {ReviewStackAgentResult} from './contract'
 import type {SafeDiagnostic} from './errors'
 
 export type ValidationAttemptState = 'quarantined' | 'validating' | 'verified' | 'invalid'
@@ -23,7 +24,14 @@ export interface ValidationAttempt {
   }
   finalTreeSha?: string
   activatedAt?: string
+  taskId?: string
   diagnostic?: SafeDiagnostic
+}
+
+export interface CreateValidationAttemptOptions {
+  readonly scope?: string
+  readonly taskId?: string
+  readonly target?: NonNullable<ValidationAttempt['target']>
 }
 
 function attemptsRoot() {
@@ -45,9 +53,18 @@ async function writeJsonAtomic(destination: string, value: unknown) {
   await rename(temporary, destination)
 }
 
-export async function createValidationAttempt(body: Buffer, originalName: string) {
+export async function createValidationAttempt(
+  body: Buffer,
+  originalName: string,
+  options: CreateValidationAttemptOptions = {},
+) {
   const bundleSha256 = createHash('sha256').update(body).digest('hex')
-  const id = bundleSha256.slice(0, 32)
+  const id = createHash('sha256')
+    .update(options.scope ?? '')
+    .update('\0')
+    .update(body)
+    .digest('hex')
+    .slice(0, 32)
   const directory = attemptDirectory(id)
   await mkdir(attemptsRoot(), {recursive: true})
   try {
@@ -71,6 +88,8 @@ export async function createValidationAttempt(body: Buffer, originalName: string
     byteLength: body.byteLength,
     createdAt: now,
     updatedAt: now,
+    ...(options.taskId ? {taskId: options.taskId} : {}),
+    ...(options.target ? {target: options.target} : {}),
   }
   await writeFile(path.join(directory, 'bundle.reviewstack'), body, {flag: 'wx', mode: 0o600})
   await writeJsonAtomic(path.join(directory, 'attempt.json'), attempt)
@@ -107,11 +126,27 @@ export async function publishVerifiedAttempt(
   workspace: PullRequestWorkspace,
   originalFiles: ChangedFile[],
   finalTreeSha: string,
+  agentResult?: ReviewStackAgentResult,
 ) {
   const directory = attemptDirectory(attemptId)
   await writeJsonAtomic(path.join(directory, 'workspace.json'), workspace)
   await writeJsonAtomic(path.join(directory, 'original-diff.json'), originalFiles)
+  if (agentResult) {
+    await writeJsonAtomic(path.join(directory, 'agent-result.json'), agentResult)
+  }
   return updateValidationAttempt(attemptId, {state: 'verified', finalTreeSha, diagnostic: undefined})
+}
+
+export async function readVerifiedAgentResult(attemptId: string) {
+  const attempt = await readValidationAttempt(attemptId)
+  if (!attempt || attempt.state !== 'verified') return null
+  try {
+    const body = await readFile(path.join(attemptDirectory(attemptId), 'agent-result.json'), 'utf8')
+    return JSON.parse(body) as ReviewStackAgentResult
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw error
+  }
 }
 
 export async function readVerifiedWorkspace(attemptId: string) {

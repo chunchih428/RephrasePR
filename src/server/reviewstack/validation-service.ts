@@ -15,7 +15,16 @@ export async function runValidationAttempt(attemptId: string) {
   await updateValidationAttempt(attemptId, {state: 'validating', diagnostic: undefined})
   try {
     const body = await readQuarantinedBundle(attemptId)
-    const bundle = await validateBundleContract(body, fixtureBinding)
+    const binding = existing.target
+      ? {
+          owner: existing.target.repository.split('/')[0]!,
+          repository: existing.target.repository.split('/')[1]!,
+          pullRequestNumber: existing.target.pullRequestNumber,
+          baseSha: existing.target.baseSha,
+          originalHeadSha: existing.target.originalHeadSha,
+        }
+      : fixtureBinding
+    const bundle = await validateBundleContract(body, binding, existing.taskId)
     await updateValidationAttempt(attemptId, {
       target: {
         repository: `${bundle.manifest.repository.owner}/${bundle.manifest.repository.name}`,
@@ -30,6 +39,7 @@ export async function runValidationAttempt(attemptId: string) {
       result.workspace,
       result.originalFiles,
       result.finalTreeSha,
+      bundle.result,
     )
   } catch (error) {
     await updateValidationAttempt(attemptId, {state: 'invalid', diagnostic: toSafeDiagnostic(error)})

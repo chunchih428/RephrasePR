@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/agent/v1/task.schema.json",
+  "title": "Review Stack generate_stack task v1",
+  "description": "A credential-free, exact-SHA work description. Authentication is transported separately and is never embedded in this document.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocolVersion",
+    "taskId",
+    "capability",
+    "repository",
+    "pullRequestNumber",
+    "reviewRoundId",
+    "baseSha",
+    "originalHeadSha",
+    "classificationPolicyRef",
+    "schemaReferences",
+    "expiresAt"
+  ],
+  "properties": {
+    "protocolVersion": {"const": "1.0"},
+    "taskId": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+    "capability": {"const": "generate_stack"},
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["owner", "name"],
+      "properties": {
+        "owner": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,100}$"},
+        "name": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,100}$"}
+      }
+    },
+    "pullRequestNumber": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+    "reviewRoundId": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+    "baseSha": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+    "originalHeadSha": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+    "classificationPolicyRef": {"type": "string", "format": "uri", "maxLength": 2048},
+    "schemaReferences": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["task", "result", "manifest"],
+      "properties": {
+        "task": {"type": "string", "format": "uri", "maxLength": 2048},
+        "result": {"type": "string", "format": "uri", "maxLength": 2048},
+        "manifest": {"type": "string", "format": "uri", "maxLength": 2048}
+      }
+    },
+    "resultArchive": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["mediaType", "format", "fileExtension"],
+      "properties": {
+        "mediaType": {"const": "application/zip"},
+        "format": {"const": "zip"},
+        "fileExtension": {"const": ".reviewstack"}
+      }
+    },
+    "expiresAt": {"type": "string", "format": "date-time"}
+  }
+}

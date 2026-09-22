@@ -17,6 +17,7 @@ Production-ready means the exact deployed commit has passed functional, security
 - Fail-closed publication: invalid archives, failed patches, and tree mismatches produce safe diagnostics and never become reviewable.
 - Versioned, read-only GitHub API contracts; deny-by-default identity/repository authorization ports; exact-SHA PR import; HMAC-verified and idempotent webhook ingestion; immutable Review Round fixture persistence; and adversarial authorization/replay/concurrency tests.
 - Fixture-driven GitHub repository, PR, and Review Round UI with explicit current/historical/stale/degraded/lost-access states and a DTO-to-view-model integration boundary.
+- Versioned Slice 3 `generate_stack` task/result/OpenAPI contracts, local fixture task broker, runnable CLI/reference SKILL, provider-neutral validation gate, and persistence target for exact repository/PR/round/Base/Head binding, retryable invalid attempts, one successful immutable published draft per task, and compare-and-swap Stack activation. These prove the local slice gate only; they are not production identity, persistence, queue, object-storage, or worker adapters.
 - Production and development-tool dependency audit gate.
 - Fail-closed runtime guard: the current build returns `503` when configured as `staging` or `production`.
 - CI and dependency update automation.
@@ -36,6 +37,11 @@ The application must not receive real private repository data or external produc
 | Bundle ingestion | Replace the tested local quarantine adapter with encrypted durable storage; add edge rate/concurrency limits and retention deletion | Production hardening |
 | Git workers | Replace local process isolation with non-privileged containers, network denial, OS CPU/memory/disk/file quotas, and a durable cleanup sweeper | Production hardening |
 | Jobs | Persistent transactional queue, leases, retry policy, poison-job handling, idempotency and monitoring | Slice 1 |
+| Agent task broker | Implement authenticated `generate_stack` issue/status/pull/result endpoints, high-entropy short-lived task tokens with digest-only storage, expiry/revocation, exact-SHA binding, and durable idempotency | Slice 3 |
+| Agent result persistence | Transactional Agent Task/attempt/publication storage, encrypted ZIP quarantine, one-success constraint, safe diagnostics, retry retention, and cleanup | Slice 3 |
+| CLI | Secure OS-appropriate credential storage, login/logout/revocation, task pull, offline validate/pack, idempotent push, stable JSON errors, and restrictive local file permissions | Slice 3 |
+| Stack activation | Transactional compare-and-swap implementation, append-only activation audit, authorization tests, concurrency tests, and review-state warning behavior | Slice 3 |
+| Agent interoperability | Two independent fixture producers must use the same schemas, deterministic validator, normalized persistence path, and renderer with no provider-specific bypass | Slice 3 |
 | Audit | Attributable security and review events without source or secret content | Slices 2–4 |
 | Abuse controls | Request/upload limits, rate limits, timeouts, concurrency quotas and denial-of-service tests | Slices 1–2 |
 | Observability | Redacted logs, metrics, alerts, runbooks and incident ownership | Slices 1–2 |

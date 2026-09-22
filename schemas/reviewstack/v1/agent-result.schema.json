@@ -8,6 +8,27 @@
   "properties": {
     "protocolVersion": {"const": "1.0"},
     "taskId": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+    "target": {
+      "description": "Optional in protocol 1.0 for compatibility with existing bundles. Slice 3 producers should include it; the server always verifies it against the manifest and task.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "pullRequestNumber", "reviewRoundId", "baseSha", "originalHeadSha"],
+      "properties": {
+        "repository": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["owner", "name"],
+          "properties": {
+            "owner": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,100}$"},
+            "name": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,100}$"}
+          }
+        },
+        "pullRequestNumber": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+        "reviewRoundId": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+        "baseSha": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+        "originalHeadSha": {"type": "string", "pattern": "^[a-f0-9]{40}$"}
+      }
+    },
     "generator": {
       "type": "object",
       "additionalProperties": false,
@@ -66,7 +87,7 @@
               "patchSha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
               "reviewQuestions": {
                 "type": "array",
-                "maxItems": 20,
+                "maxItems": 3,
                 "items": {"type": "string", "minLength": 1, "maxLength": 500}
               },
               "confidence": {"type": "number", "minimum": 0, "maximum": 1},
@@ -79,6 +100,11 @@
           }
         }
       }
+    },
+    "warnings": {
+      "type": "array",
+      "maxItems": 20,
+      "items": {"type": "string", "minLength": 1, "maxLength": 1000}
     }
   }
 }

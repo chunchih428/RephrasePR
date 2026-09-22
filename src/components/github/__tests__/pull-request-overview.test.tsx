@@ -75,6 +75,14 @@ describe('PullRequestOverview component', () => {
     expect(html).toContain('Changes')
     expect(html).toContain('Directions')
     expect(html).toContain('Staged PRs')
+
+    // Slice 3 agent-neutral revision selection
+    expect(html).toContain('Stack revisions')
+    expect(html).toContain('Fixture producer A')
+    expect(html).toContain('Fixture producer B')
+    expect(html).toContain('Generate stack with local agent')
+    expect(html).toContain('href="/tasks/task_fixture_waiting"')
+    expect(html).toContain('href="/agents"')
   })
 
   it('renders all review rounds simultaneously with visual distinction between current and historical', () => {

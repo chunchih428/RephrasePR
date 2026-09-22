@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/agent/v1/task-status.schema.json",
+  "title": "Agent task status v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["taskId", "capability", "state", "expiresAt", "attempts"],
+  "properties": {
+    "taskId": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+    "capability": {"const": "generate_stack"},
+    "state": {"enum": ["open", "processing", "succeeded", "expired", "revoked"]},
+    "expiresAt": {"type": "string", "format": "date-time"},
+    "publishedStackRevisionId": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+    "attempts": {
+      "type": "array",
+      "items": {"$ref": "./result-attempt.schema.json"}
+    }
+  }
+}

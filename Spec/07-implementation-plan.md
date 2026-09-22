@@ -64,6 +64,8 @@ New PR commit creates a new Review Round without altering the earlier one. Impor
 
 ## 5. Slice 3 — Agent-neutral task and CLI workflow
 
+**Implementation status:** Local fixture, CLI, and provider-neutral interoperability gate implemented and verified on 2026-09-22. Production traffic remains blocked by Section 14, `docs/design/slice-3.md`, and `docs/production-readiness.md`.
+
 ### Outcome
 
 A local Codex SKILL or another compatible agent can pull a task, generate a stack, validate it locally, and push the bundle.

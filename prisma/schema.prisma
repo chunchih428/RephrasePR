@@ -71,6 +71,25 @@ enum GitHubWebhookDeliveryState {
   IGNORED
 }
 
+enum AgentCapability {
+  GENERATE_STACK
+}
+
+enum AgentTaskState {
+  OPEN
+  PROCESSING
+  SUCCEEDED
+  EXPIRED
+  REVOKED
+}
+
+enum AgentResultAttemptState {
+  QUARANTINED
+  VALIDATING
+  VERIFIED
+  INVALID
+}
+
 model GitHubInstallation {
   id                    String                    @id @default(cuid())
   githubInstallationId  BigInt                    @unique
@@ -109,6 +128,8 @@ model Repository {
   artifacts          Artifact[]
   backgroundJobs     BackgroundJob[]
   validationAttempts ReviewStackValidationAttempt[]
+  agentTasks         AgentTask[]
+  agentResultAttempts AgentResultAttempt[]
 
   @@unique([owner, name])
   @@index([installationId])
@@ -140,6 +161,7 @@ model PullRequest {
   updatedAt               DateTime         @updatedAt
   repository              Repository       @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
   reviewRounds            ReviewRound[]
+  agentTasks              AgentTask[]
 
   @@unique([repositoryId, githubNumber])
   @@index([repositoryId, state, githubUpdatedAt])
@@ -156,6 +178,8 @@ model ReviewRound {
   activeStack        ActiveStack?
   webhookDeliveries  GitHubWebhookDelivery[]
   validationAttempts ReviewStackValidationAttempt[]
+  agentTasks         AgentTask[]
+  activationEvents  StackActivationEvent[]
 
   @@unique([pullRequestId, baseSha, originalHeadSha])
   @@index([pullRequestId, createdAt])
@@ -170,7 +194,9 @@ model StackRevision {
   generator      String
   generatorVersion String
   protocolVersion String
-  taskId         String
+  /// Null for Slice 1 uploads created before the agent-task workflow. When present,
+  /// the unique foreign key enforces at most one published revision per Agent Task.
+  taskId         String?            @unique
   state          StackRevisionState @default(DRAFT)
   finalTreeSha   String?
   validationAttemptId String?       @unique
@@ -180,6 +206,9 @@ model StackRevision {
   commits        ReframedCommit[]
   activeForRound ActiveStack?
   validationAttempt ReviewStackValidationAttempt? @relation(fields: [validationAttemptId], references: [id], onDelete: Restrict)
+  agentTask      AgentTask?         @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  activationEvents StackActivationEvent[] @relation("ActivatedRevision")
+  previousActivationEvents StackActivationEvent[] @relation("PreviousActivatedRevision")
 
   @@unique([reviewRoundId, revisionNumber])
   @@index([reviewRoundId, state])
@@ -207,6 +236,7 @@ model ReframedCommit {
   classificationReason String
   risk                 String
   dependencies         String[]
+  /// The protocol permits at most three focused review questions. PostgreSQL array length is validated before publication.
   reviewQuestions      String[]
   assumptions          String[]
   confidence           Float
@@ -231,6 +261,7 @@ model Artifact {
   repository   Repository    @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
   validationAttempts ReviewStackValidationAttempt[]
   commitPatches ReframedCommit[] @relation("CommitPatch")
+  agentResultAttempts AgentResultAttempt[]
 
   @@unique([repositoryId, checksum, objectKey])
   @@index([repositoryId, state])
@@ -255,10 +286,93 @@ model ReviewStackValidationAttempt {
   reviewRound       ReviewRound            @relation(fields: [reviewRoundId], references: [id], onDelete: Cascade)
   bundleArtifact    Artifact               @relation(fields: [bundleArtifactId], references: [id], onDelete: Restrict)
   publishedStack    StackRevision?
+  agentResultAttempt AgentResultAttempt?
 
   @@index([reviewRoundId, state])
   @@index([repositoryId, state])
   @@index([bundleArtifactId])
+}
+
+model AgentTask {
+  id                   String          @id @default(cuid())
+  repositoryId         String
+  pullRequestId        String
+  reviewRoundId        String
+  capability           AgentCapability @default(GENERATE_STACK)
+  protocolVersion      String
+  baseSha              String
+  originalHeadSha      String
+  classificationPolicyRef String
+  taskSchemaRef        String
+  resultSchemaRef      String
+  manifestSchemaRef    String
+  /// Stores only a one-way digest of the short-lived, single-task bearer token.
+  tokenDigest          String          @unique
+  creationIdempotencyKey String
+  creationRequestSha256 String
+  state                AgentTaskState  @default(OPEN)
+  createdBy            String
+  expiresAt            DateTime
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+  completedAt          DateTime?
+  repository           Repository      @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  pullRequest          PullRequest     @relation(fields: [pullRequestId], references: [id], onDelete: Cascade)
+  reviewRound          ReviewRound     @relation(fields: [reviewRoundId], references: [id], onDelete: Cascade)
+  resultAttempts       AgentResultAttempt[]
+  publishedRevision    StackRevision?
+
+  @@index([repositoryId, state, expiresAt])
+  @@index([reviewRoundId, createdAt])
+  @@index([pullRequestId, createdAt])
+  @@unique([createdBy, reviewRoundId, creationIdempotencyKey])
+}
+
+model AgentResultAttempt {
+  id                    String                  @id @default(cuid())
+  taskId                String
+  repositoryId          String
+  resultArtifactId      String
+  validationAttemptId   String?                 @unique
+  idempotencyKey        String
+  bundleSha256          String
+  protocolVersion       String?
+  state                 AgentResultAttemptState @default(QUARANTINED)
+  diagnosticCode        String?
+  diagnosticMessage     String?
+  diagnosticDetails     Json?
+  submittedAt           DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  completedAt           DateTime?
+  task                  AgentTask               @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  repository            Repository              @relation(fields: [repositoryId], references: [id], onDelete: Cascade)
+  resultArtifact        Artifact                @relation(fields: [resultArtifactId], references: [id], onDelete: Restrict)
+  validationAttempt     ReviewStackValidationAttempt? @relation(fields: [validationAttemptId], references: [id], onDelete: Restrict)
+
+  @@unique([taskId, idempotencyKey])
+  @@unique([taskId, bundleSha256])
+  @@index([taskId, state, submittedAt])
+  @@index([repositoryId, state])
+}
+
+model StackActivationEvent {
+  id                      String         @id @default(cuid())
+  reviewRoundId           String
+  stackRevisionId         String
+  previousStackRevisionId String?
+  selectedBy              String
+  expectedVersion         Int
+  activatedVersion        Int
+  idempotencyKey          String
+  activatedAt             DateTime       @default(now())
+  reviewRound             ReviewRound    @relation(fields: [reviewRoundId], references: [id], onDelete: Cascade)
+  stackRevision           StackRevision  @relation("ActivatedRevision", fields: [stackRevisionId], references: [id], onDelete: Restrict)
+  previousStackRevision   StackRevision? @relation("PreviousActivatedRevision", fields: [previousStackRevisionId], references: [id], onDelete: Restrict)
+
+  @@unique([reviewRoundId, activatedVersion])
+  @@unique([reviewRoundId, idempotencyKey])
+  @@index([stackRevisionId])
+  @@index([reviewRoundId, activatedAt])
 }
 
 model BackgroundJob {

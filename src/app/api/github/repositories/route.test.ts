@@ -21,10 +21,14 @@ describe('GitHub repositories route', () => {
     )
 
     expect(response.status).toBe(200)
-    await expect(response.json()).resolves.toMatchObject({
-      protocolVersion: '1.0',
-      repositories: [{owner: 'octo-org', name: 'payments-platform'}],
-    })
+    const body = await response.json()
+    expect(body).toMatchObject({protocolVersion: '1.0'})
+    expect(body.repositories).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({owner: 'octo-org', name: 'payments-platform'}),
+        expect.objectContaining({owner: 'octo-labs', name: 'checkout-platform'}),
+      ]),
+    )
   })
 })
 

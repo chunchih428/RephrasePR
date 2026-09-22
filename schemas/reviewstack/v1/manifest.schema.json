@@ -29,11 +29,16 @@
     "pullRequestNumber": {"type": "integer", "minimum": 1, "maximum": 2147483647},
     "baseSha": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
     "originalHeadSha": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+    "reviewRoundId": {
+      "description": "Optional in protocol 1.0 for compatibility with existing bundles. Slice 3 producers should include the task's exact Review Round ID.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.:-]{1,128}$"
+    },
     "resultPath": {"const": "agent-result.json"},
     "members": {
       "type": "array",
       "minItems": 2,
-      "maxItems": 34,
+      "maxItems": 33,
       "items": {
         "type": "object",
         "additionalProperties": false,

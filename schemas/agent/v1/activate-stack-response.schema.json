@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/agent/v1/activate-stack-response.schema.json",
+  "title": "Active Stack response v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["reviewRoundId", "stackRevisionId", "version", "selectedAt"],
+  "properties": {
+    "reviewRoundId": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+    "stackRevisionId": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+    "version": {"type": "integer", "minimum": 1},
+    "selectedAt": {"type": "string", "format": "date-time"}
+  }
+}

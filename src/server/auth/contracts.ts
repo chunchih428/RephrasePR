@@ -15,6 +15,8 @@ export type RepositoryOperation =
   | 'pull_request:read'
   | 'pull_request:import'
   | 'source:read'
+  | 'stack:generate'
+  | 'stack:activate'
 
 export type RepositoryAccessStatus = 'allowed' | 'denied' | 'unknown'
 

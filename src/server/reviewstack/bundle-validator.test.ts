@@ -37,6 +37,23 @@ async function testDataRoot() {
   return root
 }
 
+async function producerBundle(taskId: string, generatorName: string) {
+  const original = await readFile(path.resolve('fixtures', 'valid.reviewstack'))
+  const members = await inspectReviewStackArchive(original)
+  const result = JSON.parse(members.get('agent-result.json')!.toString('utf8'))
+  const manifest = JSON.parse(members.get('manifest.json')!.toString('utf8'))
+  result.taskId = taskId
+  result.generator.name = generatorName
+  members.set('agent-result.json', Buffer.from(`${JSON.stringify(result, null, 2)}\n`))
+  for (const declaration of manifest.members) {
+    const memberBody = members.get(declaration.path)!
+    declaration.sha256 = createHash('sha256').update(memberBody).digest('hex')
+    declaration.byteLength = memberBody.byteLength
+  }
+  members.set('manifest.json', Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`))
+  return zipMembers(members)
+}
+
 afterEach(async () => {
   vi.unstubAllEnvs()
   await Promise.all(temporaryRoots.splice(0).map((root) => rm(root, {recursive: true, force: true})))
@@ -57,6 +74,30 @@ describe('Review Stack bundle validation', () => {
       'low',
     ])
     expect(result.workspace.activeStack.commits.every((commit) => commit.files.length > 0)).toBe(true)
+  })
+
+  it('normalizes two independent producers through the same validation and view path', async () => {
+    await testDataRoot()
+    const producerA = await validateBundleContract(
+      await producerBundle('producer-a-task', 'Fixture producer A'),
+      fixtureBinding,
+      'producer-a-task',
+    )
+    const producerB = await validateBundleContract(
+      await producerBundle('producer-b-task', 'Fixture producer B'),
+      fixtureBinding,
+      'producer-b-task',
+    )
+    const [resultA, resultB] = await Promise.all([
+      validateGitSequence(producerA, 'producer-a-stack'),
+      validateGitSequence(producerB, 'producer-b-stack'),
+    ])
+
+    expect(resultA.finalTreeSha).toBe(resultB.finalTreeSha)
+    expect(resultA.workspace.activeStack.commits).toEqual(resultB.workspace.activeStack.commits)
+    expect(resultA.workspace.repository).toEqual(resultB.workspace.repository)
+    expect(resultA.workspace.pullRequest).toEqual(resultB.workspace.pullRequest)
+    expect(resultA.workspace.activeStack.generator).not.toBe(resultB.workspace.activeStack.generator)
   })
 
   it('rejects a member whose bytes do not match its declared checksum', async () => {

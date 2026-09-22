@@ -19,6 +19,34 @@ Regenerate the deterministic Git and `.reviewstack` fixtures with:
 npm run fixture:build
 ```
 
+## Slice 3 CLI (local fixture gate)
+
+The CLI uses a credential file only when its absolute path is explicitly configured. Tokens are
+accepted through stdin and are never accepted as command-line arguments:
+
+```bash
+export REVIEW_STACK_API_BASE=http://127.0.0.1:3000
+export REVIEW_STACK_CREDENTIAL_FILE=/absolute/private/path/review-stack-token
+printf '%s\n' "$REVIEW_STACK_TASK_TOKEN" | npm run reviewstack -- auth login --token-stdin
+npm run reviewstack -- task pull <task-id> --output task.json
+npm run reviewstack -- stack pack ./generated-stack --task task.json --output result.reviewstack
+npm run reviewstack -- stack validate result.reviewstack --task task.json --repository /absolute/path/to/repository
+npm run reviewstack -- stack push result.reviewstack --task-id <task-id>
+npm run reviewstack -- task status <task-id>
+```
+
+`stack validate` uses only a disposable local bare clone and index, applies every patch in order,
+and requires the computed final tree to equal the task's Original Head tree. Add `--json-output` to
+an npm-script command for stable machine-readable output (`--json` is also supported by the direct
+executable). The default API base is the loopback development server;
+non-loopback services must use HTTPS.
+
+This workflow is the Slice 3 local fixture/integration gate, not production authorization. OS-native
+credential storage, durable task persistence and queues, encrypted quarantine/object storage, isolated
+Git workers, current repository authorization, rate limits, monitoring, and the exact-release security
+test remain production blockers documented in `docs/design/slice-3.md` and
+`docs/security/pre-production-security-test.md`.
+
 ## Quality checks
 
 ```bash
