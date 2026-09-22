@@ -1,5 +1,6 @@
 import {OriginalDiffWorkspace} from '@/components/original-diff-workspace'
 import {fixtureOriginalDiffFiles} from '@/fixtures/original-diff'
+import {qnnOriginalDiffFiles, qnnWorkspace} from '@/fixtures/qnn-workspace'
 import {fixtureWorkspace} from '@/fixtures/workspace'
 import {readVerifiedOriginalDiff, readVerifiedWorkspace} from '@/server/reviewstack/attempt-store'
 import {notFound} from 'next/navigation'
@@ -15,6 +16,14 @@ export default async function OriginalDiffPage({
 }) {
   const route = await params
   const {stack} = await searchParams
+  if (route.owner === 'onnxruntime' && route.repo === 'onnxruntime-qnn') {
+    return (
+      <OriginalDiffWorkspace
+        workspace={qnnWorkspace}
+        files={qnnOriginalDiffFiles}
+      />
+    )
+  }
   if (!stack || stack === fixtureWorkspace.activeStack.id) {
     return (
       <OriginalDiffWorkspace

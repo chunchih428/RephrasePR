@@ -203,16 +203,6 @@ export function RepositoriesView({
                           'Public'
                         )}
                       </Label>
-                      {repo.isMirror && (
-                        <Label variant="accent" className={styles.mirrorLabel}>
-                          <MirrorIcon size={12} /> Target Mirror
-                        </Label>
-                      )}
-                      {repo.mirrorType === 'virtual-blobless' && (
-                        <Label variant="success" className={styles.bloblessLabel}>
-                          {`⚡ Blobless ${repo.localMirrorSize ?? '240 KB'}`}
-                        </Label>
-                      )}
                       {repo.syncStatus === 'rate-limited' ? (
                         <Label variant="attention">Rate limited</Label>
                       ) : (
@@ -226,32 +216,6 @@ export function RepositoriesView({
                   </div>
 
                   <p className={styles.repoDescription}>{repo.description}</p>
-
-                  {repo.isMirror && repo.mirrorTargetUrl && (
-                    <div className={styles.mirrorTargetBanner}>
-                      <MirrorIcon size={13} className={styles.mirrorTargetIcon} />
-                      <span className={styles.mirrorTargetText}>
-                        Target mirror: <code>{repo.mirrorTargetUrl}</code>
-                      </span>
-                      <span className={styles.mirrorBadgePill}>Read-only replica</span>
-                    </div>
-                  )}
-
-                  {repo.referencedPrNumber && (
-                    <div className={styles.activePrReferenceCard}>
-                      <div className={styles.activePrRefHeader}>
-                        <span className={styles.activePrRefBadge}>📌 Referenced Target PR</span>
-                        <span className={styles.activePrRefTitle}>
-                          {`PR #${repo.referencedPrNumber}: ${repo.referencedPrTitle}`}
-                        </span>
-                      </div>
-                      <Link href={`/${repo.owner}/${repo.name}/pulls/${repo.referencedPrNumber}/overview`}>
-                        <Button size="small" variant="primary" leadingVisual={DiffIcon}>
-                          {`Open PR #${repo.referencedPrNumber} Overview & Review Stack`}
-                        </Button>
-                      </Link>
-                    </div>
-                  )}
 
                   <div className={styles.repoCardFooter}>
                     <div className={styles.repoMetadataGroup}>

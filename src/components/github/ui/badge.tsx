@@ -3,7 +3,7 @@ import React from 'react'
 import styles from './badge.module.css'
 
 export interface LabelProps extends ComponentProps<'span'> {
-  variant?: 'default' | 'neutral' | 'success' | 'attention' | 'danger' | 'accent'
+  variant?: 'default' | 'neutral' | 'success' | 'attention' | 'danger' | 'accent' | 'secondary'
   children?: ReactNode
 }
 
@@ -13,7 +13,8 @@ export function Label({
   children,
   ...props
 }: LabelProps) {
-  const variantClass = styles[variant] || styles.default
+  const normalizedVariant = variant === 'secondary' ? 'neutral' : variant
+  const variantClass = styles[normalizedVariant] || styles.default
   return (
     <span data-label className={`${styles.badge} ${variantClass} ${className}`.trim()} {...props}>
       {children}

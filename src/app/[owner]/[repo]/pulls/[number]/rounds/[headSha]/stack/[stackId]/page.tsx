@@ -1,4 +1,5 @@
 import {ReviewWorkspace} from '@/components/review-workspace'
+import {qnnWorkspace} from '@/fixtures/qnn-workspace'
 import {fixtureWorkspace} from '@/fixtures/workspace'
 import {readVerifiedWorkspace} from '@/server/reviewstack/attempt-store'
 import {notFound} from 'next/navigation'
@@ -13,6 +14,13 @@ export default async function StackPage({
   const {owner, repo, number, headSha, stackId} = await params
   if (stackId === fixtureWorkspace.activeStack.id) {
     return <ReviewWorkspace workspace={fixtureWorkspace} />
+  }
+  if (
+    owner === 'onnxruntime' &&
+    repo === 'onnxruntime-qnn' &&
+    (stackId === qnnWorkspace.activeStack.id || stackId.startsWith('stack-qnn'))
+  ) {
+    return <ReviewWorkspace workspace={qnnWorkspace} />
   }
   if (!/^[a-f0-9]{32}$/.test(stackId)) notFound()
   const workspace = await readVerifiedWorkspace(stackId)

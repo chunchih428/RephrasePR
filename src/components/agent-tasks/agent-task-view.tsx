@@ -1,5 +1,9 @@
 'use client'
 
+import Link from 'next/link'
+import {useState} from 'react'
+
+import {Button, Heading, Label, Text} from '@/components/github/ui'
 import {
   CheckCircleFillIcon,
   CheckIcon,
@@ -8,12 +12,7 @@ import {
   DotFillIcon,
   ShieldCheckIcon,
   XCircleFillIcon,
-} from '@primer/octicons-react'
-import {Button, Heading, Label, Text} from '@primer/react'
-import Link from 'next/link'
-import {useState} from 'react'
-
-import {Octicon} from '@/components/octicon'
+} from '@/components/github/ui/icons'
 import type {AgentTaskMilestone, AgentTaskState, AgentTaskViewModel} from './types'
 import styles from './agent-task-view.module.css'
 
@@ -33,10 +32,10 @@ function stateVariant(state: AgentTaskState): 'accent' | 'success' | 'danger' | 
 }
 
 function MilestoneIcon({milestone}: {milestone: AgentTaskMilestone}) {
-  if (milestone.state === 'complete') return <Octicon icon={CheckCircleFillIcon} size={16} />
-  if (milestone.state === 'failed') return <Octicon icon={XCircleFillIcon} size={16} />
-  if (milestone.state === 'current') return <Octicon icon={ClockIcon} size={14} />
-  return <Octicon icon={DotFillIcon} size={16} />
+  if (milestone.state === 'complete') return <CheckCircleFillIcon size={16} />
+  if (milestone.state === 'failed') return <XCircleFillIcon size={16} />
+  if (milestone.state === 'current') return <ClockIcon size={14} />
+  return <DotFillIcon size={16} />
 }
 
 export function AgentTaskView({task}: {task: AgentTaskViewModel}) {
@@ -101,7 +100,7 @@ export function AgentTaskView({task}: {task: AgentTaskViewModel}) {
             {task.diagnostic ? (
               <section className={styles.diagnostic} role="alert" aria-labelledby="diagnostic-title">
                 <div className={styles.diagnosticHeader}>
-                  <Octicon icon={XCircleFillIcon} />
+                  <XCircleFillIcon size={16} />
                   <strong id="diagnostic-title">{task.diagnostic.code}</strong>
                 </div>
                 <p>{task.diagnostic.message}</p>
@@ -158,7 +157,7 @@ export function AgentTaskView({task}: {task: AgentTaskViewModel}) {
                 Use Codex, Gemini, another compatible agent, or your own tooling. The server validates every result independently and never executes uploaded agent commands.
               </p>
               <div className={styles.securityNote}>
-                <Octicon icon={ShieldCheckIcon} /> Credentials are not embedded in the task bundle or CLI command.
+                <ShieldCheckIcon size={16} /> Credentials are not embedded in the task bundle or CLI command.
               </div>
             </section>
           </div>

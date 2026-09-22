@@ -126,7 +126,7 @@ export const defaultRepositories: GitHubRepository[] = [
     owner: 'onnxruntime',
     name: 'onnxruntime-qnn',
     fullName: 'onnxruntime/onnxruntime-qnn',
-    description: 'Target mirror: Qualcomm Neural Processing SDK (QNN) Execution Provider for ONNX Runtime NPU acceleration.',
+    description: 'Qualcomm Neural Processing SDK (QNN) Execution Provider for ONNX Runtime NPU acceleration.',
     visibility: 'public',
     defaultBranch: 'main',
     openPullRequestCount: 3,

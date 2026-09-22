@@ -1,8 +1,7 @@
-import {ArrowRightIcon, ShieldCheckIcon, TerminalIcon} from '@primer/octicons-react'
-import {Button, Heading, Label, Text} from '@primer/react'
 import Link from 'next/link'
 
-import {Octicon} from '@/components/octicon'
+import {Button, Heading, Label, Text} from '@/components/github/ui'
+import {ArrowRightIcon, ShieldCheckIcon, TerminalIcon} from '@/components/github/ui/icons'
 import styles from './own-agent-guide.module.css'
 
 export function OwnAgentGuide() {
@@ -36,7 +35,7 @@ export function OwnAgentGuide() {
             Repository-default agents, low-level Agent Checks, verdicts, escalation, and human review routing belong to Slice 4. This page does not imply approval or run remote agents.
           </p>
           <div className={styles.boundary}>
-            <Octicon icon={ShieldCheckIcon} /> Task bundles contain no credentials, and uploaded content is never executed as code or commands.
+            <ShieldCheckIcon size={16} /> Task bundles contain no credentials, and uploaded content is never executed as code or commands.
           </div>
         </section>
       </div>

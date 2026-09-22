@@ -15,15 +15,18 @@ describe('RepositoriesView component', () => {
     expect(html).toContain('role="feed"')
     expect(html).toContain('aria-label="Repository list"')
 
-    // Repositories listed
+    // Repositories listed cleanly
     expect(html).toContain('checkout-platform')
     expect(html).toContain('runtime')
     expect(html).toContain('payment-service')
     expect(html).toContain('legacy-billing')
     expect(html).toContain('onnxruntime-qnn')
-    expect(html).toContain('Target Mirror')
-    expect(html).toContain('https://github.com/onnxruntime/onnxruntime-qnn')
-    expect(html).toContain('⚡ Blobless 240 KB')
+    expect(html).toContain('Qualcomm Neural Processing SDK (QNN) Execution Provider')
+
+    // Clean repository cards without bulky mirror badges or banners
+    expect(html).not.toContain('Target Mirror')
+    expect(html).not.toContain('⚡ Blobless 240 KB')
+    expect(html).not.toContain('📌 Referenced Target PR')
 
     // One-click mirror action and streamlined interface (no bulky stats, no manual cache bar, no account row)
     expect(html).toContain('+ One-click Mirror Target Repo')
@@ -31,10 +34,6 @@ describe('RepositoriesView component', () => {
     expect(html).not.toContain('Prune Unreferenced Cache')
     expect(html).not.toContain('Account:')
     expect(html).toContain('aria-label="6 repositories"')
-
-    // Referenced Target PR #42 on onnxruntime-qnn
-    expect(html).toContain('📌 Referenced Target PR')
-    expect(html).toContain('PR #42')
 
     // Read-only indicator and no mutation buttons
     expect(html).toContain('Read-only')

@@ -1,9 +1,7 @@
 'use client'
 
-import {CheckCircleFillIcon} from '@primer/octicons-react'
-import {Button, CounterLabel, Heading, Label} from '@primer/react'
-
-import {Octicon} from '@/components/octicon'
+import {Button, CounterLabel, Heading, Label} from '@/components/github/ui'
+import {CheckCircleFillIcon} from '@/components/github/ui/icons'
 import type {StackRevisionSummary, StackRevisionValidation} from './types'
 import styles from './stack-revision-switcher.module.css'
 
@@ -12,7 +10,7 @@ const validationCopy: Record<StackRevisionValidation, string> = {
 }
 
 function ValidationLabel({state}: {state: StackRevisionValidation}) {
-  return <Label variant="success"><Octicon icon={CheckCircleFillIcon} /> {validationCopy[state]}</Label>
+  return <Label variant="success"><CheckCircleFillIcon size={14} /> {validationCopy[state]}</Label>
 }
 
 export interface StackRevisionSwitcherProps {
