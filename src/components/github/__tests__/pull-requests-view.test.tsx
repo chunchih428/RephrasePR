@@ -85,15 +85,16 @@ describe('PullRequestsView component', () => {
     expect(html).not.toContain('#184')
   })
 
-  it('renders target mirror banner and QNN pull requests for onnxruntime-qnn', () => {
+  it('renders a truthful local fixture banner and QNN pull requests', () => {
     const html = renderToString(
       <PullRequestsView owner="onnxruntime" repo="onnxruntime-qnn" />,
     )
 
-    // Target Mirror banner
-    expect(html).toContain('Target Mirror')
+    // Local fixture banner
+    expect(html).toContain('Local fixture')
     expect(html).toContain('https://github.com/onnxruntime/onnxruntime-qnn')
-    expect(html).toContain('Up to date · Read-only')
+    expect(html).toContain('Offline · Read-only')
+    expect(html).toContain('No repository was cloned, fetched, or synchronized')
 
     // PR #42 (QNN HTP FP16)
     expect(html).toContain('#42')

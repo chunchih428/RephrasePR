@@ -127,21 +127,21 @@ export function PullRequestsView({
             <span className={styles.breadcrumbCurrent}>{repo}</span>
           </nav>
 
-          {repoMeta?.isMirror && (
+          {repoMeta?.dataSource === 'local-fixture' && (
             <div className={styles.targetMirrorBanner}>
               <div className={styles.mirrorHeaderLine}>
                 <Label variant="accent">
-                  <MirrorIcon size={12} /> Target Mirror
+                  <MirrorIcon size={12} /> Local fixture
                 </Label>
                 <span className={styles.mirrorTargetUrlText}>
-                  Mirrored from: <strong>{repoMeta.mirrorTargetUrl}</strong>
+                  Fixture models: <strong>{repoMeta.fixtureSourceUrl}</strong>
                 </span>
                 <span className={styles.mirrorStatusPill}>
-                  <CheckCircleFillIcon size={12} /> Up to date · Read-only
+                  <CheckCircleFillIcon size={12} /> Offline · Read-only
                 </span>
               </div>
               <p className={styles.mirrorDescriptionText}>
-                This repository is a local mirror for Qualcomm Neural Processing SDK (QNN) Execution Provider. Review rounds, stacks, and directions are tracked with full SHA identity and zero external network access.
+                This route uses deterministic local fixture data. No repository was cloned, fetched, or synchronized, and no external network request is made.
               </p>
             </div>
           )}

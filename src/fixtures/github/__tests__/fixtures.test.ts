@@ -83,12 +83,11 @@ describe('GitHub typed fixtures', () => {
     expect(escalatedItem?.targetSha).toBe('c31d4a7')
   })
 
-  it('configures onnxruntime-qnn target mirror repository correctly', () => {
+  it('configures onnxruntime-qnn as an explicit local fixture', () => {
     const qnnRepo = defaultRepositories.find((r) => r.fullName === 'onnxruntime/onnxruntime-qnn')
     expect(qnnRepo).toBeDefined()
-    expect(qnnRepo?.isMirror).toBe(true)
-    expect(qnnRepo?.mirrorTargetUrl).toBe('https://github.com/onnxruntime/onnxruntime-qnn')
-    expect(qnnRepo?.upstreamBranch).toBe('main')
+    expect(qnnRepo?.dataSource).toBe('local-fixture')
+    expect(qnnRepo?.fixtureSourceUrl).toBe('https://github.com/onnxruntime/onnxruntime-qnn')
     expect(qnnRepo?.syncStatus).toBe('synced')
     expect(qnnRepo?.openPullRequestCount).toBe(3)
   })

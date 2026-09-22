@@ -45,15 +45,8 @@ export interface GitHubRepository {
   lastSyncedAt: string
   syncStatus: RepositorySyncStatus
   installationId?: number
-  isMirror?: boolean
-  mirrorTargetUrl?: string
-  upstreamBranch?: string
-  lastMirrorSyncAt?: string
-  mirrorHealth?: 'healthy' | 'syncing' | 'diverged' | 'lagging'
-  mirrorType?: 'virtual-blobless' | 'pr-slice'
-  localMirrorSize?: string
-  upstreamSizeEstimated?: string
-  storageSavingsPercent?: number
+  dataSource?: 'local-fixture'
+  fixtureSourceUrl?: string
   referencedPrNumber?: number
   referencedPrTitle?: string
 }
@@ -129,8 +122,8 @@ export interface PullRequestOverviewData {
     name: string
     visibility: 'public' | 'private'
     defaultBranch: string
-    isMirror?: boolean
-    mirrorTargetUrl?: string
+    dataSource?: 'local-fixture'
+    fixtureSourceUrl?: string
   }
   pullRequest: GitHubPullRequestSummary
   currentHeadSha: string

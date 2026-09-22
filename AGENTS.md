@@ -9,9 +9,9 @@
 
 ## Current delivery state
 
-- Slice 0 passed its gate in commit `9f68711`; Slice 1 and Slice 2 pass their local fixture/integration gates. Slice 3 has not begun.
+- Slices 0 through 3 pass their local fixture/integration gates. Slice 4 review routing is in progress.
 - Keep the application runnable from local fixture data without GitHub or another external service.
-- Do not implement human review mutations, agent task brokering, or later-slice behavior until its owning slice begins.
+- Implement human review and Agent Check behavior only within the Slice 4 scope. Do not begin Slice 5 or later-slice behavior.
 - Use Primer components and tokens before introducing a custom UI primitive.
 
 ## Parallel-agent coordination

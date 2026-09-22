@@ -53,21 +53,7 @@ export function RepositoriesView({
   const [repoList, setRepoList] = useState<GitHubRepository[]>(repositories)
   const [isMirrorModalOpen, setIsMirrorModalOpen] = useState<boolean>(false)
 
-  // Automated background cache maintenance (silent trigger)
-  const autoPruneCacheTrigger = () => {
-    try {
-      if (typeof window !== 'undefined' && window.sessionStorage) {
-        window.sessionStorage.setItem('review-stack:last-auto-prune', new Date().toISOString())
-      }
-    } catch {
-      // Ignore storage errors in restricted contexts
-    }
-  }
-
-  const handleMirrorSuccess = (repoFullName: string, referencedPrNumber: number) => {
-    // Silently trigger background cache cleanup
-    autoPruneCacheTrigger()
-
+  const handleFixtureSelected = (repoFullName: string, referencedPrNumber: number) => {
     setRepoList((prev) => {
       const found = prev.find((r) => r.fullName === repoFullName)
       const prTitle =
@@ -76,14 +62,10 @@ export function RepositoriesView({
       if (found) {
         const updated: GitHubRepository = {
           ...found,
-          isMirror: true,
-          mirrorType: 'virtual-blobless',
-          localMirrorSize: '120 KB',
-          upstreamSizeEstimated: '1.4 GB',
-          storageSavingsPercent: 99.9,
+          dataSource: 'local-fixture',
+          fixtureSourceUrl: `https://github.com/${repoFullName}`,
           referencedPrNumber,
           referencedPrTitle: prTitle,
-          lastSyncedAt: new Date().toISOString(),
         }
         return [updated, ...prev.filter((r) => r.fullName !== repoFullName)]
       }
@@ -161,7 +143,7 @@ export function RepositoriesView({
               leadingVisual={MirrorIcon}
               onClick={() => setIsMirrorModalOpen(true)}
             >
-              + One-click Mirror Target Repo
+              Preview local repository fixture
             </Button>
           </section>
 
@@ -256,7 +238,7 @@ export function RepositoriesView({
       <MirrorModal
         isOpen={isMirrorModalOpen}
         onClose={() => setIsMirrorModalOpen(false)}
-        onMirrorSuccess={handleMirrorSuccess}
+        onFixtureSelected={handleFixtureSelected}
       />
     </div>
   )

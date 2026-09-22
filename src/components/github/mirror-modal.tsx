@@ -23,7 +23,7 @@ import styles from './mirror-modal.module.css'
 interface MirrorModalProps {
   isOpen: boolean
   onClose: () => void
-  onMirrorSuccess?: (repoFullName: string, referencedPrNumber: number) => void
+  onFixtureSelected?: (repoFullName: string, referencedPrNumber: number) => void
 }
 
 const PRESET_REPOS = [
@@ -41,10 +41,10 @@ const PRESET_REPOS = [
   },
 ]
 
-export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps) {
+export function MirrorModal({isOpen, onClose, onFixtureSelected}: MirrorModalProps) {
   const [selectedRepo, setSelectedRepo] = useState<string>('onnxruntime/onnxruntime-qnn')
   const [selectedPrNumber, setSelectedPrNumber] = useState<number>(42)
-  const [isMirroring, setIsMirroring] = useState<boolean>(false)
+  const [isPreparing, setIsPreparing] = useState<boolean>(false)
   const [progress, setProgress] = useState<number>(0)
   const [stageText, setStageText] = useState<string>('')
   const [isCompleted, setIsCompleted] = useState<boolean>(false)
@@ -68,7 +68,7 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
   }
 
   const handleClose = () => {
-    setIsMirroring(false)
+    setIsPreparing(false)
     setProgress(0)
     setStageText('')
     setIsCompleted(false)
@@ -80,25 +80,25 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
   const selectedPr = availablePrs.find((p) => p.number === selectedPrNumber) ?? availablePrs[0]
   const [owner, repo] = selectedRepo.split('/')
 
-  const handleStartMirror = () => {
-    setIsMirroring(true)
+  const handlePrepareFixture = () => {
+    setIsPreparing(true)
     setProgress(25)
-    setStageText('Querying upstream commit metadata & PR refs (blobless)...')
+    setStageText('Loading deterministic repository fixture metadata...')
 
     setTimeout(() => {
       setProgress(55)
-      setStageText(`Indexing Base SHA ${selectedPr?.baseSha ?? '8a11b02'} & Head SHA ${selectedPr?.headSha ?? 'd79f2c1'}...`)
+      setStageText(`Selecting fixture Base SHA ${selectedPr?.baseSha ?? '8a11b02'} & Head SHA ${selectedPr?.headSha ?? 'd79f2c1'}...`)
 
       setTimeout(() => {
         setProgress(85)
-        setStageText(`Synthesizing virtual PR patch manifest for #${selectedPrNumber} (120 KB)...`)
+        setStageText(`Preparing the local review preview for PR #${selectedPrNumber}...`)
 
         setTimeout(() => {
           setProgress(100)
-          setStageText('Virtual mirror mounted with zero full-clone overhead!')
+          setStageText('Local fixture preview is ready. No repository data was fetched.')
           setIsCompleted(true)
-          setIsMirroring(false)
-          onMirrorSuccess?.(selectedRepo, selectedPrNumber)
+          setIsPreparing(false)
+          onFixtureSelected?.(selectedRepo, selectedPrNumber)
         }, 350)
       }, 350)
     }, 350)
@@ -112,11 +112,11 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
             <div className={styles.headerTitleLine}>
               <MirrorIcon size={20} className={styles.mirrorIcon} />
               <Heading as="h2" className={styles.title}>
-                One-Click Lightweight Target Mirror
+                Local repository fixture preview
               </Heading>
             </div>
             <Text className={styles.subtitle}>
-              Mount a blobless virtual Git mirror for review analysis. Stores only PR diff patches and Base/Head trees without downloading gigabytes of repository history.
+              Preview the repository and pull-request experience with bundled local data. This prototype does not clone, fetch, cache, or prune repository data.
             </Text>
           </div>
           <button
@@ -133,9 +133,9 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
           {isCompleted ? (
             <div className={styles.successResult}>
               <CheckCircleFillIcon size={40} className={styles.successIcon} />
-              <h3 className={styles.successTitle}>Target Mirror Mounted Successfully!</h3>
+              <h3 className={styles.successTitle}>Local fixture preview ready</h3>
               <p className={styles.successSubtitle}>
-                Repository <strong>{selectedRepo}</strong> is now mirrored in blobless mode (120 KB). Referenced PR #{selectedPrNumber} is ready for Review Stack analysis.
+                The bundled fixture for <strong>{selectedRepo}</strong> and PR #{selectedPrNumber} is selected. No remote repository was contacted and no mirror or cache was created.
               </p>
               <div style={{display: 'flex', gap: '10px', marginTop: '8px', flexWrap: 'wrap', justifyContent: 'center'}}>
                 <Link href={`/${owner}/${repo}/pulls/${selectedPrNumber}/overview`}>
@@ -150,7 +150,7 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
                 </Link>
               </div>
             </div>
-          ) : isMirroring ? (
+          ) : isPreparing ? (
             <div className={styles.pipelineProgress}>
               <div className={styles.progressStageText}>
                 <Spinner size="small" />
@@ -158,7 +158,7 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
               </div>
               <ProgressBar progress={progress} />
               <Text style={{fontSize: '12px', color: 'var(--fgColor-muted, #59636e)'}}>
-                ⚡ Blobless Virtual Stream: Skipping full git clone, model weights, and historical packs.
+                UI preview only: every displayed value comes from bundled fixture data.
               </Text>
             </div>
           ) : (
@@ -241,15 +241,15 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
                 </div>
               </div>
 
-              {/* Storage Protection Notice */}
+              {/* Prototype boundary notice */}
               <div className={styles.storageProtectionCard}>
                 <DatabaseIcon size={18} className={styles.storageIcon} />
                 <div className={styles.storageContent}>
                   <span className={styles.storageTitle}>
-                    ⚡ Virtual Blobless Slice · Estimated storage: 120 KB (Saved 99.9% vs 1.4 GB)
+                    Local fixture only · No storage operation
                   </span>
                   <p className={styles.storageText}>
-                    Review Stack never downloads full repository Git histories or large asset blobs. Only the selected PR diff patches, commit headers, and Base/Head SHA trees are indexed locally.
+                    This control changes only the in-memory fixture selection for the current page. Production repository ingestion and storage are outside this prototype.
                   </p>
                 </div>
               </div>
@@ -257,7 +257,7 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
           )}
         </div>
 
-        {!isCompleted && !isMirroring && (
+        {!isCompleted && !isPreparing && (
           <footer className={styles.modalFooter}>
             <Button variant="secondary" onClick={handleClose}>
               Cancel
@@ -265,9 +265,9 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
             <Button
               variant="primary"
               leadingVisual={MirrorIcon}
-              onClick={handleStartMirror}
+              onClick={handlePrepareFixture}
             >
-              {`Mirror & Reference PR #${selectedPrNumber}`}
+              {`Preview fixture PR #${selectedPrNumber}`}
             </Button>
           </footer>
         )}

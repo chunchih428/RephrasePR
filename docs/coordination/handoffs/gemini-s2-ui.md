@@ -1,5 +1,7 @@
 # Handoff: Gemini Slice 2 UI (GitHub Connection & Immutable Rounds)
 
+> **Historical prototype record:** This handoff describes the state and intent of the original Gemini Slice 2 UI lane. The mirror-related screens are local fixture UI prototypes only. They do not clone or fetch repositories, create a blobless mirror, allocate or measure a cache, prune data, or demonstrate storage savings. Any earlier wording that implied those operations were implemented should be read as prototype copy, not production capability or verification evidence.
+
 ## Executive Summary
 
 - **Lane:** Gemini product UI
@@ -21,11 +23,11 @@ The Gemini UI lane has implemented the user-visible GitHub connection, repositor
 | **No external network requests** | Passed | 0 external requests. No outbound `fetch` to GitHub or external hosts; verified via codebase audit. |
 | **No repository mutation claims** | Passed | No buttons or controls claim to write, approve, merge, or modify GitHub repos. Clear read-only notices and security tags throughout. |
 | **Simultaneous readability & visual distinction of current and historical rounds** | Passed | Implemented in `src/components/github/pull-request-overview.tsx`. Current (green), Historical (muted), and Stale (amber) rounds are displayed concurrently with explicit Base and Head SHA identity. |
-| **Lost-access state zero-knowledge lockdown** | Passed | `src/components/github/lost-access-view.tsx` completely blocks and scrubs all cached source code, diff lines, commit titles, commit summaries, and review discussions. Tested in unit test. |
+| **Lost-access state zero-knowledge lockdown** | Passed | `src/components/github/lost-access-view.tsx` renders none of the fixture source, diff lines, commit titles, commit summaries, or review discussions when access is lost. Tested in unit test. This does not claim that a production cache exists or was scrubbed. |
 | **Navigation preservation** | Passed | Seamlessly links back to existing verified Review Stack routes (`.../rounds/[headSha]/stack/[stackId]`), `.../original`, `.../compare`, `.../directions`, and `.../prototype`. |
 | **Bespoke design system & scoped styling** | Passed | Completely replaced all `@primer/react` and `@primer/octicons-react` components with bespoke X + Hugging Face primitives (`src/components/github/ui/`). Scoped CSS Modules colocated under component paths; zero global CSS changes. |
-| **Target Mirror Repo Support (`onnxruntime/onnxruntime-qnn`)** | Passed | Added Target Mirror metadata, `MirrorIcon`, upstream tracking banners, and rich QNN Execution Provider fixtures (PRs #42, #38, #29, #15) with multi-round review history. |
-| **One-Click Blobless Mirroring & PR Selection** | Passed | Implemented `MirrorModal` with ultra-lightweight virtual blobless mirroring (99.9% disk space saved vs full clone), instant target PR selection, silent background LRU cache prune trigger, and streamlined high-density repository overview without bulky cards or redundant filter rows. |
+| **Target Mirror UI prototype (`onnxruntime/onnxruntime-qnn`)** | Passed | Added local fixture metadata, a `MirrorIcon`, prototype upstream banners, and synthetic QNN Execution Provider fixtures (PRs #42, #38, #29, #15) with multi-round review history. This is presentation-only and performs no repository operation. |
+| **Mirror workflow and PR-selection prototype** | Passed | Implemented a fixture-driven `MirrorModal` that previews target-repository and PR selection. It performs no clone, fetch, cache allocation, cache pruning, or storage measurement. |
 | **Quality checks (`npm run check`)** | Passed | Lint (0 errors, 0 warnings), Typecheck (0 errors), Vitest (59/59 tests passed across 13 test files), Webpack Next.js build (0 errors). |
 
 ---
@@ -65,7 +67,7 @@ src/components/github/
   ├── pull-requests-view.module.css
   ├── pull-request-overview.tsx             # PR-level overview across immutable review rounds
   ├── pull-request-overview.module.css
-  ├── mirror-modal.tsx                      # One-click lightweight blobless mirror & PR reference dialog
+  ├── mirror-modal.tsx                      # Local fixture mirror-workflow & PR reference prototype
   ├── mirror-modal.module.css
   ├── index.ts                              # Barrel export
   └── __tests__/
@@ -156,15 +158,15 @@ To prevent any risk of trademark infringement, copyright claims, or likeness rig
    - All `@primer/react` and `@primer/octicons-react` components under `src/components/github/**` were completely replaced by bespoke, lightweight UI primitives in `src/components/github/ui/`.
    - UI styling follows a fusion of X (high-contrast, hairline dividers, pill buttons, sleek underline tabs) and Hugging Face (soft pastel pill badges, rounded cards, subtle elevation).
    - The UI lane has 0 dependencies on `@primer/react` and 0 dependencies on `@primer/octicons-react`.
-5. **Target Mirror Repository Emulation (`onnxruntime/onnxruntime-qnn`):**
-   - The UI models `onnxruntime/onnxruntime-qnn` strictly as a local fixture target mirror with zero outbound network calls to GitHub.
-   - Clear visual indicators (`Target Mirror` badge, upstream replica banner, read-only replica pill).
-   - Domain-authentic PRs (HTP FP16 quantization, context binary caching, memory leak fix) modeled with synthetic author handles (`qnn-npu-lead`, `tensor-dev`, `sdk-builder`) and local SVG avatars.
-6. **Ultra-Lightweight Blobless Mirror Architecture (ADR-001 Compliance):**
-   - Eliminates local storage explosion by replacing full git clones with on-demand virtual patch slicing.
-   - Stores only PR diff manifests and Base/Head SHA trees (~120 KB vs 1.4 GB full clone, 99.9% savings).
-   - Interactive `MirrorModal` allows one-click mirroring and one-click selection of the target reference PR.
-   - Live cache quota gauge and LRU cache pruning mechanism in `RepositoriesView`.
+5. **Target Mirror Repository UI Prototype (`onnxruntime/onnxruntime-qnn`):**
+   - The UI presents `onnxruntime/onnxruntime-qnn` strictly from local fixture data, with zero outbound network calls to GitHub.
+   - Labels such as `Target Mirror`, upstream replica, and read-only replica are prototype presentation states; they do not attest that a mirror exists.
+   - Domain-themed PRs (HTP FP16 quantization, context binary handling, memory leak fix) modeled with synthetic author handles (`qnn-npu-lead`, `tensor-dev`, `sdk-builder`) and local SVG avatars.
+6. **Mirror Workflow Prototype Boundary:**
+   - `MirrorModal` previews a possible future selection workflow using local fixtures only.
+   - No blobless-mirror architecture, on-demand patch slicing, local cache, cache quota, LRU pruning, or storage-savings measurement is implemented by this lane.
+   - Displayed size or savings figures are design placeholders and must not be used as production, performance, or architecture evidence.
+   - A future implementation requires its owning slice, backend design, security review, and separately retained verification evidence before the UI may claim that repository data was mirrored or cached.
 
 ---
 
@@ -200,6 +202,6 @@ During Wave 3 serialized integration, the integration lane can wire Codex backen
 ## Remaining Risks
 
 1. **Rate Limiting & Synchronization Lag:**
-   - High-activity GitHub repositories may trigger rate limits during initial PR import. The UI provides a dedicated `RateLimitedView` with quota reset countdowns and fallback to cached immutable data.
+   - High-activity GitHub repositories may trigger rate limits during a future PR import. The UI provides a fixture-driven `RateLimitedView`; no production import or cached-data fallback is implemented by this lane.
 2. **Head Movement Races:**
    - If a developer pushes a new commit while a reviewer is actively evaluating an older round, the older round remains fully accessible and visually marked as `Historical` or `Stale`, with unambiguous links to the new round.

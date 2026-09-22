@@ -28,8 +28,8 @@ describe('RepositoriesView component', () => {
     expect(html).not.toContain('⚡ Blobless 240 KB')
     expect(html).not.toContain('📌 Referenced Target PR')
 
-    // One-click mirror action and streamlined interface (no bulky stats, no manual cache bar, no account row)
-    expect(html).toContain('+ One-click Mirror Target Repo')
+    // Local fixture preview and streamlined interface (no fake cache controls or account row)
+    expect(html).toContain('Preview local repository fixture')
     expect(html).not.toContain('Review Stack Cache:')
     expect(html).not.toContain('Prune Unreferenced Cache')
     expect(html).not.toContain('Account:')
@@ -84,17 +84,18 @@ describe('RepositoriesView component', () => {
     expect(html).toContain('No repositories found')
   })
 
-  it('renders MirrorModal with blobless preset chips and one-click PR reference selection', () => {
+  it('renders a truthful local fixture preview and PR reference selection', () => {
     const html = renderToString(<MirrorModal isOpen={true} onClose={() => {}} />)
 
-    expect(html).toContain('One-Click Lightweight Target Mirror')
+    expect(html).toContain('Local repository fixture preview')
     expect(html).toContain('1. Target Repository Preset')
     expect(html).toContain('onnxruntime / onnxruntime-qnn')
     expect(html).toContain('2. Select Target PR to Reference (一鍵選擇對照 PR)')
     expect(html).toContain('Add QNN HTP FP16 precision quantization and context binary caching')
     expect(html).toContain('Fix shared memory leak in QNN EP session initialization')
-    expect(html).toContain('Virtual Blobless Slice')
-    expect(html).toContain('Saved 99.9% vs 1.4 GB')
-    expect(html).toContain('Mirror &amp; Reference PR #42')
+    expect(html).toContain('Local fixture only')
+    expect(html).toContain('No storage operation')
+    expect(html).toContain('Preview fixture PR #42')
+    expect(html).not.toContain('Saved 99.9%')
   })
 })
