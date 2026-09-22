@@ -9,10 +9,17 @@ The tip cannot be merged mechanically because it starts from parallel baseline `
 ## Accepted immediately
 
 - Preserve both Gemini commits and their branch as reviewable provenance.
-- Replace remote fixture avatar URLs with deterministic local SVG data URLs.
-- Retain the latest repository-view decisions as design input: inline result count, search-first filtering, and reduced visual bulk.
+- Replace remote fixture avatar URLs with deterministic local SVG data URLs. Synchronized in `de97a4c`.
+- Retain the latest repository-view decisions as design input: inline result count, search-first filtering, and reduced visual bulk. Synchronized with Primer components in `45288a8`.
 - Keep Gemini's lost-access, read-only, local-fixture, and accessibility goals as integration requirements.
 - Continue to evaluate Gemini UI behavior by the same contract, security, and release gates as Codex work.
+
+## Synchronized result
+
+- Gemini authority tip: `afe38bbf6170bc44d3cd1df3611450f21668fc4a`.
+- Security/avatar reconciliation: `de97a4c`.
+- Repository density and search-first reconciliation: `45288a8`.
+- The synchronization is selective and traceable; it does not assert that only one agent's implementation is correct.
 
 ## Accepted direction, requiring an owning slice
 
@@ -43,4 +50,4 @@ Gemini's visual direction is accepted as design input. The current source-of-tru
 
 ## Next shared baseline
 
-Finish the Slice 3 contract/core checkpoint, then create the next Gemini UI branch from that exact commit. Gemini owns UI wiring and product refinement against the versioned DTOs; Codex owns protocol, authorization, validation, persistence, security gates, and serialized integration. Both lanes are judged by the same acceptance tests.
+Finish the Slice 3 contract/core checkpoint, then create the next Gemini UI branch from that exact commit. Gemini owns UI wiring and product refinement against the versioned DTOs; Codex owns protocol, authorization, validation, persistence, security gates, and serialized integration. Both lanes are judged by the same acceptance tests. The shared baseline must include `de97a4c` and `45288a8` (or a descendant containing both).

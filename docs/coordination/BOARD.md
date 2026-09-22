@@ -9,7 +9,7 @@
 | Lane | Branch | Worktree | Brief | State |
 | --- | --- | --- | --- | --- |
 | Codex backend/security | `codex/slice2-backend` | `../RephrasePR-worktrees/codex-s2-backend` | `tasks/codex-s2-backend.md` | Complete — `758fbc6` |
-| Gemini product UI | `gemini/slice2-ui` | `../RephrasePR-worktrees/gemini-s2-ui` | `tasks/gemini-s2-ui.md` | Complete — `63ab46e` |
+| Gemini product UI | `gemini/slice2-ui` | `../RephrasePR-worktrees/gemini-s2-ui` | `tasks/gemini-s2-ui.md` | Complete — latest reconciled tip `afe38bbf` |
 | Integration | `main` | primary checkout | `tasks/integrate-slice2.md` | Local gate passed — `ea5e2d6` |
 
 ## Parallel waves
@@ -44,6 +44,7 @@ These remain parallel because every file has one owner.
 
 - Latest Gemini UI tip `afe38bbf` (including `b5009d6`) is preserved as a valid product proposal.
 - Direct merge is intentionally blocked by its older parallel baseline and 23 merge conflicts.
-- Safe local-avatar isolation is synchronized independently.
+- Safe local-avatar isolation is synchronized in `de97a4c`.
+- Search-first repository density improvements are synchronized with Primer in `45288a8`.
 - Mirror workflow and a wholesale design-system change require an owning slice/spec decision before production claims.
 - Detailed evidence and decisions: `reconciliations/gemini-afe38bbf.md`.
