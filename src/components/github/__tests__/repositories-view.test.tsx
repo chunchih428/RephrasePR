@@ -46,6 +46,9 @@ describe('RepositoriesView component', () => {
     expect(html).toContain('GitHub integration · Read-only')
     expect(html).toContain('role="feed"')
     expect(html).toContain('aria-label="Repository list"')
+    expect(html).toContain('aria-label="5 repositories"')
+    expect(html).toContain('aria-label="Repository search"')
+    expect(html).not.toContain('Account:')
 
     // Repositories listed
     expect(html).toContain('checkout-platform')

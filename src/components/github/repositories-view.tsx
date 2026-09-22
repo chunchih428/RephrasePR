@@ -5,8 +5,6 @@ import {
   DiffIcon,
   GitPullRequestIcon,
   LockIcon,
-  OrganizationIcon,
-  PersonIcon,
   RepoIcon,
   SearchIcon,
   ShieldCheckIcon,
@@ -16,16 +14,8 @@ import Link from 'next/link'
 import {useMemo, useState} from 'react'
 
 import {Octicon} from '@/components/octicon'
-import {
-  defaultInstallation,
-  defaultRepositories,
-  secondaryInstallation,
-} from '@/fixtures/github/fixtures'
-import type {
-  GitHubConnectionState,
-  GitHubInstallation,
-  GitHubRepository,
-} from '@/fixtures/github/types'
+import {defaultRepositories} from '@/fixtures/github/fixtures'
+import type {GitHubConnectionState, GitHubRepository} from '@/fixtures/github/types'
 import {
   DisconnectedView,
   InstallationRequiredView,
@@ -39,36 +29,26 @@ import styles from './repositories-view.module.css'
 interface RepositoriesViewProps {
   initialState?: GitHubConnectionState
   repositories?: GitHubRepository[]
-  installations?: GitHubInstallation[]
 }
 
 export function RepositoriesView({
   initialState = 'connected',
   repositories = defaultRepositories,
-  installations = [defaultInstallation, secondaryInstallation],
 }: RepositoriesViewProps) {
   const [connectionState, setConnectionState] = useState<GitHubConnectionState>(initialState)
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedOrg, setSelectedOrg] = useState<string>('all')
 
   const filteredRepositories = useMemo(() => {
-    return repositories.filter((repo) => {
-      const matchesSearch =
-        repo.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        repo.description.toLowerCase().includes(searchQuery.toLowerCase())
-      const matchesOrg = selectedOrg === 'all' || repo.owner === selectedOrg
-      return matchesSearch && matchesOrg
-    })
-  }, [repositories, searchQuery, selectedOrg])
+    const query = searchQuery.trim().toLowerCase()
+    if (!query) return repositories
 
-  const totalOpenPrs = useMemo(
-    () => repositories.reduce((sum, r) => sum + r.openPullRequestCount, 0),
-    [repositories],
-  )
-  const totalActiveStacks = useMemo(
-    () => repositories.reduce((sum, r) => sum + r.activeReviewStackCount, 0),
-    [repositories],
-  )
+    return repositories.filter((repo) => {
+      return (
+        repo.fullName.toLowerCase().includes(query) ||
+        repo.description.toLowerCase().includes(query)
+      )
+    })
+  }, [repositories, searchQuery])
 
   return (
     <div className={`page-width ${styles.page}`}>
@@ -80,7 +60,7 @@ export function RepositoriesView({
       {connectionState === 'disconnected' ? (
         <DisconnectedView />
       ) : connectionState === 'installation-required' ? (
-        <InstallationRequiredView orgName={selectedOrg !== 'all' ? selectedOrg : 'octo-labs'} />
+        <InstallationRequiredView orgName="octo-labs" />
       ) : connectionState === 'access-denied' ? (
         <LostAccessView
           owner="octo-labs"
@@ -111,31 +91,21 @@ export function RepositoriesView({
               <Text className={styles.eyebrow}>
                 <Octicon icon={ShieldCheckIcon} size={14} className={styles.shieldIcon} /> GitHub integration · Read-only
               </Text>
-              <Heading as="h1" className={styles.title}>
-                Connected repositories
-              </Heading>
+              <div className={styles.titleRow}>
+                <Heading as="h1" className={styles.title}>
+                  Connected repositories
+                </Heading>
+                <CounterLabel aria-label={`${filteredRepositories.length} repositories`}>
+                  {filteredRepositories.length}
+                </CounterLabel>
+              </div>
               <Text className={styles.subtitle}>
                 Select a repository to inspect pull requests and immutable review rounds.
               </Text>
             </div>
-
-            <div className={styles.statsBar}>
-              <div className={styles.statCard}>
-                <span className={styles.statNumber}>{repositories.length}</span>
-                <span className={styles.statLabel}>Repositories</span>
-              </div>
-              <div className={styles.statCard}>
-                <span className={styles.statNumber}>{totalOpenPrs}</span>
-                <span className={styles.statLabel}>Open PRs</span>
-              </div>
-              <div className={styles.statCard}>
-                <span className={styles.statNumber}>{totalActiveStacks}</span>
-                <span className={styles.statLabel}>Active stacks</span>
-              </div>
-            </div>
           </section>
 
-          <section className={styles.controlsBar} aria-label="Repository search and filters">
+          <section className={styles.controlsBar} aria-label="Repository search">
             <TextInput
               aria-label="Search repositories"
               leadingVisual={SearchIcon}
@@ -144,33 +114,6 @@ export function RepositoriesView({
               onChange={(e) => setSearchQuery(e.target.value)}
               className={styles.searchInput}
             />
-
-            <div className={styles.orgFilterGroup} role="group" aria-label="Filter by account">
-              <span className={styles.filterLabel}>Account:</span>
-              <button
-                type="button"
-                className={`${styles.filterTab} ${selectedOrg === 'all' ? styles.activeFilterTab : ''}`}
-                onClick={() => setSelectedOrg('all')}
-                aria-pressed={selectedOrg === 'all'}
-              >
-                All <CounterLabel>{repositories.length}</CounterLabel>
-              </button>
-              {installations.map((inst) => (
-                <button
-                  key={inst.id}
-                  type="button"
-                  className={`${styles.filterTab} ${selectedOrg === inst.accountName ? styles.activeFilterTab : ''}`}
-                  onClick={() => setSelectedOrg(inst.accountName)}
-                  aria-pressed={selectedOrg === inst.accountName}
-                >
-                  <Octicon
-                    icon={inst.accountType === 'Organization' ? OrganizationIcon : PersonIcon}
-                    size={14}
-                  />
-                  {inst.accountName}
-                </button>
-              ))}
-            </div>
           </section>
 
           <div className={styles.repoList} role="feed" aria-label="Repository list">
