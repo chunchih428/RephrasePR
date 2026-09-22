@@ -119,6 +119,36 @@ describe('PullRequestOverview component', () => {
     expect(html).toContain('historicalRoundCard')
   })
 
+  it('renders interactive Round and Head SHA tab switcher with progress inside PR', () => {
+    const html = renderToString(
+      <PullRequestOverview
+        owner="octo-labs"
+        repo="checkout-platform"
+        number="184"
+        data={pr184Overview}
+      />,
+    )
+
+    // Switcher header and tablist
+    expect(html).toContain('Round &amp; Head SHA Switcher')
+    expect(html).toContain('role="tablist"')
+    expect(html).toContain('aria-label="Review round head sha tabs"')
+
+    // Tab buttons for each round
+    expect(html).toContain('Round 3')
+    expect(html).toContain('c31d4a7')
+    expect(html).toContain('Round 2')
+    expect(html).toContain('b27c910')
+    expect(html).toContain('Round 1')
+    expect(html).toContain('a91f202')
+
+    // Selected round progress and actions inside PR
+    expect(html).toContain('Senior Review')
+    expect(html).toContain('Agent Checks')
+    expect(html).toContain('Review Stack')
+    expect(html).toContain('Original Diff')
+  })
+
   it('renders stale round notice when PR head has moved', () => {
     const html = renderToString(
       <PullRequestOverview

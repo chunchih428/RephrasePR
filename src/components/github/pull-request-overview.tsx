@@ -62,6 +62,7 @@ export function PullRequestOverview({
   const [connectionState, setConnectionState] = useState<GitHubConnectionState>(initialState)
   const [selectedRevisionId, setSelectedRevisionId] = useState('fixture-revision-2')
   const [activeRevisionId, setActiveRevisionId] = useState('fixture-revision-1')
+  const [selectedRoundHeadSha, setSelectedRoundHeadSha] = useState<string | null>(null)
 
   // Use the appropriate fixture based on simulated state
   const activeData: PullRequestOverviewData =
@@ -106,6 +107,8 @@ export function PullRequestOverview({
   const {pullRequest, rounds, attentionItems, currentHeadSha, baseSha} = activeData
   const prBase = `/${owner}/${repo}/pulls/${number}`
   const activeRound = rounds.find((r) => r.state === 'current') ?? rounds[0]
+  const effectiveSelectedHeadSha = selectedRoundHeadSha ?? activeRound?.headSha ?? currentHeadSha
+  const selectedRound = rounds.find((r) => r.headSha === effectiveSelectedHeadSha) ?? activeRound ?? rounds[0]
 
   return (
     <div className={`page-width ${styles.page}`}>
@@ -289,6 +292,140 @@ export function PullRequestOverview({
       <div className={styles.overviewGrid}>
         {/* Main Column: Review Round Timeline */}
         <div className={styles.timelineColumn}>
+          {/* Interactive Head SHA Switcher with Tab Buttons */}
+          <section className={styles.headShaSwitcherCard} aria-label="Review round head sha switcher">
+            <div className={styles.switcherHeader}>
+              <Heading as="h2" className={styles.switcherTitle}>
+                Round &amp; Head SHA Switcher
+              </Heading>
+              <Text className={styles.switcherSubtitle}>
+                Switch between Head SHAs to inspect round progress, base SHA, and launch review workspaces.
+              </Text>
+            </div>
+
+            <div className={styles.roundTabBar} role="tablist" aria-label="Review round head sha tabs">
+              {rounds.map((round) => {
+                const isSelected = round.headSha === selectedRound.headSha
+                const isCurrent = round.state === 'current'
+                const isStale = round.state === 'stale'
+                return (
+                  <button
+                    key={round.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    className={`${styles.roundTabButton} ${isSelected ? styles.activeRoundTab : ''}`}
+                    onClick={() => setSelectedRoundHeadSha(round.headSha)}
+                  >
+                    <GitCommitIcon size={14} className={styles.tabCommitIcon} />
+                    <span className={styles.tabRoundLabel}>{`Round ${round.roundNumber}`}</span>
+                    <code className={styles.tabShaCode}>{round.headSha.slice(0, 7)}</code>
+                    {isCurrent ? (
+                      <span className={styles.currentTabBadge}>Current</span>
+                    ) : isStale ? (
+                      <span className={styles.staleTabBadge}>Stale</span>
+                    ) : null}
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* Selected Head SHA Detail & Review Progress */}
+            <div className={styles.selectedRoundPanel}>
+              <div className={styles.selectedHeadBar}>
+                <div className={styles.selectedHeadMeta}>
+                  <div className={styles.selectedTitleRow}>
+                    <strong className={styles.selectedRoundTitle}>Round {selectedRound.roundNumber}</strong>
+                    <span className={styles.selectedShaDisplay}>
+                      Head: <code>{selectedRound.headSha}</code>
+                    </span>
+                    <span className={styles.selectedBaseDisplay}>
+                      Base: <code>{selectedRound.baseSha}</code>
+                    </span>
+                    {selectedRound.state === 'current' ? (
+                      <Label variant="success">Current</Label>
+                    ) : selectedRound.state === 'stale' ? (
+                      <Label variant="attention">Stale</Label>
+                    ) : (
+                      <Label variant="neutral">Historical</Label>
+                    )}
+                  </div>
+                  <p className={styles.selectedMessage}>{selectedRound.commitMessage}</p>
+                </div>
+
+                <div className={styles.selectedActions}>
+                  <Link
+                    href={
+                      selectedRound.activeStackId
+                        ? `${prBase}/rounds/${selectedRound.headSha}/stack/${selectedRound.activeStackId}`
+                        : `${prBase}/rounds/${selectedRound.headSha}/original`
+                    }
+                  >
+                    <Button size="small" variant="primary" trailingVisual={ArrowRightIcon}>
+                      Review Stack
+                    </Button>
+                  </Link>
+                  <Link href={`${prBase}/rounds/${selectedRound.headSha}/original`}>
+                    <Button size="small">Original Diff</Button>
+                  </Link>
+                  <Link href={`${prBase}/rounds/${selectedRound.headSha}/compare`}>
+                    <Button size="small">Compare</Button>
+                  </Link>
+                </div>
+              </div>
+
+              {selectedRound.staleReason ? (
+                <div className={styles.staleNoticeBox} role="alert">
+                  <AlertFillIcon size={16} className={styles.warningIcon} />
+                  <div>
+                    <strong>Review Stack stale:</strong> {selectedRound.staleReason}
+                  </div>
+                </div>
+              ) : null}
+
+              <div className={styles.selectedProgressGrid}>
+                <div className={styles.selectedProgressItem}>
+                  <div className={styles.progressBarLabel}>
+                    <span>Senior Review</span>
+                    <strong>{`${selectedRound.seniorApproved}/${selectedRound.seniorTotal}`}</strong>
+                  </div>
+                  <ProgressBar
+                    progress={
+                      selectedRound.seniorTotal > 0
+                        ? (selectedRound.seniorApproved / selectedRound.seniorTotal) * 100
+                        : 0
+                    }
+                    variant="success"
+                    aria-label={`Senior review: ${selectedRound.seniorApproved} of ${selectedRound.seniorTotal} approved`}
+                  />
+                </div>
+
+                <div className={styles.selectedProgressItem}>
+                  <div className={styles.progressBarLabel}>
+                    <span>Agent Checks</span>
+                    <strong>{`${selectedRound.agentChecked}/${selectedRound.agentTotal}`}</strong>
+                  </div>
+                  <ProgressBar
+                    progress={
+                      selectedRound.agentTotal > 0
+                        ? (selectedRound.agentChecked / selectedRound.agentTotal) * 100
+                        : 0
+                    }
+                    variant="accent"
+                    aria-label={`Agent checks: ${selectedRound.agentChecked} of ${selectedRound.agentTotal} passed`}
+                  />
+                </div>
+
+                {selectedRound.openDirectionsCount > 0 ? (
+                  <div className={styles.selectedDirectionsBox}>
+                    <CommentDiscussionIcon size={14} />
+                    <span>{selectedRound.openDirectionsCount} {selectedRound.openDirectionsCount === 1 ? 'direction' : 'directions'} open</span>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </section>
+
           <div className={styles.sectionHeader}>
             <div>
               <Heading as="h2" className={styles.sectionTitle}>

@@ -18,18 +18,15 @@ import {LostAccessView} from './lost-access-view'
 import {
   AlertFillIcon,
   AlertIcon,
-  ArrowRightIcon,
   Button,
   CheckCircleFillIcon,
   CommentDiscussionIcon,
   CounterLabel,
   DiffIcon,
-  GitCommitIcon,
   GitPullRequestIcon,
   Heading,
   Label,
   MirrorIcon,
-  ProgressBar,
   SearchIcon,
   Text,
   TextInput,
@@ -216,18 +213,11 @@ export function PullRequestsView({
 
           <div className={styles.prList} role="table" aria-label="Pull request table">
             <div className={styles.tableHeader} role="row">
-              <span className={styles.colTitle} role="columnheader">Pull request</span>
-              <span className={styles.colSha} role="columnheader">Head SHA</span>
-              <span className={styles.colStack} role="columnheader">Review Stack</span>
-              <span className={styles.colProgress} role="columnheader">Progress</span>
-              <span className={styles.colActions} role="columnheader">Actions</span>
+              <span className={styles.colTitle} role="columnheader">Pull requests</span>
             </div>
 
             {sortedAndFilteredPRs.map((pr) => {
               const overviewHref = `/${owner}/${repo}/pulls/${pr.number}/overview`
-              const stackHref = pr.activeStackId
-                ? `/${owner}/${repo}/pulls/${pr.number}/rounds/${pr.headSha}/stack/${pr.activeStackId}`
-                : `/${owner}/${repo}/pulls/${pr.number}/rounds/${pr.headSha}/original`
 
               return (
                 <div
@@ -244,7 +234,7 @@ export function PullRequestsView({
                       ) : (
                         <GitPullRequestIcon className={styles.openIcon} size={18} />
                       )}
-                      <div>
+                      <div className={styles.prBody}>
                         <div className={styles.prHeadingLine}>
                           <Link href={overviewHref} className={styles.prTitleLink}>
                             <strong>{`#${pr.number}`}</strong> {pr.title}
@@ -295,77 +285,6 @@ export function PullRequestsView({
                         ) : null}
                       </div>
                     </div>
-                  </div>
-
-                  <div className={styles.cellSha} role="cell">
-                    <div className={styles.shaDisplay}>
-                      <GitCommitIcon size={14} className={styles.commitIcon} />
-                      <code>{pr.headSha.slice(0, 7)}</code>
-                    </div>
-                    <span className={styles.shaBase}>base: <code>{pr.baseSha.slice(0, 7)}</code></span>
-                  </div>
-
-                  <div className={styles.cellStack} role="cell">
-                    {pr.activeStackTitle ? (
-                      <div className={styles.stackInfo}>
-                        <span className={styles.stackTitle}>{pr.activeStackTitle}</span>
-                        <Label
-                          variant={
-                            pr.activeStackStatus === 'verified'
-                              ? 'success'
-                              : pr.activeStackStatus === 'draft'
-                                ? 'attention'
-                                : 'neutral'
-                          }
-                        >
-                          {pr.activeStackStatus === 'verified' ? 'Verified' : 'Draft'}
-                        </Label>
-                      </div>
-                    ) : (
-                      <span className={styles.noStackText}>No active stack</span>
-                    )}
-                  </div>
-
-                  <div className={styles.cellProgress} role="cell">
-                    {pr.seniorTotal > 0 || pr.agentTotal > 0 ? (
-                      <div className={styles.progressContainer}>
-                        <div className={styles.progressRow}>
-                          <span className={styles.progressLabel}>
-                            Senior <strong>{`${pr.seniorApproved}/${pr.seniorTotal}`}</strong>
-                          </span>
-                          <ProgressBar
-                            progress={
-                              pr.seniorTotal > 0 ? (pr.seniorApproved / pr.seniorTotal) * 100 : 0
-                            }
-                            aria-label={`Senior review: ${pr.seniorApproved} of ${pr.seniorTotal} approved`}
-                          />
-                        </div>
-                        <div className={styles.progressRow}>
-                          <span className={styles.progressLabel}>
-                            Agent <strong>{`${pr.agentChecked}/${pr.agentTotal}`}</strong>
-                          </span>
-                          <ProgressBar
-                            progress={
-                              pr.agentTotal > 0 ? (pr.agentChecked / pr.agentTotal) * 100 : 0
-                            }
-                            aria-label={`Agent checks: ${pr.agentChecked} of ${pr.agentTotal} passed`}
-                          />
-                        </div>
-                      </div>
-                    ) : (
-                      <span className={styles.mutedCaption}>No review units</span>
-                    )}
-                  </div>
-
-                  <div className={styles.cellActions} role="cell">
-                    <Link href={overviewHref} className={styles.actionBtnLink}>
-                      <Button size="small">Overview</Button>
-                    </Link>
-                    <Link href={stackHref} className={styles.actionBtnLink}>
-                      <Button size="small" variant="primary" trailingVisual={ArrowRightIcon}>
-                        Review
-                      </Button>
-                    </Link>
                   </div>
                 </div>
               )

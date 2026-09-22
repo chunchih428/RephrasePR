@@ -5,7 +5,7 @@ import {describe, expect, it} from 'vitest'
 import {PullRequestsView} from '../pull-requests-view'
 
 describe('PullRequestsView component', () => {
-  it('renders pull requests table with Base/Head SHA identity and progress', () => {
+  it('renders neat pull requests list with title, owner, branches, rounds, and directions without clutter', () => {
     const html = renderToString(
       <PullRequestsView owner="octo-labs" repo="checkout-platform" />,
     )
@@ -23,18 +23,17 @@ describe('PullRequestsView component', () => {
     expect(html).toContain('#184')
     expect(html).toContain('Extract payment authorization from checkout orchestration')
     expect(html).toContain('maya-chen')
-    expect(html).toContain('c31d4a7') // Head short SHA
-    expect(html).toContain('ad982e1') // Base short SHA
-    expect(html).toContain('Provider boundary · revision 4')
-
-    // Progress meters
-    expect(html).toContain('Senior')
-    expect(html).toContain('Agent')
-    expect(html).toContain('1/4')
-    expect(html).toContain('1/2')
+    expect(html).toContain('into')
+    expect(html).toContain('from')
+    expect(html).toContain('round')
 
     // Directions
     expect(html).toContain('2 directions')
+
+    // Kept neat: Head SHA, Review Stack column, and Progress meters are moved inside PR
+    expect(html).not.toContain('c31d4a7')
+    expect(html).not.toContain('Review ->')
+    expect(html).not.toContain('Provider boundary · revision 4')
 
     // No write operations
     expect(html).not.toContain('New pull request')
@@ -99,9 +98,9 @@ describe('PullRequestsView component', () => {
     // PR #42 (QNN HTP FP16)
     expect(html).toContain('#42')
     expect(html).toContain('Add QNN HTP FP16 precision quantization and context binary caching')
-    expect(html).toContain('d79f2c1') // Head SHA
-    expect(html).toContain('8a11b02') // Base SHA
-    expect(html).toContain('HTP FP16 &amp; binary cache · revision 4')
+    expect(html).toContain('qnn-npu-lead')
+    expect(html).not.toContain('d79f2c1') // Head SHA moved inside PR
+    expect(html).not.toContain('HTP FP16 &amp; binary cache · revision 4') // Stack moved inside PR
 
     // Stale PR #29
     expect(html).toContain('#29')
