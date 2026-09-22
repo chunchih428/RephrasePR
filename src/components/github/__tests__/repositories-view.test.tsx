@@ -25,12 +25,12 @@ describe('RepositoriesView component', () => {
     expect(html).toContain('https://github.com/onnxruntime/onnxruntime-qnn')
     expect(html).toContain('⚡ Blobless 240 KB')
 
-    // One-click mirror action and storage cache quota
+    // One-click mirror action and streamlined interface (no bulky stats, no manual cache bar, no account row)
     expect(html).toContain('+ One-click Mirror Target Repo')
-    expect(html).toContain('Review Stack Cache:')
-    expect(html).toContain('Blobless Virtual Slices')
-    expect(html).toContain('99.9% Storage Saved')
-    expect(html).toContain('Prune Unreferenced Cache')
+    expect(html).not.toContain('Review Stack Cache:')
+    expect(html).not.toContain('Prune Unreferenced Cache')
+    expect(html).not.toContain('Account:')
+    expect(html).toContain('aria-label="6 repositories"')
 
     // Referenced Target PR #42 on onnxruntime-qnn
     expect(html).toContain('📌 Referenced Target PR')

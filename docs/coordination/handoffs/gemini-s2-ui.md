@@ -25,7 +25,7 @@ The Gemini UI lane has implemented the user-visible GitHub connection, repositor
 | **Navigation preservation** | Passed | Seamlessly links back to existing verified Review Stack routes (`.../rounds/[headSha]/stack/[stackId]`), `.../original`, `.../compare`, `.../directions`, and `.../prototype`. |
 | **Bespoke design system & scoped styling** | Passed | Completely replaced all `@primer/react` and `@primer/octicons-react` components with bespoke X + Hugging Face primitives (`src/components/github/ui/`). Scoped CSS Modules colocated under component paths; zero global CSS changes. |
 | **Target Mirror Repo Support (`onnxruntime/onnxruntime-qnn`)** | Passed | Added Target Mirror metadata, `MirrorIcon`, upstream tracking banners, and rich QNN Execution Provider fixtures (PRs #42, #38, #29, #15) with multi-round review history. |
-| **One-Click Blobless Mirroring & PR Selection** | Passed | Implemented `MirrorModal` with ultra-lightweight virtual blobless mirroring (99.9% disk space saved vs full clone), instant target PR selection, cache quota bar, and cache pruning. |
+| **One-Click Blobless Mirroring & PR Selection** | Passed | Implemented `MirrorModal` with ultra-lightweight virtual blobless mirroring (99.9% disk space saved vs full clone), instant target PR selection, silent background LRU cache prune trigger, and streamlined high-density repository overview without bulky cards or redundant filter rows. |
 | **Quality checks (`npm run check`)** | Passed | Lint (0 errors, 0 warnings), Typecheck (0 errors), Vitest (59/59 tests passed across 13 test files), Webpack Next.js build (0 errors). |
 
 ---

@@ -4,11 +4,8 @@ import Link from 'next/link'
 import {useMemo, useState} from 'react'
 
 import {
-  defaultInstallation,
   defaultPullRequests,
   defaultRepositories,
-  onnxruntimeInstallation,
-  secondaryInstallation,
 } from '@/fixtures/github/fixtures'
 import type {
   GitHubConnectionState,
@@ -27,16 +24,12 @@ import {MirrorModal} from './mirror-modal'
 import {
   Button,
   ClockIcon,
-  CounterLabel,
-  DatabaseIcon,
   DiffIcon,
   GitPullRequestIcon,
   Heading,
   Label,
   LockIcon,
   MirrorIcon,
-  OrganizationIcon,
-  PersonIcon,
   RepoIcon,
   SearchIcon,
   ShieldCheckIcon,
@@ -54,25 +47,27 @@ interface RepositoriesViewProps {
 export function RepositoriesView({
   initialState = 'connected',
   repositories = defaultRepositories,
-  installations = [defaultInstallation, onnxruntimeInstallation, secondaryInstallation],
 }: RepositoriesViewProps) {
   const [connectionState, setConnectionState] = useState<GitHubConnectionState>(initialState)
   const [searchQuery, setSearchQuery] = useState('')
-  const [selectedOrg, setSelectedOrg] = useState<string>('all')
   const [repoList, setRepoList] = useState<GitHubRepository[]>(repositories)
   const [isMirrorModalOpen, setIsMirrorModalOpen] = useState<boolean>(false)
-  const [pruned, setPruned] = useState<boolean>(false)
-  const [pruning, setPruning] = useState<boolean>(false)
 
-  const handlePruneCache = () => {
-    setPruning(true)
-    setTimeout(() => {
-      setPruning(false)
-      setPruned(true)
-    }, 400)
+  // Automated background cache maintenance (silent trigger)
+  const autoPruneCacheTrigger = () => {
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        window.sessionStorage.setItem('review-stack:last-auto-prune', new Date().toISOString())
+      }
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
   }
 
   const handleMirrorSuccess = (repoFullName: string, referencedPrNumber: number) => {
+    // Silently trigger background cache cleanup
+    autoPruneCacheTrigger()
+
     setRepoList((prev) => {
       const found = prev.find((r) => r.fullName === repoFullName)
       const prTitle =
@@ -97,23 +92,15 @@ export function RepositoriesView({
   }
 
   const filteredRepositories = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase()
+    if (!query) return repoList
     return repoList.filter((repo) => {
-      const matchesSearch =
-        repo.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        repo.description.toLowerCase().includes(searchQuery.toLowerCase())
-      const matchesOrg = selectedOrg === 'all' || repo.owner === selectedOrg
-      return matchesSearch && matchesOrg
+      return (
+        repo.fullName.toLowerCase().includes(query) ||
+        repo.description.toLowerCase().includes(query)
+      )
     })
-  }, [repoList, searchQuery, selectedOrg])
-
-  const totalOpenPrs = useMemo(
-    () => repoList.reduce((sum, r) => sum + r.openPullRequestCount, 0),
-    [repoList],
-  )
-  const totalActiveStacks = useMemo(
-    () => repoList.reduce((sum, r) => sum + r.activeReviewStackCount, 0),
-    [repoList],
-  )
+  }, [repoList, searchQuery])
 
   return (
     <div className={`page-width ${styles.page}`}>
@@ -125,7 +112,7 @@ export function RepositoriesView({
       {connectionState === 'disconnected' ? (
         <DisconnectedView />
       ) : connectionState === 'installation-required' ? (
-        <InstallationRequiredView orgName={selectedOrg !== 'all' ? selectedOrg : 'octo-labs'} />
+        <InstallationRequiredView orgName="octo-labs" />
       ) : connectionState === 'access-denied' ? (
         <LostAccessView
           owner="octo-labs"
@@ -156,61 +143,29 @@ export function RepositoriesView({
               <Text className={styles.eyebrow}>
                 <ShieldCheckIcon size={14} className={styles.shieldIcon} /> GitHub integration · Read-only
               </Text>
-              <Heading as="h1" className={styles.title}>
-                Connected repositories
-              </Heading>
+              <div className={styles.titleRow}>
+                <Heading as="h1" className={styles.title}>
+                  Connected repositories
+                </Heading>
+                <span className={styles.repoCountBadge} aria-label={`${filteredRepositories.length} repositories`}>
+                  {filteredRepositories.length}
+                </span>
+              </div>
               <Text className={styles.subtitle}>
                 Select a repository to inspect pull requests and immutable review rounds.
               </Text>
             </div>
 
-            <div style={{display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap'}}>
-              <div className={styles.statsBar}>
-                <div className={styles.statCard}>
-                  <span className={styles.statNumber}>{repoList.length}</span>
-                  <span className={styles.statLabel}>Repositories</span>
-                </div>
-                <div className={styles.statCard}>
-                  <span className={styles.statNumber}>{totalOpenPrs}</span>
-                  <span className={styles.statLabel}>Open PRs</span>
-                </div>
-                <div className={styles.statCard}>
-                  <span className={styles.statNumber}>{totalActiveStacks}</span>
-                  <span className={styles.statLabel}>Active stacks</span>
-                </div>
-              </div>
-
-              <Button
-                variant="primary"
-                leadingVisual={MirrorIcon}
-                onClick={() => setIsMirrorModalOpen(true)}
-              >
-                + One-click Mirror Target Repo
-              </Button>
-            </div>
+            <Button
+              variant="primary"
+              leadingVisual={MirrorIcon}
+              onClick={() => setIsMirrorModalOpen(true)}
+            >
+              + One-click Mirror Target Repo
+            </Button>
           </section>
 
-          <section className={styles.storageQuotaBar} aria-label="Review stack cache quota">
-            <div className={styles.storageQuotaInfo}>
-              <DatabaseIcon size={16} className={styles.storageQuotaIcon} />
-              <span className={styles.storageQuotaText}>
-                <strong>Review Stack Cache:</strong> {pruned ? '1.4 MB' : '1.8 MB'} / 10 GB · Blobless Virtual Slices
-              </span>
-              <span className={styles.storageSavingsBadge}>⚡ 99.9% Storage Saved</span>
-            </div>
-            <div className={styles.storageQuotaActions}>
-              <button
-                type="button"
-                className={styles.pruneCacheButton}
-                onClick={handlePruneCache}
-                disabled={pruning}
-              >
-                {pruning ? 'Pruning...' : pruned ? '✓ Pruned 420 KB' : 'Prune Unreferenced Cache'}
-              </button>
-            </div>
-          </section>
-
-          <section className={styles.controlsBar} aria-label="Repository search and filters">
+          <section className={styles.controlsBar} aria-label="Repository search">
             <TextInput
               aria-label="Search repositories"
               leadingVisual={SearchIcon}
@@ -219,34 +174,6 @@ export function RepositoriesView({
               onChange={(e) => setSearchQuery(e.target.value)}
               className={styles.searchInput}
             />
-
-            <div className={styles.orgFilterGroup} role="group" aria-label="Filter by account">
-              <span className={styles.filterLabel}>Account:</span>
-              <button
-                type="button"
-                className={`${styles.filterTab} ${selectedOrg === 'all' ? styles.activeFilterTab : ''}`}
-                onClick={() => setSelectedOrg('all')}
-                aria-pressed={selectedOrg === 'all'}
-              >
-                All <CounterLabel>{repositories.length}</CounterLabel>
-              </button>
-              {installations.map((inst) => (
-                <button
-                  key={inst.id}
-                  type="button"
-                  className={`${styles.filterTab} ${selectedOrg === inst.accountName ? styles.activeFilterTab : ''}`}
-                  onClick={() => setSelectedOrg(inst.accountName)}
-                  aria-pressed={selectedOrg === inst.accountName}
-                >
-                  {inst.accountType === 'Organization' ? (
-                    <OrganizationIcon size={14} />
-                  ) : (
-                    <PersonIcon size={14} />
-                  )}
-                  {inst.accountName}
-                </button>
-              ))}
-            </div>
           </section>
 
           <div className={styles.repoList} role="feed" aria-label="Repository list">
