@@ -12,6 +12,7 @@ import {usePathname} from 'next/navigation'
 import type {ReactNode} from 'react'
 
 import {Octicon} from '@/components/octicon'
+import {createFixtureAvatar} from '@/fixtures/github/avatar'
 
 function parsePullRequestPath(pathname: string) {
   const match = /^\/([^/]+)\/([^/]+)\/pulls\/(\d+)(?:\/|$)/.exec(pathname)
@@ -64,7 +65,7 @@ export function AppShell({children}: {children: ReactNode}) {
           <Avatar
             alt="Signed in as Jerry"
             size={28}
-            src="https://avatars.githubusercontent.com/u/9919?v=4"
+            src={createFixtureAvatar('JR')}
           />
         </div>
       </header>

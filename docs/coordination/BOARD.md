@@ -39,3 +39,11 @@ These remain parallel because every file has one owner.
 - A lane needs to change an integration-owned or other-lane file.
 - A test requires real credentials, production data, or GitHub write permission.
 - Authorization cannot be established. Deny by default and record the blocker.
+
+## Gemini reconciliation
+
+- Latest Gemini UI tip `afe38bbf` (including `b5009d6`) is preserved as a valid product proposal.
+- Direct merge is intentionally blocked by its older parallel baseline and 23 merge conflicts.
+- Safe local-avatar isolation is synchronized independently.
+- Mirror workflow and a wholesale design-system change require an owning slice/spec decision before production claims.
+- Detailed evidence and decisions: `reconciliations/gemini-afe38bbf.md`.

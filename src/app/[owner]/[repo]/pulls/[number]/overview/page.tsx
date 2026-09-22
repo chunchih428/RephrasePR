@@ -6,6 +6,7 @@ import {
   lostAccessOverviewFixture,
 } from '@/fixtures/github/fixtures'
 import type {GitHubConnectionState, PullRequestOverviewData} from '@/fixtures/github/types'
+import {createFixtureAvatar} from '@/fixtures/github/avatar'
 
 export const dynamic = 'force-dynamic'
 
@@ -69,7 +70,7 @@ export default async function OverviewPage({
         number: 185,
         title: 'Add idempotency keys to webhook consumer',
         author: 'jerry-dev',
-        authorAvatarUrl: 'https://avatars.githubusercontent.com/u/9919?v=4',
+        authorAvatarUrl: createFixtureAvatar('JD'),
         state: 'open',
         isDraft: false,
         baseBranch: 'main',

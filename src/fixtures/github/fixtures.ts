@@ -6,12 +6,13 @@ import type {
   PullRequestOverviewData,
   ReviewRoundHistoryItem,
 } from './types'
+import {createFixtureAvatar} from './avatar'
 
 export const defaultInstallation: GitHubInstallation = {
   id: 4892011,
   accountName: 'octo-labs',
   accountType: 'Organization',
-  avatarUrl: 'https://avatars.githubusercontent.com/u/9919?v=4',
+  avatarUrl: createFixtureAvatar('OL'),
   repositoryCount: 4,
   installedAt: '2026-09-01T10:00:00.000Z',
   permissions: {
@@ -25,7 +26,7 @@ export const secondaryInstallation: GitHubInstallation = {
   id: 7729103,
   accountName: 'personal-jerry',
   accountType: 'User',
-  avatarUrl: 'https://avatars.githubusercontent.com/u/9919?v=4',
+  avatarUrl: createFixtureAvatar('PJ', '#1f883d'),
   repositoryCount: 1,
   installedAt: '2026-09-15T14:30:00.000Z',
   permissions: {
@@ -114,7 +115,7 @@ export const defaultPullRequests: Record<string, GitHubPullRequestSummary[]> = {
       number: 184,
       title: 'Extract payment authorization from checkout orchestration',
       author: 'maya-chen',
-      authorAvatarUrl: 'https://avatars.githubusercontent.com/u/9919?v=4',
+      authorAvatarUrl: createFixtureAvatar('MC', '#8250df'),
       state: 'open',
       isDraft: false,
       baseBranch: 'main',
@@ -140,7 +141,7 @@ export const defaultPullRequests: Record<string, GitHubPullRequestSummary[]> = {
       number: 179,
       title: 'Refactor legacy cart session storage',
       author: 'alex-k',
-      authorAvatarUrl: 'https://avatars.githubusercontent.com/u/9919?v=4',
+      authorAvatarUrl: createFixtureAvatar('AK', '#cf222e'),
       state: 'open',
       isDraft: false,
       baseBranch: 'main',
@@ -167,7 +168,7 @@ export const defaultPullRequests: Record<string, GitHubPullRequestSummary[]> = {
       number: 185,
       title: 'Add idempotency keys to webhook consumer',
       author: 'jerry-dev',
-      authorAvatarUrl: 'https://avatars.githubusercontent.com/u/9919?v=4',
+      authorAvatarUrl: createFixtureAvatar('JD'),
       state: 'open',
       isDraft: false,
       baseBranch: 'main',
@@ -193,7 +194,7 @@ export const defaultPullRequests: Record<string, GitHubPullRequestSummary[]> = {
       number: 160,
       title: 'Upgrade database migration runner and isolation harness',
       author: 'maya-chen',
-      authorAvatarUrl: 'https://avatars.githubusercontent.com/u/9919?v=4',
+      authorAvatarUrl: createFixtureAvatar('MC', '#8250df'),
       state: 'merged',
       isDraft: false,
       baseBranch: 'main',
@@ -221,7 +222,7 @@ export const defaultPullRequests: Record<string, GitHubPullRequestSummary[]> = {
       number: 691,
       title: 'Move cache invalidation to the scheduler boundary',
       author: 'dev-rachel',
-      authorAvatarUrl: 'https://avatars.githubusercontent.com/u/9919?v=4',
+      authorAvatarUrl: createFixtureAvatar('DR', '#bf3989'),
       state: 'closed',
       isDraft: false,
       baseBranch: 'main',

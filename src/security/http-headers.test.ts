@@ -9,6 +9,8 @@ describe('HTTP security baseline', () => {
     expect(policy).toContain("script-src 'self' 'nonce-fixture-nonce_123=' 'strict-dynamic'")
     expect(policy).toContain("object-src 'none'")
     expect(policy).toContain("frame-ancestors 'none'")
+    expect(policy).toContain("img-src 'self' data:")
+    expect(policy).not.toContain('avatars.githubusercontent.com')
     expect(policy).not.toContain("script-src 'self' 'unsafe-inline'")
   })
 

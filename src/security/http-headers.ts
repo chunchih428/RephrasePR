@@ -13,7 +13,7 @@ export function buildContentSecurityPolicy(nonce: string) {
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
     // Primer and Next currently emit framework-owned inline styles. Script execution remains nonce-bound.
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: https://avatars.githubusercontent.com",
+    "img-src 'self' data:",
     "font-src 'self' data:",
     "connect-src 'self'",
     "worker-src 'self' blob:",
