@@ -1,6 +1,6 @@
 .container {
   max-width: 680px;
-  margin: 40px auto;
+  margin: 48px auto;
   padding: 0 16px;
 }
 
@@ -8,20 +8,20 @@
   background-color: var(--bgColor-default, #ffffff);
   border: 1px solid var(--borderColor-danger-muted, #ff8182);
   border-left: 4px solid var(--fgColor-danger, #cf222e);
-  border-radius: 6px;
-  padding: 32px;
-  box-shadow: 0 1px 3px rgba(31, 35, 40, 0.12);
+  border-radius: 16px;
+  padding: 40px;
+  box-shadow: 0 8px 32px rgba(207, 34, 46, 0.08);
 }
 
 .iconCircle {
-  width: 56px;
-  height: 56px;
-  border-radius: 28px;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
   background-color: var(--bgColor-danger-muted, #ffebe9);
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 20px;
+  margin-bottom: 24px;
 }
 
 .dangerIcon {
@@ -40,16 +40,17 @@
 }
 
 .securityTag {
-  font-size: 12px;
+  font-size: 11px;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
-  font-weight: 600;
+  letter-spacing: 0.06em;
+  font-weight: 700;
   color: var(--fgColor-danger, #cf222e);
 }
 
 .title {
   font-size: 24px;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   color: var(--fgColor-default, #1f2328);
   margin: 0 0 8px 0;
 }
@@ -61,9 +62,11 @@
 
 .repoTarget code {
   background-color: var(--bgColor-muted, #f6f8fa);
-  padding: 2px 6px;
-  border-radius: 4px;
+  border: 1px solid var(--borderColor-muted, #d8dee4);
+  padding: 2px 8px;
+  border-radius: 9999px;
   font-size: 13px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .content {
@@ -71,10 +74,10 @@
 }
 
 .policyNotice {
-  background-color: var(--bgColor-danger-muted, #ffebe9);
+  background-color: rgba(255, 235, 233, 0.7);
   border: 1px solid var(--borderColor-danger-muted, #ff8182);
-  border-radius: 6px;
-  padding: 16px;
+  border-radius: 12px;
+  padding: 16px 20px;
   margin-bottom: 20px;
 }
 
@@ -84,6 +87,7 @@
   gap: 8px;
   color: var(--fgColor-danger, #cf222e);
   font-size: 14px;
+  font-weight: 600;
   margin-bottom: 6px;
 }
 
@@ -97,12 +101,12 @@
 .auditDetails {
   background-color: var(--bgColor-muted, #f6f8fa);
   border: 1px solid var(--borderColor-default, #d0d7de);
-  border-radius: 6px;
-  padding: 16px;
+  border-radius: 12px;
+  padding: 18px 20px;
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .detailRow {

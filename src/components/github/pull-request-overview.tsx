@@ -1,32 +1,8 @@
 'use client'
 
-import {
-  AlertFillIcon,
-  AlertIcon,
-  ArrowRightIcon,
-  CheckCircleFillIcon,
-  CommentDiscussionIcon,
-  DiffIcon,
-  GitCommitIcon,
-  GitCompareIcon,
-  GitPullRequestIcon,
-  LinkExternalIcon,
-  ShieldCheckIcon,
-  SyncIcon,
-  UploadIcon,
-} from '@primer/octicons-react'
-import {
-  Button,
-  CounterLabel,
-  Heading,
-  Label,
-  ProgressBar,
-  Text,
-} from '@primer/react'
 import Link from 'next/link'
 import {useState} from 'react'
 
-import {Octicon} from '@/components/octicon'
 import {
   fixtureStackRevisions,
   StackRevisionSwitcher,
@@ -45,6 +21,27 @@ import {
 } from './connection-states'
 import {ConnectionStatusBanner} from './connection-status-banner'
 import {LostAccessView} from './lost-access-view'
+import {
+  AlertFillIcon,
+  AlertIcon,
+  ArrowRightIcon,
+  Button,
+  CheckCircleFillIcon,
+  CommentDiscussionIcon,
+  CounterLabel,
+  DiffIcon,
+  GitCommitIcon,
+  GitCompareIcon,
+  GitPullRequestIcon,
+  Heading,
+  Label,
+  LinkExternalIcon,
+  ProgressBar,
+  ShieldCheckIcon,
+  SyncIcon,
+  Text,
+  UploadIcon,
+} from './ui'
 import styles from './pull-request-overview.module.css'
 
 interface PullRequestOverviewProps {
@@ -133,23 +130,13 @@ export function PullRequestOverview({
       <section className={styles.contextBar} aria-label="Pull request context header">
         <div className={styles.contextLeading}>
           <div className={styles.prIconBubble}>
-            <Octicon
-              icon={
-                pullRequest.state === 'merged'
-                  ? CheckCircleFillIcon
-                  : pullRequest.state === 'closed'
-                    ? AlertIcon
-                    : GitPullRequestIcon
-              }
-              className={
-                pullRequest.state === 'merged'
-                  ? styles.mergedIcon
-                  : pullRequest.state === 'closed'
-                    ? styles.closedIcon
-                    : styles.openIcon
-              }
-              size={20}
-            />
+            {pullRequest.state === 'merged' ? (
+              <CheckCircleFillIcon className={styles.mergedIcon} size={20} />
+            ) : pullRequest.state === 'closed' ? (
+              <AlertIcon className={styles.closedIcon} size={20} />
+            ) : (
+              <GitPullRequestIcon className={styles.openIcon} size={20} />
+            )}
           </div>
           <div>
             <div className={styles.titleLine}>
@@ -160,13 +147,13 @@ export function PullRequestOverview({
               {pullRequest.state === 'open' ? (
                 <Label variant="success">Open</Label>
               ) : pullRequest.state === 'merged' ? (
-                <Label variant="done">Merged</Label>
+                <Label variant="accent">Merged</Label>
               ) : (
-                <Label variant="secondary">Closed</Label>
+                <Label variant="neutral">Closed</Label>
               )}
               {pullRequest.freshness === 'stale' ? (
                 <Label variant="attention" className={styles.staleLabel}>
-                  <Octicon icon={AlertFillIcon} size={12} /> Stale
+                  <AlertFillIcon size={12} /> Stale
                 </Label>
               ) : (
                 <Label variant="success">Current</Label>
@@ -182,7 +169,7 @@ export function PullRequestOverview({
               <code>{pullRequest.headBranch}</code>
               <span>·</span>
               <span className={styles.shaTag}>
-                <Octicon icon={GitCommitIcon} size={14} /> Head <code>{currentHeadSha.slice(0, 7)}</code>
+                <GitCommitIcon size={14} /> Head <code>{currentHeadSha.slice(0, 7)}</code>
               </span>
               <span className={styles.shaTag}>
                 Base <code>{baseSha.slice(0, 7)}</code>
@@ -211,7 +198,7 @@ export function PullRequestOverview({
           }
           className={styles.navLink}
         >
-          <Octicon icon={DiffIcon} /> Review Stack
+          <DiffIcon size={16} /> Review Stack
           {activeRound ? <CounterLabel>{activeRound.changedUnits}</CounterLabel> : null}
         </Link>
         <Link
@@ -238,7 +225,7 @@ export function PullRequestOverview({
         <div className={styles.summaryMetric}>
           <span className={styles.metricLabel}>Current Head SHA</span>
           <div className={styles.metricValueSha}>
-            <Octicon icon={GitCommitIcon} size={16} className={styles.commitIcon} />
+            <GitCommitIcon size={16} className={styles.commitIcon} />
             <code>{currentHeadSha}</code>
           </div>
           <span className={styles.metricSub}>{`Base SHA: ${baseSha}`}</span>
@@ -276,6 +263,7 @@ export function PullRequestOverview({
                     ? (pullRequest.seniorApproved / pullRequest.seniorTotal) * 100
                     : 0
                 }
+                variant="success"
               />
             </div>
             <div>
@@ -291,6 +279,7 @@ export function PullRequestOverview({
                     ? (pullRequest.agentChecked / pullRequest.agentTotal) * 100
                     : 0
                 }
+                variant="accent"
               />
             </div>
           </div>
@@ -341,26 +330,26 @@ export function PullRequestOverview({
                   <div className={styles.roundCardHeader}>
                     <div className={styles.roundTitleGroup}>
                       <div className={styles.roundSequenceBadge}>
-                        {round.roundNumber === undefined ? 'Review Round' : `Round ${round.roundNumber}`}
+                        {`Round ${round.roundNumber}`}
                       </div>
 
                       {/* Freshness Badge - Acceptance check: current & historical rounds are visually distinct */}
                       {isCurrent ? (
                         <Label variant="success" className={styles.freshnessLabel}>
-                          <Octicon icon={CheckCircleFillIcon} size={12} /> Current
+                          <CheckCircleFillIcon size={12} /> Current
                         </Label>
                       ) : isStale ? (
                         <Label variant="attention" className={styles.freshnessLabel}>
-                          <Octicon icon={AlertFillIcon} size={12} /> Stale
+                          <AlertFillIcon size={12} /> Stale
                         </Label>
                       ) : (
-                        <Label variant="secondary" className={styles.freshnessLabel}>
+                        <Label variant="neutral" className={styles.freshnessLabel}>
                           Historical
                         </Label>
                       )}
 
                       <span className={styles.roundShaIdentity}>
-                        <Octicon icon={GitCommitIcon} size={14} className={styles.commitIcon} />
+                        <GitCommitIcon size={14} className={styles.commitIcon} />
                         <span>Head: <code>{round.headSha}</code></span>
                         <span className={styles.shaDivider}>·</span>
                         <span>Base: <code>{round.baseSha}</code></span>
@@ -383,7 +372,7 @@ export function PullRequestOverview({
                   {/* Stale round explanation if applicable */}
                   {round.staleReason ? (
                     <div className={styles.staleNoticeBox} role="alert">
-                      <Octicon icon={AlertFillIcon} size={16} className={styles.warningIcon} />
+                      <AlertFillIcon size={16} className={styles.warningIcon} />
                       <div>
                         <strong>Review Stack stale:</strong> {round.staleReason}
                       </div>
@@ -429,7 +418,7 @@ export function PullRequestOverview({
                           <>
                             <span className={styles.dotDivider}>·</span>
                             <span className={styles.directionsSpan}>
-                              <Octicon icon={CommentDiscussionIcon} size={12} /> {`${round.openDirectionsCount} ${round.openDirectionsCount === 1 ? 'direction' : 'directions'}`}
+                              <CommentDiscussionIcon size={12} /> {`${round.openDirectionsCount} ${round.openDirectionsCount === 1 ? 'direction' : 'directions'}`}
                             </span>
                           </>
                         ) : null}
@@ -496,7 +485,7 @@ export function PullRequestOverview({
                             ? 'danger'
                             : item.severity === 'medium'
                               ? 'attention'
-                              : 'secondary'
+                              : 'neutral'
                         }
                       >
                         {item.kind === 'senior-pending'
@@ -559,7 +548,7 @@ export function PullRequestOverview({
             </div>
 
             <div className={styles.readOnlyReassurance}>
-              <Octicon icon={ShieldCheckIcon} size={14} className={styles.shieldIcon} />
+              <ShieldCheckIcon size={14} className={styles.shieldIcon} />
               <Text>
                 All review activity is immutable and stored independently. Review Stack will never modify your GitHub PR.
               </Text>

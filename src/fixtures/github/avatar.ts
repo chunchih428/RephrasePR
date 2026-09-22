@@ -25,3 +25,5 @@ export function createFixtureAvatar(
   ].join('')
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
 }
+
+export const createSvgAvatar = createFixtureAvatar

@@ -1,15 +1,16 @@
 'use client'
 
+import Link from 'next/link'
 import {
   AlertFillIcon,
   ArrowLeftIcon,
+  Button,
+  Heading,
+  Label,
   LockIcon,
   ShieldLockIcon,
-} from '@primer/octicons-react'
-import {Button, Heading, Label, Text} from '@primer/react'
-import Link from 'next/link'
-
-import {Octicon} from '@/components/octicon'
+  Text,
+} from './ui'
 import styles from './lost-access-view.module.css'
 
 interface LostAccessViewProps {
@@ -44,7 +45,7 @@ export function LostAccessView({
     >
       <div className={styles.alertCard}>
         <div className={styles.iconCircle} aria-hidden="true">
-          <Octicon icon={ShieldLockIcon} size={32} className={styles.dangerIcon} />
+          <ShieldLockIcon size={32} className={styles.dangerIcon} />
         </div>
 
         <div className={styles.header}>
@@ -63,7 +64,7 @@ export function LostAccessView({
         <div id="lost-access-body" className={styles.content}>
           <div className={styles.policyNotice}>
             <div className={styles.noticeHeader}>
-              <Octicon icon={LockIcon} size={16} />
+              <LockIcon size={16} />
               <strong>Zero-knowledge lockdown</strong>
             </div>
             <p className={styles.noticeText}>{helpText}</p>
@@ -82,7 +83,7 @@ export function LostAccessView({
               <dt>Data scrubbing status:</dt>
               <dd>
                 <span className={styles.scrubbedBadge}>
-                  <Octicon icon={AlertFillIcon} size={12} />
+                  <AlertFillIcon size={14} />
                   Cached source, commit summaries, and discussions purged
                 </span>
               </dd>

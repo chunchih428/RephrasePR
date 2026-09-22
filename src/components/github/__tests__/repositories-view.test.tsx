@@ -1,40 +1,8 @@
-import type {ComponentProps, ReactNode} from 'react'
 import React from 'react'
 import {renderToString} from 'react-dom/server'
-import {describe, expect, it, vi} from 'vitest'
+import {describe, expect, it} from 'vitest'
 
-vi.mock('@primer/react', () => {
-  return {
-    Button: (props: ComponentProps<'button'> & {leadingVisual?: unknown; trailingVisual?: unknown; block?: boolean}) => {
-      const domProps = {...props}
-      delete domProps.leadingVisual
-      delete domProps.trailingVisual
-      delete domProps.block
-      return <button {...domProps}>{props.children}</button>
-    },
-    Heading: ({children, as: Component = 'h1', ...props}: {children: ReactNode; as?: 'h1' | 'h2' | 'h3' | 'h4'} & ComponentProps<'h1'>) => (
-      <Component {...props}>{children}</Component>
-    ),
-    Text: ({children, ...props}: ComponentProps<'span'>) => <span {...props}>{children}</span>,
-    Label: (props: ComponentProps<'span'> & {variant?: string}) => {
-      const domProps = {...props}
-      delete domProps.variant
-      return <span data-label {...domProps}>{props.children}</span>
-    },
-    CounterLabel: ({children, ...props}: ComponentProps<'span'>) => (
-      <span data-counter {...props}>{children}</span>
-    ),
-    ProgressBar: (props: ComponentProps<'div'>) => <div role="progressbar" {...props} />,
-    TextInput: (props: ComponentProps<'input'> & {leadingVisual?: unknown; trailingVisual?: unknown}) => {
-      const domProps = {...props}
-      delete domProps.leadingVisual
-      delete domProps.trailingVisual
-      return <input {...domProps} />
-    },
-    Spinner: (props: ComponentProps<'div'>) => <div role="status" {...props}>Loading</div>,
-  }
-})
-
+import {MirrorModal} from '../mirror-modal'
 import {RepositoriesView} from '../repositories-view'
 
 describe('RepositoriesView component', () => {
@@ -46,15 +14,27 @@ describe('RepositoriesView component', () => {
     expect(html).toContain('GitHub integration · Read-only')
     expect(html).toContain('role="feed"')
     expect(html).toContain('aria-label="Repository list"')
-    expect(html).toContain('aria-label="5 repositories"')
-    expect(html).toContain('aria-label="Repository search"')
-    expect(html).not.toContain('Account:')
 
     // Repositories listed
     expect(html).toContain('checkout-platform')
     expect(html).toContain('runtime')
     expect(html).toContain('payment-service')
     expect(html).toContain('legacy-billing')
+    expect(html).toContain('onnxruntime-qnn')
+    expect(html).toContain('Target Mirror')
+    expect(html).toContain('https://github.com/onnxruntime/onnxruntime-qnn')
+    expect(html).toContain('⚡ Blobless 240 KB')
+
+    // One-click mirror action and streamlined interface (no bulky stats, no manual cache bar, no account row)
+    expect(html).toContain('+ One-click Mirror Target Repo')
+    expect(html).not.toContain('Review Stack Cache:')
+    expect(html).not.toContain('Prune Unreferenced Cache')
+    expect(html).not.toContain('Account:')
+    expect(html).toContain('aria-label="6 repositories"')
+
+    // Referenced Target PR #42 on onnxruntime-qnn
+    expect(html).toContain('📌 Referenced Target PR')
+    expect(html).toContain('PR #42')
 
     // Read-only indicator and no mutation buttons
     expect(html).toContain('Read-only')
@@ -66,7 +46,7 @@ describe('RepositoriesView component', () => {
   it('renders disconnected state when initialState is disconnected', () => {
     const html = renderToString(<RepositoriesView initialState="disconnected" />)
 
-    expect(html).toContain('Connect GitHub')
+    expect(html).toContain('Connect repository provider')
     expect(html).toContain('Strictly read-only integration')
     expect(html).toContain('Review Stack never requests write permission')
     expect(html).not.toContain('checkout-platform')
@@ -103,5 +83,19 @@ describe('RepositoriesView component', () => {
     )
 
     expect(html).toContain('No repositories found')
+  })
+
+  it('renders MirrorModal with blobless preset chips and one-click PR reference selection', () => {
+    const html = renderToString(<MirrorModal isOpen={true} onClose={() => {}} />)
+
+    expect(html).toContain('One-Click Lightweight Target Mirror')
+    expect(html).toContain('1. Target Repository Preset')
+    expect(html).toContain('onnxruntime / onnxruntime-qnn')
+    expect(html).toContain('2. Select Target PR to Reference (一鍵選擇對照 PR)')
+    expect(html).toContain('Add QNN HTP FP16 precision quantization and context binary caching')
+    expect(html).toContain('Fix shared memory leak in QNN EP session initialization')
+    expect(html).toContain('Virtual Blobless Slice')
+    expect(html).toContain('Saved 99.9% vs 1.4 GB')
+    expect(html).toContain('Mirror &amp; Reference PR #42')
   })
 })

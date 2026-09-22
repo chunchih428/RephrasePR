@@ -3,6 +3,7 @@ import {describe, expect, it} from 'vitest'
 import {
   defaultInstallation,
   defaultRepositories,
+  getPullRequestOverviewData,
   lostAccessOverviewFixture,
   pr184AttentionItems,
   pr184Rounds,
@@ -80,5 +81,41 @@ describe('GitHub typed fixtures', () => {
     const escalatedItem = pr184AttentionItems.find((i) => i.kind === 'escalated')
     expect(escalatedItem).toBeDefined()
     expect(escalatedItem?.targetSha).toBe('c31d4a7')
+  })
+
+  it('configures onnxruntime-qnn target mirror repository correctly', () => {
+    const qnnRepo = defaultRepositories.find((r) => r.fullName === 'onnxruntime/onnxruntime-qnn')
+    expect(qnnRepo).toBeDefined()
+    expect(qnnRepo?.isMirror).toBe(true)
+    expect(qnnRepo?.mirrorTargetUrl).toBe('https://github.com/onnxruntime/onnxruntime-qnn')
+    expect(qnnRepo?.upstreamBranch).toBe('main')
+    expect(qnnRepo?.syncStatus).toBe('synced')
+    expect(qnnRepo?.openPullRequestCount).toBe(3)
+  })
+
+  it('resolves PR overview data dynamically across repositories', () => {
+    // onnxruntime-qnn PR 42 (QNN HTP FP16)
+    const qnnPr42 = getPullRequestOverviewData('onnxruntime', 'onnxruntime-qnn', 42)
+    expect(qnnPr42).toBeDefined()
+    expect(qnnPr42?.pullRequest.title).toContain('HTP FP16')
+    expect(qnnPr42?.rounds.length).toBe(3)
+    expect(qnnPr42?.rounds[0].headSha).toBe('d79f2c1')
+    expect(qnnPr42?.rounds[0].baseSha).toBe('8a11b02')
+    expect(qnnPr42?.attentionItems.length).toBe(2)
+
+    // onnxruntime-qnn PR 29 (Stale round)
+    const qnnPr29 = getPullRequestOverviewData('onnxruntime', 'onnxruntime-qnn', 29)
+    expect(qnnPr29).toBeDefined()
+    expect(qnnPr29?.pullRequest.freshness).toBe('stale')
+    expect(qnnPr29?.rounds[0].state).toBe('stale')
+
+    // checkout-platform PR 184
+    const coPr184 = getPullRequestOverviewData('octo-labs', 'checkout-platform', 184)
+    expect(coPr184).toBeDefined()
+    expect(coPr184?.pullRequest.number).toBe(184)
+
+    // Unknown PR
+    const notFound = getPullRequestOverviewData('onnxruntime', 'onnxruntime-qnn', 9999)
+    expect(notFound).toBeNull()
   })
 })

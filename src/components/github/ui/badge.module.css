@@ -1,0 +1,59 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  padding: 3px 9px;
+  letter-spacing: 0.02em;
+  border: 1px solid transparent;
+  user-select: none;
+}
+
+/* Hugging Face soft pastel tint pills */
+.default,
+.neutral {
+  background-color: #eff3f4;
+  color: #536471;
+  border-color: #e1e8ed;
+}
+
+.success {
+  background-color: rgba(0, 186, 124, 0.1);
+  color: #00ba7c;
+  border-color: rgba(0, 186, 124, 0.25);
+}
+
+.attention {
+  background-color: rgba(245, 158, 11, 0.12);
+  color: #b45309;
+  border-color: rgba(245, 158, 11, 0.3);
+}
+
+.danger {
+  background-color: rgba(244, 33, 46, 0.1);
+  color: #f4212e;
+  border-color: rgba(244, 33, 46, 0.25);
+}
+
+.accent {
+  background-color: rgba(29, 155, 240, 0.1);
+  color: #1d9bf0;
+  border-color: rgba(29, 155, 240, 0.25);
+}
+
+.counter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 2px 7px;
+  background-color: #eff3f4;
+  color: #536471;
+  letter-spacing: 0.02em;
+}

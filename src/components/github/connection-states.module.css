@@ -1,19 +1,24 @@
 .stateCard {
-  max-width: 600px;
-  margin: 40px auto;
-  padding: 36px 24px;
+  max-width: 620px;
+  margin: 48px auto;
+  padding: 48px 36px;
   background-color: var(--bgColor-default, #ffffff);
   border: 1px solid var(--borderColor-default, #d0d7de);
-  border-radius: 8px;
+  border-radius: 16px;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  box-shadow: 0 1px 3px rgba(31, 35, 40, 0.08);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.04);
 }
 
 .iconWrapper {
-  margin-bottom: 16px;
+  margin-bottom: 20px;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background-color: var(--bgColor-muted, #f6f8fa);
+  border: 1px solid var(--borderColor-muted, #e8ecf0);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -42,10 +47,11 @@
 }
 
 .stateTitle {
-  font-size: 20px;
-  font-weight: 600;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--fgColor-default, #1f2328);
-  margin: 0 0 8px 0;
+  margin: 0 0 10px 0;
 }
 
 .stateDescription {
@@ -53,17 +59,17 @@
   color: var(--fgColor-muted, #59636e);
   max-width: 480px;
   line-height: 1.5;
-  margin: 0 0 24px 0;
+  margin: 0 0 28px 0;
 }
 
 .permissionBox {
   width: 100%;
   background-color: var(--bgColor-muted, #f6f8fa);
-  border: 1px solid var(--borderColor-default, #d0d7de);
-  border-radius: 6px;
-  padding: 16px;
+  border: 1px solid var(--borderColor-muted, #e8ecf0);
+  border-radius: 12px;
+  padding: 18px 20px;
   text-align: left;
-  margin-bottom: 24px;
+  margin-bottom: 28px;
 }
 
 .permissionHeader {
@@ -72,7 +78,7 @@
   gap: 8px;
   font-size: 13px;
   color: var(--fgColor-default, #1f2328);
-  margin-bottom: 10px;
+  margin-bottom: 12px;
 }
 
 .permissionList {
@@ -87,8 +93,10 @@
   font-size: 12px;
   color: var(--fgColor-accent, #0969da);
   background-color: rgba(9, 105, 218, 0.08);
-  padding: 1px 4px;
-  border-radius: 3px;
+  border: 1px solid rgba(9, 105, 218, 0.15);
+  padding: 2px 6px;
+  border-radius: 9999px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .noMutationNotice {
@@ -98,20 +106,20 @@
   margin: 0;
   line-height: 1.4;
   border-top: 1px solid var(--borderColor-muted, #d8dee4);
-  padding-top: 8px;
+  padding-top: 10px;
 }
 
 .rateLimitDetails {
   width: 100%;
-  background-color: var(--bgColor-attention-muted, #fff8c5);
-  border: 1px solid var(--borderColor-attention-muted, #d4a72c);
-  border-radius: 6px;
-  padding: 14px 16px;
-  margin-bottom: 24px;
+  background-color: rgba(255, 248, 197, 0.7);
+  border: 1px solid rgba(212, 167, 44, 0.35);
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 28px;
   text-align: left;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   font-size: 13px;
 }
 
@@ -145,7 +153,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 60px 20px;
+  padding: 64px 20px;
   gap: 16px;
 }
 
@@ -160,15 +168,15 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  margin-top: 16px;
+  margin-top: 18px;
 }
 
 .skeletonRow {
-  height: 48px;
+  height: 52px;
   background: linear-gradient(90deg, #f0f2f5 25%, #e6e8eb 50%, #f0f2f5 75%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite;
-  border-radius: 6px;
+  border-radius: 10px;
 }
 
 @keyframes shimmer {

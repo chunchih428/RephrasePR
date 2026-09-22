@@ -1,37 +1,39 @@
 'use client'
 
+import Link from 'next/link'
 import {
   AlertIcon,
   ArrowLeftIcon,
+  Button,
   ClockIcon,
   GitPullRequestIcon,
-  MarkGithubIcon,
+  Heading,
+  Label,
+  PlugIcon,
   ShieldCheckIcon,
   ShieldLockIcon,
+  Spinner,
   SyncIcon,
-} from '@primer/octicons-react'
-import {Button, Heading, Label, Spinner, Text} from '@primer/react'
-import Link from 'next/link'
-
-import {Octicon} from '@/components/octicon'
+  Text,
+} from './ui'
 import styles from './connection-states.module.css'
 
 export function DisconnectedView() {
   return (
     <div className={styles.stateCard} role="region" aria-labelledby="disconnected-title">
       <div className={styles.iconWrapper}>
-        <Octicon icon={MarkGithubIcon} size={48} className={styles.mutedIcon} />
+        <PlugIcon size={40} className={styles.mutedIcon} />
       </div>
       <Heading as="h2" id="disconnected-title" className={styles.stateTitle}>
-        Connect GitHub
+        Connect repository provider
       </Heading>
       <Text className={styles.stateDescription}>
-        Connect your GitHub account to import pull requests for structured, role-routed review.
+        Connect your Git repository account to import pull requests for structured, role-routed review.
       </Text>
 
       <div className={styles.permissionBox}>
         <div className={styles.permissionHeader}>
-          <Octicon icon={ShieldCheckIcon} size={16} className={styles.successIcon} />
+          <ShieldCheckIcon size={16} className={styles.successIcon} />
           <strong>Strictly read-only integration</strong>
         </div>
         <ul className={styles.permissionList}>
@@ -40,13 +42,13 @@ export function DisconnectedView() {
           <li><code>contents:read</code> — Read commit SHAs, trees, and diffs</li>
         </ul>
         <Text className={styles.noMutationNotice}>
-          Review Stack never requests write permission. It cannot push commits, merge PRs, or approve PRs in GitHub.
+          Review Stack never requests write permission. It cannot push commits, merge PRs, or approve PRs in the repository provider.
         </Text>
       </div>
 
       <div className={styles.actionRow}>
-        <Button variant="primary" leadingVisual={MarkGithubIcon} disabled title="Fixture mode active">
-          Connect GitHub (Read-only)
+        <Button variant="primary" leadingVisual={PlugIcon} disabled title="Fixture mode active">
+          Connect Git Provider (Read-only)
         </Button>
         <Link href="/repositories" className={styles.linkButton}>
           <Button variant="default">Use local fixture repositories</Button>
@@ -60,7 +62,7 @@ export function InstallationRequiredView({orgName = 'octo-labs'}: {orgName?: str
   return (
     <div className={styles.stateCard} role="region" aria-labelledby="install-title">
       <div className={styles.iconWrapper}>
-        <Octicon icon={ShieldLockIcon} size={48} className={styles.attentionIcon} />
+        <ShieldLockIcon size={40} className={styles.attentionIcon} />
       </div>
       <div className={styles.badgeLine}>
         <Label variant="attention">Installation required</Label>
@@ -74,7 +76,7 @@ export function InstallationRequiredView({orgName = 'octo-labs'}: {orgName?: str
 
       <div className={styles.permissionBox}>
         <div className={styles.permissionHeader}>
-          <Octicon icon={ShieldCheckIcon} size={16} className={styles.successIcon} />
+          <ShieldCheckIcon size={16} className={styles.successIcon} />
           <strong>Enforced security boundary</strong>
         </div>
         <Text className={styles.noMutationNotice}>
@@ -104,7 +106,7 @@ export function EmptyRepositoryView({
   return (
     <div className={styles.stateCard} role="region" aria-labelledby="empty-repo-title">
       <div className={styles.iconWrapper}>
-        <Octicon icon={GitPullRequestIcon} size={48} className={styles.mutedIcon} />
+        <GitPullRequestIcon size={40} className={styles.mutedIcon} />
       </div>
       <Heading as="h2" id="empty-repo-title" className={styles.stateTitle}>
         No pull requests found
@@ -132,11 +134,11 @@ export function RateLimitedView({
   return (
     <div className={styles.stateCard} role="alert" aria-labelledby="rate-limit-title">
       <div className={styles.iconWrapper}>
-        <Octicon icon={ClockIcon} size={48} className={styles.attentionIcon} />
+        <ClockIcon size={40} className={styles.attentionIcon} />
       </div>
       <div className={styles.badgeLine}>
         <Label variant="attention">Degraded mode</Label>
-        <Label variant="secondary">Rate limited</Label>
+        <Label variant="neutral">Rate limited</Label>
       </div>
       <Heading as="h2" id="rate-limit-title" className={styles.stateTitle}>
         GitHub API rate limited
@@ -157,7 +159,7 @@ export function RateLimitedView({
         <div className={styles.rateLimitRow}>
           <span>Source integrity:</span>
           <span className={styles.safeStatus}>
-            <Octicon icon={ShieldCheckIcon} size={12} /> Preserved
+            <ShieldCheckIcon size={14} /> Preserved
           </span>
         </div>
       </div>
@@ -186,7 +188,7 @@ export function PrNotFoundView({
   return (
     <div className={styles.stateCard} role="region" aria-labelledby="not-found-title">
       <div className={styles.iconWrapper}>
-        <Octicon icon={AlertIcon} size={48} className={styles.dangerIcon} />
+        <AlertIcon size={40} className={styles.dangerIcon} />
       </div>
       <Heading as="h2" id="not-found-title" className={styles.stateTitle}>
         Pull request #{number} not found

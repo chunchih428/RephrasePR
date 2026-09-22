@@ -1,13 +1,7 @@
 'use client'
 
-import {
-  DatabaseIcon,
-  ShieldCheckIcon,
-} from '@primer/octicons-react'
-import {Label, Text} from '@primer/react'
-
-import {Octicon} from '@/components/octicon'
 import type {GitHubConnectionState} from '@/fixtures/github/types'
+import {DatabaseIcon, Label, ShieldCheckIcon, Text} from './ui'
 import styles from './connection-status-banner.module.css'
 
 interface ConnectionStatusBannerProps {
@@ -39,10 +33,10 @@ export function ConnectionStatusBanner({
       <div className={styles.statusRow}>
         <div className={styles.statusBadgeGroup}>
           <Label variant="accent" className={styles.fixtureLabel}>
-            <Octicon icon={DatabaseIcon} size={14} /> Fixture mode
+            <DatabaseIcon size={14} /> Fixture mode
           </Label>
           <span className={styles.securityNote}>
-            <Octicon icon={ShieldCheckIcon} size={14} className={styles.securityIcon} />
+            <ShieldCheckIcon size={14} className={styles.securityIcon} />
             Read-only · No outbound GitHub mutations · No live credentials required
           </span>
         </div>
@@ -59,15 +53,17 @@ export function ConnectionStatusBanner({
         <div className={styles.switcherRow}>
           <span className={styles.switcherLabel}>Simulate connection state:</span>
           <div className={styles.buttonGroup} role="group" aria-label="Simulate connection state">
-            {states.map((s) => (
+            {states.map((st) => (
               <button
-                key={s.id}
+                key={st.id}
                 type="button"
-                className={`${styles.stateButton} ${activeState === s.id ? styles.activeStateButton : ''}`}
-                onClick={() => onStateChange(s.id)}
-                aria-pressed={activeState === s.id}
+                className={`${styles.stateButton} ${
+                  activeState === st.id ? styles.activeStateButton : ''
+                }`}
+                onClick={() => onStateChange(st.id)}
+                aria-pressed={activeState === st.id}
               >
-                {s.label}
+                {st.label}
               </button>
             ))}
           </div>

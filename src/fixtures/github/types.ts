@@ -33,7 +33,7 @@ export interface GitHubInstallation {
 }
 
 export interface GitHubRepository {
-  id: string | number
+  id: number | string
   owner: string
   name: string
   fullName: string
@@ -45,6 +45,17 @@ export interface GitHubRepository {
   lastSyncedAt: string
   syncStatus: RepositorySyncStatus
   installationId?: number
+  isMirror?: boolean
+  mirrorTargetUrl?: string
+  upstreamBranch?: string
+  lastMirrorSyncAt?: string
+  mirrorHealth?: 'healthy' | 'syncing' | 'diverged' | 'lagging'
+  mirrorType?: 'virtual-blobless' | 'pr-slice'
+  localMirrorSize?: string
+  upstreamSizeEstimated?: string
+  storageSavingsPercent?: number
+  referencedPrNumber?: number
+  referencedPrTitle?: string
 }
 
 export interface GitHubPullRequestSummary {
@@ -92,6 +103,7 @@ export interface ReviewRoundHistoryItem {
   activeStackId?: string
   activeStackTitle?: string
   activeStackGenerator?: string
+  activeStackStatus?: 'verified' | 'draft' | 'none'
   seniorApproved: number
   seniorTotal: number
   agentChecked: number
@@ -117,6 +129,8 @@ export interface PullRequestOverviewData {
     name: string
     visibility: 'public' | 'private'
     defaultBranch: string
+    isMirror?: boolean
+    mirrorTargetUrl?: string
   }
   pullRequest: GitHubPullRequestSummary
   currentHeadSha: string

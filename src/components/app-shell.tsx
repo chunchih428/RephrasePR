@@ -3,7 +3,6 @@
 import {
   BellIcon,
   InboxIcon,
-  MarkGithubIcon,
   SearchIcon,
 } from '@primer/octicons-react'
 import {Avatar, Button, IconButton, TextInput} from '@primer/react'
@@ -11,8 +10,8 @@ import Link from 'next/link'
 import {usePathname} from 'next/navigation'
 import type {ReactNode} from 'react'
 
-import {Octicon} from '@/components/octicon'
-import {createFixtureAvatar} from '@/fixtures/github/avatar'
+import {StackIcon} from '@/components/github/ui'
+import {createSvgAvatar} from '@/fixtures/github/avatar'
 
 function parsePullRequestPath(pathname: string) {
   const match = /^\/([^/]+)\/([^/]+)\/pulls\/(\d+)(?:\/|$)/.exec(pathname)
@@ -30,7 +29,7 @@ export function AppShell({children}: {children: ReactNode}) {
         <div className="header-leading">
           <Link href="/" className="brand-link" aria-label="Review Stack home">
             <span className="brand-mark" aria-hidden="true">
-              <Octicon icon={MarkGithubIcon} size={20} />
+              <StackIcon size={20} />
             </span>
             <span className="brand-name">Review Stack</span>
           </Link>
@@ -58,14 +57,16 @@ export function AppShell({children}: {children: ReactNode}) {
             placeholder="Jump to a pull request…"
             size="small"
           />
-          <Button leadingVisual={InboxIcon} size="small" variant="invisible">
-            Tasks
-          </Button>
+          <Link href="/tasks/task_fixture_waiting" style={{textDecoration: 'none'}}>
+            <Button leadingVisual={InboxIcon} size="small" variant="invisible">
+              Tasks
+            </Button>
+          </Link>
           <IconButton aria-label="Notifications" icon={BellIcon} size="small" variant="invisible" />
           <Avatar
             alt="Signed in as Jerry"
             size={28}
-            src={createFixtureAvatar('JR')}
+            src={createSvgAvatar('JR')}
           />
         </div>
       </header>

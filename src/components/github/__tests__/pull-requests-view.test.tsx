@@ -1,39 +1,6 @@
-import type {ComponentProps, ReactNode} from 'react'
 import React from 'react'
 import {renderToString} from 'react-dom/server'
-import {describe, expect, it, vi} from 'vitest'
-
-vi.mock('@primer/react', () => {
-  return {
-    Button: (props: ComponentProps<'button'> & {leadingVisual?: unknown; trailingVisual?: unknown; block?: boolean}) => {
-      const domProps = {...props}
-      delete domProps.leadingVisual
-      delete domProps.trailingVisual
-      delete domProps.block
-      return <button {...domProps}>{props.children}</button>
-    },
-    Heading: ({children, as: Component = 'h1', ...props}: {children: ReactNode; as?: 'h1' | 'h2' | 'h3' | 'h4'} & ComponentProps<'h1'>) => (
-      <Component {...props}>{children}</Component>
-    ),
-    Text: ({children, ...props}: ComponentProps<'span'>) => <span {...props}>{children}</span>,
-    Label: (props: ComponentProps<'span'> & {variant?: string}) => {
-      const domProps = {...props}
-      delete domProps.variant
-      return <span data-label {...domProps}>{props.children}</span>
-    },
-    CounterLabel: ({children, ...props}: ComponentProps<'span'>) => (
-      <span data-counter {...props}>{children}</span>
-    ),
-    ProgressBar: (props: ComponentProps<'div'>) => <div role="progressbar" {...props} />,
-    TextInput: (props: ComponentProps<'input'> & {leadingVisual?: unknown; trailingVisual?: unknown}) => {
-      const domProps = {...props}
-      delete domProps.leadingVisual
-      delete domProps.trailingVisual
-      return <input {...domProps} />
-    },
-    Spinner: (props: ComponentProps<'div'>) => <div role="status" {...props}>Loading</div>,
-  }
-})
+import {describe, expect, it} from 'vitest'
 
 import {PullRequestsView} from '../pull-requests-view'
 
@@ -117,5 +84,28 @@ describe('PullRequestsView component', () => {
     // Crucial: No PR titles or summaries should be rendered
     expect(html).not.toContain('Extract payment authorization')
     expect(html).not.toContain('#184')
+  })
+
+  it('renders target mirror banner and QNN pull requests for onnxruntime-qnn', () => {
+    const html = renderToString(
+      <PullRequestsView owner="onnxruntime" repo="onnxruntime-qnn" />,
+    )
+
+    // Target Mirror banner
+    expect(html).toContain('Target Mirror')
+    expect(html).toContain('https://github.com/onnxruntime/onnxruntime-qnn')
+    expect(html).toContain('Up to date · Read-only')
+
+    // PR #42 (QNN HTP FP16)
+    expect(html).toContain('#42')
+    expect(html).toContain('Add QNN HTP FP16 precision quantization and context binary caching')
+    expect(html).toContain('d79f2c1') // Head SHA
+    expect(html).toContain('8a11b02') // Base SHA
+    expect(html).toContain('HTP FP16 &amp; binary cache · revision 4')
+
+    // Stale PR #29
+    expect(html).toContain('#29')
+    expect(html).toContain('Upgrade Qualcomm AI Engine Direct SDK to v2.24')
+    expect(html).toContain('Stale')
   })
 })

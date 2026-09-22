@@ -1,30 +1,9 @@
 'use client'
 
-import {
-  AlertFillIcon,
-  AlertIcon,
-  ArrowRightIcon,
-  CheckCircleFillIcon,
-  CommentDiscussionIcon,
-  DiffIcon,
-  GitCommitIcon,
-  GitPullRequestIcon,
-  SearchIcon,
-} from '@primer/octicons-react'
-import {
-  Button,
-  CounterLabel,
-  Heading,
-  Label,
-  ProgressBar,
-  Text,
-  TextInput,
-} from '@primer/react'
 import Link from 'next/link'
 import {useMemo, useState} from 'react'
 
-import {Octicon} from '@/components/octicon'
-import {defaultPullRequests} from '@/fixtures/github/fixtures'
+import {defaultPullRequests, defaultRepositories} from '@/fixtures/github/fixtures'
 import type {
   GitHubConnectionState,
   GitHubPullRequestSummary,
@@ -36,6 +15,25 @@ import {
 } from './connection-states'
 import {ConnectionStatusBanner} from './connection-status-banner'
 import {LostAccessView} from './lost-access-view'
+import {
+  AlertFillIcon,
+  AlertIcon,
+  ArrowRightIcon,
+  Button,
+  CheckCircleFillIcon,
+  CommentDiscussionIcon,
+  CounterLabel,
+  DiffIcon,
+  GitCommitIcon,
+  GitPullRequestIcon,
+  Heading,
+  Label,
+  MirrorIcon,
+  ProgressBar,
+  SearchIcon,
+  Text,
+  TextInput,
+} from './ui'
 import styles from './pull-requests-view.module.css'
 
 interface PullRequestsViewProps {
@@ -56,39 +54,38 @@ export function PullRequestsView({
   const [stateFilter, setStateFilter] = useState<'all' | 'open' | 'closed'>('all')
 
   const repositoryFullName = `${owner}/${repo}`
+  const repoMeta = useMemo(
+    () => defaultRepositories.find((r) => r.fullName === repositoryFullName),
+    [repositoryFullName],
+  )
   const rawPullRequests = useMemo(
     () => pullRequests ?? defaultPullRequests[repositoryFullName] ?? [],
     [pullRequests, repositoryFullName],
   )
 
-  // Spec 02 Section 7: Default sort places assigned or stale work first.
   const sortedAndFilteredPRs = useMemo(() => {
     return rawPullRequests
       .filter((pr) => {
         const matchesSearch =
           pr.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
           pr.author.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          pr.number.toString().includes(searchQuery)
+          `#${pr.number}`.includes(searchQuery)
         const matchesState =
-          stateFilter === 'all' ||
-          (stateFilter === 'open' && pr.state === 'open') ||
-          (stateFilter === 'closed' && (pr.state === 'closed' || pr.state === 'merged'))
+          stateFilter === 'all'
+            ? true
+            : stateFilter === 'open'
+              ? pr.state === 'open'
+              : pr.state === 'closed' || pr.state === 'merged'
         return matchesSearch && matchesState
       })
       .sort((a, b) => {
         // Priority 1: Assigned to current user
         if (a.assignedToUser && !b.assignedToUser) return -1
         if (!a.assignedToUser && b.assignedToUser) return 1
-
-        // Priority 2: Stale review stack requiring re-generation
+        // Priority 2: Stale review rounds (need attention)
         if (a.freshness === 'stale' && b.freshness !== 'stale') return -1
         if (a.freshness !== 'stale' && b.freshness === 'stale') return 1
-
-        // Priority 3: Open state before closed/merged
-        if (a.state === 'open' && b.state !== 'open') return -1
-        if (a.state !== 'open' && b.state === 'open') return 1
-
-        // Priority 4: Recency
+        // Priority 3: Recently updated
         return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
       })
   }, [rawPullRequests, searchQuery, stateFilter])
@@ -98,7 +95,7 @@ export function PullRequestsView({
     [rawPullRequests],
   )
   const closedCount = useMemo(
-    () => rawPullRequests.filter((pr) => pr.state !== 'open').length,
+    () => rawPullRequests.filter((pr) => pr.state === 'closed' || pr.state === 'merged').length,
     [rawPullRequests],
   )
 
@@ -109,51 +106,72 @@ export function PullRequestsView({
         onStateChange={setConnectionState}
       />
 
-      {connectionState === 'access-denied' ? (
+      {connectionState === 'disconnected' ? (
+        <EmptyRepositoryView owner={owner} repo={repo} />
+      ) : connectionState === 'access-denied' ? (
         <LostAccessView
           owner={owner}
           repo={repo}
-          reason="Repository collaborator access expired or was revoked."
+          reason="Repository collaborator access expired or was revoked by the organization administrator."
         />
       ) : connectionState === 'rate-limited' ? (
-        <RateLimitedView resetsInMinutes={16} />
+        <RateLimitedView resetsInMinutes={14} />
       ) : connectionState === 'loading' ? (
         <LoadingSkeletonView label={`Loading pull requests for ${owner}/${repo}…`} />
-      ) : connectionState === 'empty' || rawPullRequests.length === 0 ? (
+      ) : rawPullRequests.length === 0 ? (
         <EmptyRepositoryView owner={owner} repo={repo} />
       ) : (
         <>
-          <nav className={styles.breadcrumbs} aria-label="Repository navigation">
-            <Link href="/repositories" className={styles.breadcrumbLink}>
-              Repositories
-            </Link>
+          <nav className={styles.breadcrumbs} aria-label="Repository breadcrumb">
+            <Link href="/repositories" className={styles.breadcrumbLink}>Repositories</Link>
             <span className={styles.breadcrumbDivider}>/</span>
-            <span className={styles.breadcrumbCurrent}>
-              <strong>{owner}</strong> / {repo}
-            </span>
+            <Link href="/repositories" className={styles.breadcrumbLink}>{owner}</Link>
+            <span className={styles.breadcrumbDivider}>/</span>
+            <span className={styles.breadcrumbCurrent}>{repo}</span>
           </nav>
+
+          {repoMeta?.isMirror && (
+            <div className={styles.targetMirrorBanner}>
+              <div className={styles.mirrorHeaderLine}>
+                <Label variant="accent">
+                  <MirrorIcon size={12} /> Target Mirror
+                </Label>
+                <span className={styles.mirrorTargetUrlText}>
+                  Mirrored from: <strong>{repoMeta.mirrorTargetUrl}</strong>
+                </span>
+                <span className={styles.mirrorStatusPill}>
+                  <CheckCircleFillIcon size={12} /> Up to date · Read-only
+                </span>
+              </div>
+              <p className={styles.mirrorDescriptionText}>
+                This repository is a local mirror for Qualcomm Neural Processing SDK (QNN) Execution Provider. Review rounds, stacks, and directions are tracked with full SHA identity and zero external network access.
+              </p>
+            </div>
+          )}
 
           <section className={styles.headerRow}>
             <div>
               <div className={styles.titleLine}>
-                <Heading as="h1" className={styles.title}>
-                  Pull requests
-                </Heading>
-                <Label variant="secondary">Read-only</Label>
+                <Heading as="h1" className={styles.title}>Pull requests</Heading>
+                <Label variant="neutral">{`${rawPullRequests.length} total`}</Label>
               </div>
               <Text className={styles.subtitle}>
-                Review rounds are pinned to immutable Git Head SHAs. Review Stack never modifies GitHub branches.
+                Inspect immutable Review Rounds and launch Review Stack workspaces.
               </Text>
             </div>
 
-            <div className={styles.headerActions}>
-              <Link
-                href={`/${owner}/${repo}/pulls/184/overview`}
-                className={styles.fixtureDirectLink}
-              >
-                <Button leadingVisual={DiffIcon}>Open fixture PR #184 overview</Button>
-              </Link>
-            </div>
+            {rawPullRequests.length > 0 && (
+              <div className={styles.headerActions}>
+                <Link
+                  href={`/${owner}/${repo}/pulls/${rawPullRequests[0].number}/overview`}
+                  className={styles.fixtureDirectLink}
+                >
+                  <Button leadingVisual={DiffIcon}>
+                    Open PR #{rawPullRequests[0].number} overview
+                  </Button>
+                </Link>
+              </div>
+            )}
           </section>
 
           <section className={styles.filterBar} aria-label="Filter pull requests">
@@ -172,7 +190,7 @@ export function PullRequestsView({
                 onClick={() => setStateFilter('open')}
                 aria-pressed={stateFilter === 'open'}
               >
-                <Octicon icon={GitPullRequestIcon} className={styles.openIcon} size={14} />
+                <GitPullRequestIcon className={styles.openIcon} size={14} />
                 Open <CounterLabel>{openCount}</CounterLabel>
               </button>
               <button
@@ -181,7 +199,7 @@ export function PullRequestsView({
                 onClick={() => setStateFilter('closed')}
                 aria-pressed={stateFilter === 'closed'}
               >
-                <Octicon icon={CheckCircleFillIcon} className={styles.closedIcon} size={14} />
+                <CheckCircleFillIcon className={styles.closedIcon} size={14} />
                 Closed / Merged <CounterLabel>{closedCount}</CounterLabel>
               </button>
             </div>
@@ -219,23 +237,13 @@ export function PullRequestsView({
                 >
                   <div className={styles.cellTitle} role="cell">
                     <div className={styles.prIconLine}>
-                      <Octicon
-                        icon={
-                          pr.state === 'merged'
-                            ? CheckCircleFillIcon
-                            : pr.state === 'closed'
-                              ? AlertIcon
-                              : GitPullRequestIcon
-                        }
-                        className={
-                          pr.state === 'merged'
-                            ? styles.mergedIcon
-                            : pr.state === 'closed'
-                              ? styles.closedIcon
-                              : styles.openIcon
-                        }
-                        size={18}
-                      />
+                      {pr.state === 'merged' ? (
+                        <CheckCircleFillIcon className={styles.mergedIcon} size={18} />
+                      ) : pr.state === 'closed' ? (
+                        <AlertIcon className={styles.closedIcon} size={18} />
+                      ) : (
+                        <GitPullRequestIcon className={styles.openIcon} size={18} />
+                      )}
                       <div>
                         <div className={styles.prHeadingLine}>
                           <Link href={overviewHref} className={styles.prTitleLink}>
@@ -244,13 +252,13 @@ export function PullRequestsView({
                           {pr.state === 'open' ? (
                             <Label variant="success">Open</Label>
                           ) : pr.state === 'merged' ? (
-                            <Label variant="done">Merged</Label>
+                            <Label variant="accent">Merged</Label>
                           ) : (
-                            <Label variant="secondary">Closed</Label>
+                            <Label variant="neutral">Closed</Label>
                           )}
                           {pr.freshness === 'stale' ? (
                             <Label variant="attention" className={styles.staleBadge}>
-                              <Octicon icon={AlertFillIcon} size={12} /> Stale
+                              <AlertFillIcon size={12} /> Stale
                             </Label>
                           ) : null}
                           {pr.assignedToUser ? (
@@ -266,17 +274,13 @@ export function PullRequestsView({
                           <span>
                             into <code>{pr.baseBranch}</code> from <code>{pr.headBranch}</code>
                           </span>
-                          {pr.roundCount === undefined ? null : (
-                            <>
-                              <span>·</span>
-                              <span>{pr.roundCount} {pr.roundCount === 1 ? 'round' : 'rounds'}</span>
-                            </>
-                          )}
+                          <span>·</span>
+                          <span>{pr.roundCount} {pr.roundCount === 1 ? 'round' : 'rounds'}</span>
                           {pr.openDirectionsCount > 0 ? (
                             <>
                               <span>·</span>
                               <span className={styles.directionsMeta}>
-                                <Octicon icon={CommentDiscussionIcon} size={14} />
+                                <CommentDiscussionIcon size={14} />
                                 {`${pr.openDirectionsCount} ${pr.openDirectionsCount === 1 ? 'direction' : 'directions'}`}
                               </span>
                             </>
@@ -285,7 +289,7 @@ export function PullRequestsView({
 
                         {pr.staleReason ? (
                           <div className={styles.staleNotice} role="note">
-                            <Octicon icon={AlertFillIcon} size={12} className={styles.attentionIcon} />
+                            <AlertFillIcon size={12} className={styles.attentionIcon} />
                             <span>{pr.staleReason}</span>
                           </div>
                         ) : null}
@@ -295,7 +299,7 @@ export function PullRequestsView({
 
                   <div className={styles.cellSha} role="cell">
                     <div className={styles.shaDisplay}>
-                      <Octicon icon={GitCommitIcon} size={14} className={styles.commitIcon} />
+                      <GitCommitIcon size={14} className={styles.commitIcon} />
                       <code>{pr.headSha.slice(0, 7)}</code>
                     </div>
                     <span className={styles.shaBase}>base: <code>{pr.baseSha.slice(0, 7)}</code></span>
@@ -311,7 +315,7 @@ export function PullRequestsView({
                               ? 'success'
                               : pr.activeStackStatus === 'draft'
                                 ? 'attention'
-                                : 'secondary'
+                                : 'neutral'
                           }
                         >
                           {pr.activeStackStatus === 'verified' ? 'Verified' : 'Draft'}
