@@ -128,17 +128,19 @@ describe('RepositoriesView component', () => {
     expect(html).toContain('No repositories found')
   })
 
-  it('renders MirrorModal with blobless preset chips, custom input, and PR reference selection', () => {
+  it('renders MirrorModal with URL and Organization/Repo mode tabs, without obsolete chips and PR cards', () => {
     const html = renderToString(<MirrorModal isOpen={true} onClose={() => {}} />)
 
     expect(html).toContain('Mirror Target Repo')
-    expect(html).toContain('1. Target Repository')
-    expect(html).toContain('onnxruntime / onnxruntime-qnn')
-    expect(html).toContain('2. Target Pull Request')
-    expect(html).toContain('Add stable EPContext data callbacks to QNN')
-    expect(html).toContain('[QNN EP] Accept htp_arch 79 (v79, Snapdragon 8 Elite)')
-    expect(html).toContain('Virtual Blobless Slice')
-    expect(html).toContain('Saved 99.9% vs 1.4 GB')
-    expect(html).toContain('Mirror Target Repo')
+    // Mode switcher tabs
+    expect(html).toContain('GitHub 網址')
+    expect(html).toContain('組織與倉庫名稱')
+    expect(html).toContain('GitHub 倉庫網址:')
+
+    // Obsolete preset chips and PR sections are completely removed
+    expect(html).not.toContain('1. Target Repository')
+    expect(html).not.toContain('2. Target Pull Request')
+    expect(html).not.toContain('Virtual Blobless Slice')
+    expect(html).not.toContain('Saved 99.9% vs 1.4 GB')
   })
 })

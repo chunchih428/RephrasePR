@@ -25,7 +25,7 @@
   border: 1px solid var(--borderColor-default, #d0d7de);
   border-radius: 16px;
   width: 100%;
-  max-width: 680px;
+  max-width: 600px;
   max-height: 90vh;
   display: flex;
   flex-direction: column;
@@ -100,197 +100,183 @@
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 18px;
 }
 
-.section {
+/* Mode Switcher Tabs */
+.modeSwitcher {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.sectionLabel {
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--fgColor-muted, #59636e);
-}
-
-.presetChips {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.presetChip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: 9999px;
-  border: 1px solid var(--borderColor-default, #d0d7de);
   background-color: var(--bgColor-muted, #f6f8fa);
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--fgColor-default, #1f2328);
-  cursor: pointer;
-  transition: all 0.12s ease;
-}
-
-.presetChip:hover {
-  border-color: var(--fgColor-accent, #0969da);
-  background-color: #f0f7ff;
-}
-
-.presetChipActive {
-  background-color: #0969da;
-  color: #ffffff;
-  border-color: #0969da;
-}
-
-.presetChipActive:hover {
-  background-color: #054da7;
-  border-color: #054da7;
-}
-
-.prSelectionList {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-height: 220px;
-  overflow-y: auto;
-  padding-right: 4px;
-}
-
-.prCard {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 10px 14px;
   border: 1px solid var(--borderColor-default, #d0d7de);
-  border-radius: 10px;
-  background-color: var(--bgColor-default, #ffffff);
-  cursor: pointer;
-  transition: all 0.12s ease;
-  text-align: left;
-  width: 100%;
-}
-
-.prCard:hover {
-  border-color: var(--fgColor-accent, #0969da);
-  background-color: #f8fbff;
-}
-
-.prCardSelected {
-  border-color: #0969da;
-  background-color: #f0f7ff;
-  box-shadow: 0 0 0 1px #0969da;
-}
-
-.radioCircle {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 2px solid var(--borderColor-default, #d0d7de);
-  margin-top: 2px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.prCardSelected .radioCircle {
-  border-color: #0969da;
-}
-
-.radioDot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background-color: #0969da;
-}
-
-.prInfo {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
+  border-radius: 8px;
+  padding: 3px;
   gap: 4px;
 }
 
-.prHeaderLine {
+.modeTab {
+  flex: 1;
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.prNumber {
-  font-weight: 700;
-  color: var(--fgColor-accent, #0969da);
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--fgColor-muted, #59636e);
   font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
 }
 
-.prTitle {
+.modeTab:hover {
+  color: var(--fgColor-default, #1f2328);
+}
+
+.modeTabActive {
+  background-color: var(--bgColor-default, #ffffff);
+  color: var(--fgColor-default, #1f2328);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+/* Dual Input Layout */
+.dualInputRow {
+  display: flex;
+  gap: 12px;
+}
+
+@media (max-width: 500px) {
+  .dualInputRow {
+    flex-direction: column;
+  }
+}
+
+.halfInputGroup {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inputGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inputLabel {
   font-size: 13px;
   font-weight: 600;
   color: var(--fgColor-default, #1f2328);
-  line-height: 1.3;
 }
 
-.prMetaLine {
+.inputField {
+  width: 100%;
+  padding: 9px 12px;
+  font-size: 14px;
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 6px;
+  background-color: var(--bgColor-default, #ffffff);
+  color: var(--fgColor-default, #1f2328);
+  outline: none;
+  font-family: inherit;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  box-sizing: border-box;
+}
+
+.inputField:focus {
+  border-color: var(--fgColor-accent, #0969da);
+  box-shadow: 0 0 0 3px rgba(9, 105, 218, 0.15);
+}
+
+.inputHelper {
+  font-size: 12px;
+  color: var(--fgColor-muted, #59636e);
+  margin: 0;
+}
+
+/* Real-time Verification Cards */
+.verifyCardChecking {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 12px;
-  color: var(--fgColor-muted, #59636e);
-  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background-color: var(--bgColor-muted, #f6f8fa);
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  font-size: 13px;
+  color: var(--fgColor-default, #1f2328);
 }
 
-.shaTag {
-  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 11px;
-  background-color: rgba(175, 184, 193, 0.2);
-  padding: 1px 5px;
-  border-radius: 4px;
-}
-
-.storageProtectionCard {
+.verifyCardSuccess {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
   background-color: #f0fdf4;
   border: 1px solid #bbf7d0;
-  border-radius: 10px;
-  padding: 12px 16px;
 }
 
-.storageIcon {
+.verifySuccessIcon {
   color: #16a34a;
   margin-top: 2px;
   flex-shrink: 0;
 }
 
-.storageContent {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.storageTitle {
+.verifySuccessTitle {
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
   color: #15803d;
+  display: block;
+  margin-bottom: 2px;
 }
 
-.storageText {
+.verifyCardError {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background-color: #fef2f2;
+  border: 1px solid #fecaca;
+}
+
+.verifyErrorIcon {
+  color: #dc2626;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.verifyErrorTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: #b91c1c;
+  display: block;
+  margin-bottom: 2px;
+}
+
+.verifyContent {
+  flex: 1;
+}
+
+.verifyText {
   font-size: 12px;
-  color: #166534;
-  line-height: 1.4;
+  color: var(--fgColor-default, #1f2328);
   margin: 0;
+  line-height: 1.4;
 }
 
+.verifyLink {
+  color: var(--fgColor-accent, #0969da);
+  text-decoration: underline;
+  margin-left: 6px;
+  font-size: 12px;
+}
+
+/* Mirroring Progress and Success */
 .pipelineProgress {
   display: flex;
   flex-direction: column;
@@ -341,6 +327,14 @@
   line-height: 1.4;
 }
 
+.successActions {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
 .modalFooter {
   display: flex;
   align-items: center;
@@ -350,40 +344,3 @@
   border-top: 1px solid var(--borderColor-muted, #e8ecf0);
   background-color: var(--bgColor-muted, #f6f8fa);
 }
-
-.inputGroup {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.inputLabel {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--fgColor-default, #1f2328);
-}
-
-.inputField {
-  width: 100%;
-  padding: 8px 12px;
-  font-size: 14px;
-  border: 1px solid var(--borderColor-default, #d0d7de);
-  border-radius: 6px;
-  background-color: var(--bgColor-default, #ffffff);
-  color: var(--fgColor-default, #1f2328);
-  outline: none;
-  font-family: inherit;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.inputField:focus {
-  border-color: var(--fgColor-accent, #0969da);
-  box-shadow: 0 0 0 3px rgba(9, 105, 218, 0.15);
-}
-
-.inputHelper {
-  font-size: 12px;
-  color: var(--fgColor-muted, #59636e);
-  margin: 0;
-}
-

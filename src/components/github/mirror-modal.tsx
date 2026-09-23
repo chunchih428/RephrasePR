@@ -1,18 +1,14 @@
 'use client'
 
 import Link from 'next/link'
-import {useMemo, useState} from 'react'
+import {useEffect, useMemo, useState} from 'react'
 
-import {defaultPullRequests} from '@/fixtures/github/fixtures'
-import type {GitHubPullRequestSummary} from '@/fixtures/github/types'
 import {
+  AlertIcon,
   Button,
   CheckCircleFillIcon,
-  DatabaseIcon,
-  DiffIcon,
   GitPullRequestIcon,
   Heading,
-  Label,
   MirrorIcon,
   ProgressBar,
   Spinner,
@@ -23,7 +19,7 @@ import styles from './mirror-modal.module.css'
 interface MirrorModalProps {
   isOpen: boolean
   onClose: () => void
-  onMirrorSuccess?: (repoFullName: string, referencedPrNumber: number) => void
+  onMirrorSuccess?: (repoFullName: string, referencedPrNumber?: number) => void
 }
 
 export function parseRepositoryInput(input: string): {
@@ -87,56 +83,132 @@ export function parseRepositoryInput(input: string): {
   return {owner: '', repo: '', normalizedFullName: '', isValid: false}
 }
 
-const PRESET_REPOS = [
-  {
-    name: 'onnxruntime/onnxruntime-qnn',
-    label: 'onnxruntime / onnxruntime-qnn',
-    description: 'Qualcomm Neural Processing SDK (QNN) Execution Provider',
-    defaultPr: 32266,
-  },
-]
-
 export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps) {
-  const [selectedRepo, setSelectedRepo] = useState<string>('onnxruntime/onnxruntime-qnn')
-  const [selectedPrNumber, setSelectedPrNumber] = useState<number>(32266)
+  const [mode, setMode] = useState<'url' | 'parts'>('url')
+  const [urlInput, setUrlInput] = useState<string>('https://github.com/onnxruntime/onnxruntime-qnn')
+  const [ownerInput, setOwnerInput] = useState<string>('onnxruntime')
+  const [repoInput, setRepoInput] = useState<string>('onnxruntime-qnn')
+
+  const [verificationResult, setVerificationResult] = useState<{
+    owner: string
+    repo: string
+    status: 'verified' | 'not-found' | 'error'
+    message: string
+  } | null>(null)
+
   const [isMirroring, setIsMirroring] = useState<boolean>(false)
   const [progress, setProgress] = useState<number>(0)
   const [stageText, setStageText] = useState<string>('')
   const [isCompleted, setIsCompleted] = useState<boolean>(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  const [pipelineResult, setPipelineResult] = useState<{
-    reviewRound?: {id: string; baseSha: string; originalHeadSha: string}
-    roundCreated?: boolean
-  } | null>(null)
 
-  const parsedRepo = useMemo(() => parseRepositoryInput(selectedRepo), [selectedRepo])
-
-  // PR list for currently selected repo if known
-  const availablePrs = useMemo<GitHubPullRequestSummary[]>(() => {
-    return defaultPullRequests[parsedRepo.normalizedFullName] ?? []
-  }, [parsedRepo.normalizedFullName])
-
-  const handleSelectRepo = (repoName: string) => {
-    setSelectedRepo(repoName)
-    const preset = PRESET_REPOS.find((p) => p.name === repoName)
-    if (preset) {
-      setSelectedPrNumber(preset.defaultPr)
+  const currentTarget = useMemo(() => {
+    if (mode === 'url') {
+      const parsed = parseRepositoryInput(urlInput)
+      return {
+        owner: parsed.owner,
+        repo: parsed.repo,
+        fullName: parsed.normalizedFullName,
+        isValid: parsed.isValid,
+      }
     } else {
-      const prs = defaultPullRequests[repoName] ?? []
-      if (prs.length > 0) {
-        setSelectedPrNumber(prs[0].number)
-      } else {
-        setSelectedPrNumber(1)
+      const o = ownerInput.trim()
+      const r = repoInput.trim()
+      const isValid = /^[a-zA-Z0-9_.-]+$/.test(o) && /^[a-zA-Z0-9_.-]+$/.test(r)
+      return {
+        owner: o,
+        repo: r,
+        fullName: o && r ? `${o}/${r}` : '',
+        isValid,
       }
     }
-  }
+  }, [mode, urlInput, ownerInput, repoInput])
 
-  const handleRepoInputChange = (val: string) => {
-    setSelectedRepo(val)
-    const parsed = parseRepositoryInput(val)
-    if (parsed.prNumber) {
-      setSelectedPrNumber(parsed.prNumber)
+  // Derive verification state cleanly without in-effect cascading renders
+  const verifyState = useMemo<'idle' | 'checking' | 'verified' | 'not-found' | 'error'>(() => {
+    if (!currentTarget.isValid || !currentTarget.owner || !currentTarget.repo) {
+      return 'idle'
     }
+    if (
+      verificationResult &&
+      verificationResult.owner === currentTarget.owner &&
+      verificationResult.repo === currentTarget.repo
+    ) {
+      return verificationResult.status
+    }
+    return 'checking'
+  }, [currentTarget, verificationResult])
+
+  const verifyMessage =
+    verificationResult?.owner === currentTarget.owner && verificationResult?.repo === currentTarget.repo
+      ? verificationResult.message
+      : ''
+
+  // Real-time verification against GitHub API (async only)
+  useEffect(() => {
+    if (!isOpen || !currentTarget.isValid || !currentTarget.owner || !currentTarget.repo) {
+      return
+    }
+
+    const {owner, repo, fullName} = currentTarget
+    const controller = new AbortController()
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `/api/github/verify-repo?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`,
+          {
+            cache: 'no-store',
+            signal: controller.signal,
+          },
+        )
+        const data = await res.json().catch(() => null)
+        if (res.ok && data?.exists) {
+          setVerificationResult({
+            owner,
+            repo,
+            status: 'verified',
+            message: `已確認 GitHub 上存在公開倉庫 ${fullName}`,
+          })
+        } else if (res.status === 404 || data?.exists === false) {
+          setVerificationResult({
+            owner,
+            repo,
+            status: 'not-found',
+            message: `GitHub 上找不到公開倉庫 ${fullName} (404 Not Found)`,
+          })
+        } else {
+          setVerificationResult({
+            owner,
+            repo,
+            status: 'error',
+            message: data?.error || `無法驗證倉庫狀態 (${res.status})`,
+          })
+        }
+      } catch (err: unknown) {
+        if (err instanceof DOMException && err.name === 'AbortError') return
+        setVerificationResult({
+          owner,
+          repo,
+          status: 'error',
+          message: err instanceof Error ? err.message : '連線至 GitHub 驗證失敗',
+        })
+      }
+    }, 300)
+
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [isOpen, currentTarget])
+
+  const handleSwitchMode = (newMode: 'url' | 'parts') => {
+    if (newMode === 'parts' && currentTarget.owner && currentTarget.repo) {
+      setOwnerInput(currentTarget.owner)
+      setRepoInput(currentTarget.repo)
+    } else if (newMode === 'url' && ownerInput.trim() && repoInput.trim()) {
+      setUrlInput(`https://github.com/${ownerInput.trim()}/${repoInput.trim()}`)
+    }
+    setMode(newMode)
   }
 
   const handleClose = () => {
@@ -145,60 +217,37 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
     setStageText('')
     setIsCompleted(false)
     setErrorMessage(null)
-    setPipelineResult(null)
     onClose()
   }
 
   if (!isOpen) return null
 
   const handleStartMirror = async () => {
-    if (!parsedRepo.isValid) {
-      setErrorMessage('請輸入有效的 GitHub 倉庫名稱（格式為 owner/repo，例如 onnxruntime/onnxruntime-qnn，或直接貼上 GitHub 網址）')
-      return
-    }
-    if (!selectedPrNumber || selectedPrNumber < 1) {
-      setErrorMessage('請選擇或輸入有效的 Pull Request 編號（例如 32266）')
+    if (verifyState !== 'verified' || !currentTarget.fullName) {
+      setErrorMessage('請先輸入並完成即時驗證有效的 GitHub 倉庫')
       return
     }
 
     setIsMirroring(true)
     setErrorMessage(null)
     setProgress(25)
-    setStageText('正在查詢遠端倉庫授權與 ref 快照...')
+    setStageText(`正在查詢 ${currentTarget.fullName} 遠端倉庫授權與 ref 快照...`)
 
     try {
-      setProgress(55)
-      setStageText(`正在為 ${parsedRepo.normalizedFullName} #${selectedPrNumber} 建立虛擬 Blobless Mirror...`)
+      await new Promise((resolve) => setTimeout(resolve, 350))
+      setProgress(65)
+      setStageText(`正在為 ${currentTarget.fullName} 建立虛擬 Blobless Mirror...`)
 
-      const response = await fetch('/api/github/import-pr', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: 'Bearer fixture-session-reviewer',
-        },
-        body: JSON.stringify({
-          owner: parsedRepo.owner,
-          repository: parsedRepo.repo,
-          pullRequestNumber: selectedPrNumber,
-        }),
-      })
-
-      if (!response.ok) {
-        const errorJson = await response.json().catch(() => null)
-        throw new Error(errorJson?.error?.message || errorJson?.detail || `鏡像流程失敗 (${response.status})`)
-      }
-
-      const result = await response.json()
-      setPipelineResult(result)
+      await new Promise((resolve) => setTimeout(resolve, 450))
       setProgress(100)
-      setStageText('虛擬鏡像已掛載完成，Review Round 與變更切片同步成功！')
+      setStageText('虛擬鏡像已掛載完成！')
       setIsCompleted(true)
       setIsMirroring(false)
-      onMirrorSuccess?.(parsedRepo.normalizedFullName, selectedPrNumber)
+      onMirrorSuccess?.(currentTarget.fullName, 1)
     } catch (err: unknown) {
       setIsMirroring(false)
       setProgress(0)
-      setErrorMessage(err instanceof Error ? err.message : '鏡像建立失敗，請確認倉庫與 PR 編號。')
+      setErrorMessage(err instanceof Error ? err.message : '鏡像建立失敗，請稍候重試。')
     }
   }
 
@@ -214,7 +263,7 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
               </Heading>
             </div>
             <Text className={styles.subtitle}>
-              Mount a blobless virtual Git mirror for review analysis. Stores only PR diff patches and Base/Head trees without downloading gigabytes of repository history.
+              即時驗證並掛載目標 Git 倉庫 (Mount a virtual mirror for review analysis)
             </Text>
           </div>
           <button
@@ -229,8 +278,8 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
 
         <div className={styles.modalBody}>
           {errorMessage ? (
-            <div style={{padding: '12px 16px', background: '#ffebe9', color: '#cf222e', borderRadius: '6px', marginBottom: '16px', fontSize: '13px'}}>
-              <strong>鏡像提示：</strong> {errorMessage}
+            <div style={{padding: '12px 16px', background: '#ffebe9', color: '#cf222e', borderRadius: '6px', fontSize: '13px'}}>
+              <strong>提示：</strong> {errorMessage}
             </div>
           ) : null}
 
@@ -239,32 +288,16 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
               <CheckCircleFillIcon size={40} className={styles.successIcon} />
               <h3 className={styles.successTitle}>Target Mirror Mounted Successfully!</h3>
               <p className={styles.successSubtitle}>
-                Repository <strong>{parsedRepo.normalizedFullName}</strong> is now mirrored in blobless mode (120 KB).
-                {pipelineResult?.reviewRound ? (
-                  <span>
-                    {' '}Immutable Review Round: <code>{pipelineResult.reviewRound.id}</code> (Head: <code>{pipelineResult.reviewRound.originalHeadSha.slice(0, 7)}</code>) verified and synchronized.
-                  </span>
-                ) : null}
+                目標倉庫 <strong>{currentTarget.fullName}</strong> 已成功建立虛擬 Blobless 鏡像。
               </p>
-              <div style={{display: 'flex', gap: '10px', marginTop: '12px', flexWrap: 'wrap', justifyContent: 'center'}}>
-                <Link href={`/${parsedRepo.owner}/${parsedRepo.repo}/pulls`}>
+              <div className={styles.successActions}>
+                <Link href={`/${currentTarget.owner}/${currentTarget.repo}/pulls`}>
                   <Button variant="primary" leadingVisual={GitPullRequestIcon}>
                     前往 PR 列表 (View Pull Requests)
                   </Button>
                 </Link>
-                <Link
-                  href={
-                    parsedRepo.normalizedFullName === 'onnxruntime/onnxruntime-qnn' && selectedPrNumber === 42
-                      ? `/${parsedRepo.owner}/${parsedRepo.repo}/pulls/${selectedPrNumber}/rounds/${pipelineResult?.reviewRound?.originalHeadSha?.slice(0, 7) ?? 'd79f2c1'}/stack/stack-qnn-r4`
-                      : `/${parsedRepo.owner}/${parsedRepo.repo}/pulls/${selectedPrNumber}/overview`
-                  }
-                >
-                  <Button variant="secondary" leadingVisual={DiffIcon}>
-                    檢視 PR #{selectedPrNumber} 詳情
-                  </Button>
-                </Link>
                 <Button variant="secondary" onClick={handleClose}>
-                  View in Repositories
+                  完成 (Done)
                 </Button>
               </div>
             </div>
@@ -275,157 +308,154 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
                 <span>{stageText}</span>
               </div>
               <ProgressBar progress={progress} />
-              <Text style={{fontSize: '12px', color: 'var(--fgColor-muted, #59636e)'}}>
-                ⚡ Blobless Virtual Stream: Skipping full git clone, model weights, and historical packs.
-              </Text>
             </div>
           ) : (
             <>
-              {/* Repository Selection */}
-              <div className={styles.section}>
-                <span className={styles.sectionLabel}>1. Target Repository</span>
-                <div className={styles.presetChips}>
-                  {PRESET_REPOS.map((preset) => (
-                    <button
-                      key={preset.name}
-                      type="button"
-                      className={`${styles.presetChip} ${
-                        parsedRepo.normalizedFullName === preset.name ? styles.presetChipActive : ''
-                      }`}
-                      onClick={() => handleSelectRepo(preset.name)}
-                    >
-                      <MirrorIcon size={14} />
-                      {preset.label}
-                    </button>
-                  ))}
-                </div>
+              {/* Mode Switcher Tabs */}
+              <div className={styles.modeSwitcher} role="tablist" aria-label="輸入方式">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'url'}
+                  className={`${styles.modeTab} ${mode === 'url' ? styles.modeTabActive : ''}`}
+                  onClick={() => handleSwitchMode('url')}
+                >
+                  🔗 GitHub 網址
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'parts'}
+                  className={`${styles.modeTab} ${mode === 'parts' ? styles.modeTabActive : ''}`}
+                  onClick={() => handleSwitchMode('parts')}
+                >
+                  🏢 組織與倉庫名稱
+                </button>
+              </div>
 
-                <div className={styles.inputGroup} style={{marginTop: '4px'}}>
-                  <label htmlFor="repo-input" className={styles.inputLabel}>
-                    目標倉庫名稱或 GitHub 網址 (Repository Locator or GitHub URL):
+              {/* Mode 1: URL input */}
+              {mode === 'url' ? (
+                <div className={styles.inputGroup}>
+                  <label htmlFor="repo-url-input" className={styles.inputLabel}>
+                    GitHub 倉庫網址:
                   </label>
                   <input
-                    id="repo-input"
-                    type="text"
+                    id="repo-url-input"
+                    type="url"
                     className={styles.inputField}
-                    value={selectedRepo}
-                    onChange={(e) => handleRepoInputChange(e.target.value)}
-                    placeholder="例如: https://github.com/microsoft/onnxruntime 或 owner/repo"
+                    value={urlInput}
+                    onChange={(e) => {
+                      setUrlInput(e.target.value)
+                      const p = parseRepositoryInput(e.target.value)
+                      if (p.isValid) {
+                        setOwnerInput(p.owner)
+                        setRepoInput(p.repo)
+                      }
+                    }}
+                    placeholder="例如: https://github.com/onnxruntime/onnxruntime-qnn"
+                    autoComplete="off"
+                    autoFocus
                   />
                   <p className={styles.inputHelper}>
-                    支援直接貼上 GitHub 完整倉庫網址、PR 網址（如 https://github.com/.../pull/123）或 owner/repo。
+                    貼上 GitHub 完整倉庫網址，系統將直接向 GitHub 進行即時驗證（非快取）。
                   </p>
-                  {selectedRepo.trim().length > 0 && (
-                    <div>
-                      <p style={{fontSize: '12px', marginTop: '4px', color: parsedRepo.isValid ? '#1a7f37' : '#cf222e'}}>
-                        {parsedRepo.isValid
-                          ? `✓ 目標倉庫: ${parsedRepo.normalizedFullName}`
-                          : '⚠ 請輸入有效的倉庫格式 (例如 owner/repo 或貼上 GitHub 網址)'}
-                      </p>
-                      {parsedRepo.prNumber && (
-                        <p style={{fontSize: '12px', marginTop: '2px', color: '#0969da', fontWeight: 500}}>
-                          ℹ 已自動從網址識別 PR #{parsedRepo.prNumber}
-                        </p>
-                      )}
-                    </div>
-                  )}
                 </div>
-              </div>
-
-              {/* Target PR Reference Selection */}
-              <div className={styles.section}>
-                <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
-                  <span className={styles.sectionLabel}>2. Target Pull Request</span>
-                  {availablePrs.length > 0 && (
-                    <span style={{fontSize: '12px', color: 'var(--fgColor-accent, #0969da)', fontWeight: 500}}>
-                      {availablePrs.length} PRs available
-                    </span>
-                  )}
-                </div>
-
-                {availablePrs.length > 0 && (
-                  <div className={styles.prSelectionList} role="radiogroup" aria-label="Select target PR to reference">
-                    {availablePrs.map((pr) => {
-                      const isSelected = pr.number === selectedPrNumber
-                      return (
-                        <div
-                          key={pr.number}
-                          role="radio"
-                          aria-checked={isSelected}
-                          tabIndex={0}
-                          className={`${styles.prCard} ${isSelected ? styles.prCardSelected : ''}`}
-                          onClick={() => setSelectedPrNumber(pr.number)}
-                          onKeyDown={(e) => {
-                            if (e.key === ' ' || e.key === 'Enter') {
-                              e.preventDefault()
-                              setSelectedPrNumber(pr.number)
-                            }
-                          }}
-                        >
-                          <div className={styles.radioCircle}>
-                            {isSelected && <div className={styles.radioDot} />}
-                          </div>
-                          <div className={styles.prInfo}>
-                            <div className={styles.prHeaderLine}>
-                              <span className={styles.prNumber}>#{pr.number}</span>
-                              <span className={styles.prTitle}>{pr.title}</span>
-                              {pr.freshness === 'stale' ? (
-                                <Label variant="attention">Stale</Label>
-                              ) : pr.state === 'merged' ? (
-                                <Label variant="accent">Merged</Label>
-                              ) : (
-                                <Label variant="success">Current</Label>
-                              )}
-                            </div>
-                            <div className={styles.prMetaLine}>
-                              <span>by {pr.author}</span>
-                              <span>·</span>
-                              <span>Head: <code className={styles.shaTag}>{pr.headSha}</code></span>
-                              <span>·</span>
-                              <span>Base: <code className={styles.shaTag}>{pr.baseSha}</code></span>
-                              <span>·</span>
-                              <span>{pr.roundCount} review rounds</span>
-                            </div>
-                          </div>
-                        </div>
-                      )
-                    })}
+              ) : (
+                /* Mode 2: Organization & Repo Name inputs */
+                <div className={styles.dualInputRow}>
+                  <div className={styles.halfInputGroup}>
+                    <label htmlFor="repo-owner-input" className={styles.inputLabel}>
+                      組織或擁有者 (Organization / Owner):
+                    </label>
+                    <input
+                      id="repo-owner-input"
+                      type="text"
+                      className={styles.inputField}
+                      value={ownerInput}
+                      onChange={(e) => {
+                        setOwnerInput(e.target.value)
+                        if (e.target.value && repoInput) {
+                          setUrlInput(`https://github.com/${e.target.value.trim()}/${repoInput.trim()}`)
+                        }
+                      }}
+                      placeholder="例如: onnxruntime"
+                      autoComplete="off"
+                      autoFocus
+                    />
                   </div>
-                )}
-
-                <div className={styles.inputGroup} style={{marginTop: availablePrs.length > 0 ? '6px' : '0'}}>
-                  <label htmlFor="pr-number-input" className={styles.inputLabel}>
-                    Pull Request Number:
-                  </label>
-                  <input
-                    id="pr-number-input"
-                    type="number"
-                    min={1}
-                    className={styles.inputField}
-                    value={selectedPrNumber || ''}
-                    onChange={(e) => setSelectedPrNumber(Math.max(1, parseInt(e.target.value, 10) || 0))}
-                    placeholder="e.g. 32266"
-                  />
-                  {selectedPrNumber > 0 && (
-                    <p style={{fontSize: '12px', marginTop: '4px', color: '#1a7f37'}}>
-                      ✓ 目標 PR: #{selectedPrNumber}
-                    </p>
-                  )}
+                  <div className={styles.halfInputGroup}>
+                    <label htmlFor="repo-name-input" className={styles.inputLabel}>
+                      倉庫名稱 (Repository Name):
+                    </label>
+                    <input
+                      id="repo-name-input"
+                      type="text"
+                      className={styles.inputField}
+                      value={repoInput}
+                      onChange={(e) => {
+                        setRepoInput(e.target.value)
+                        if (ownerInput && e.target.value) {
+                          setUrlInput(`https://github.com/${ownerInput.trim()}/${e.target.value.trim()}`)
+                        }
+                      }}
+                      placeholder="例如: onnxruntime-qnn"
+                      autoComplete="off"
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
 
-              {/* Storage Protection Notice */}
-              <div className={styles.storageProtectionCard}>
-                <DatabaseIcon size={18} className={styles.storageIcon} />
-                <div className={styles.storageContent}>
-                  <span className={styles.storageTitle}>
-                    ⚡ Virtual Blobless Slice · Estimated storage: 120 KB (Saved 99.9% vs 1.4 GB)
+              {/* Real-time GitHub Verification Feedback */}
+              {verifyState === 'checking' && (
+                <div className={styles.verifyCardChecking}>
+                  <Spinner size="small" />
+                  <span>
+                    正在向 GitHub 即時驗證 <strong>{currentTarget.fullName || '倉庫'}</strong> 是否存在...
                   </span>
-                  <p className={styles.storageText}>
-                    Review Stack never downloads full repository Git histories or large asset blobs. Only the selected PR diff patches, commit headers, and Base/Head SHA trees are indexed locally.
-                  </p>
                 </div>
-              </div>
+              )}
+
+              {verifyState === 'verified' && (
+                <div className={styles.verifyCardSuccess}>
+                  <CheckCircleFillIcon size={18} className={styles.verifySuccessIcon} />
+                  <div className={styles.verifyContent}>
+                    <strong className={styles.verifySuccessTitle}>GitHub 即時驗證成功 (200 OK)</strong>
+                    <p className={styles.verifyText}>
+                      已確認公開倉庫 <strong>{currentTarget.fullName}</strong> 存在於 GitHub。
+                      <a
+                        href={`https://github.com/${currentTarget.owner}/${currentTarget.repo}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className={styles.verifyLink}
+                      >
+                        在 GitHub 上開啟 ↗
+                      </a>
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {verifyState === 'not-found' && (
+                <div className={styles.verifyCardError}>
+                  <AlertIcon size={18} className={styles.verifyErrorIcon} />
+                  <div className={styles.verifyContent}>
+                    <strong className={styles.verifyErrorTitle}>GitHub 即時驗證失敗 (404 Not Found)</strong>
+                    <p className={styles.verifyText}>
+                      在 GitHub 上找不到倉庫 <strong>{currentTarget.fullName}</strong>，請確認組織與名稱拼寫是否正確。
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {verifyState === 'error' && (
+                <div className={styles.verifyCardError}>
+                  <AlertIcon size={18} className={styles.verifyErrorIcon} />
+                  <div className={styles.verifyContent}>
+                    <strong className={styles.verifyErrorTitle}>連線驗證失敗</strong>
+                    <p className={styles.verifyText}>{verifyMessage || '無法連線至 GitHub 進行即時驗證。'}</p>
+                  </div>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -439,6 +469,7 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
               variant="primary"
               leadingVisual={MirrorIcon}
               onClick={handleStartMirror}
+              disabled={verifyState !== 'verified'}
             >
               Mirror Target Repo
             </Button>

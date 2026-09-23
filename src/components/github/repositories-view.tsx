@@ -106,7 +106,7 @@ export function RepositoriesView({
     }
   }
 
-  const handleMirrorSuccess = (repoFullName: string, referencedPrNumber: number) => {
+  const handleMirrorSuccess = (repoFullName: string, referencedPrNumber = 1) => {
     // Silently trigger background cache cleanup
     autoPruneCacheTrigger()
     setSuccessNotification({repo: repoFullName, pr: referencedPrNumber})

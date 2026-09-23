@@ -17,8 +17,8 @@ export default async function RootLayout({children}: Readonly<{children: ReactNo
   await connection()
 
   return (
-    <html lang="en">
-      <body>
+    <html lang="en" suppressHydrationWarning>
+      <body suppressHydrationWarning>
         <PrimerProvider>
           <AppShell>{children}</AppShell>
         </PrimerProvider>
