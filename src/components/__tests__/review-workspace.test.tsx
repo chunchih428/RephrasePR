@@ -127,4 +127,21 @@ describe('ReviewWorkspace Component (Slice 4)', () => {
     expect(html).not.toContain('PR Approved')
     expect(html).not.toContain('Pull request approved')
   })
+
+  it('renders GitHub-style [ ] Viewed checkbox for individual reviewer reading progress', () => {
+    const html = renderToString(<ReviewWorkspace workspace={fixtureWorkspace} />)
+
+    // Viewed checkbox rendered on commit rows
+    expect(html).toContain('Viewed')
+    expect(html).toContain('Mark commit 1 as viewed')
+    expect(html).toContain('commit-viewed-toggle')
+
+    // Viewed progress meter rendered in summary bar
+    expect(html).toContain('Viewed')
+    expect(html).toContain('0/6')
+
+    // Keyboard shortcut hint includes v
+    expect(html).toContain('<kbd>v</kbd>')
+    expect(html).toContain('viewed')
+  })
 })

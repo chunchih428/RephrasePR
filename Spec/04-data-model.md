@@ -39,6 +39,7 @@ erDiagram
 | Stack Comparison | Mapping and review effect between two Stack Revisions |
 | Artifact | Encrypted bundle, patch, diff, report, or proposal stored outside relational rows |
 | Audit Event | Security and decision history |
+| Reviewer Reading State | Per-reviewer personal reading progress (e.g. `isViewed` check per Reframed Commit) |
 
 ## 4. Integrity rules
 
@@ -52,6 +53,8 @@ erDiagram
 8. Every review, direction, check, and proposal is bound to an exact Review Round or SHA.
 9. A proposal diff starts from Original Head SHA, not from synthetic intermediate history.
 10. Every source-bearing artifact belongs to one repository authorization boundary.
+11. One PR corresponds to exactly one authoritative code mirror; collaborators may generate or upload multiple candidate Stack Revisions, but all reviewers share the same Active Stack representation.
+12. Reviewer reading state (`Viewed`) is personal to each reviewer and does not mutate shared team approval records (`Review Record`).
 
 ## 5. Mutability
 

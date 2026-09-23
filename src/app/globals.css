@@ -608,8 +608,8 @@ kbd {
 
 .summary-progress {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
+  grid-template-columns: repeat(3, minmax(80px, 1fr));
+  gap: 14px;
 }
 
 .summary-progress span {
@@ -776,6 +776,52 @@ kbd {
   line-height: 1.3;
   font-size: 12px;
   font-weight: 600;
+}
+
+.commit-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.commit-viewed-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--fgColor-muted, #59636e);
+  cursor: pointer;
+  padding: 1px 6px;
+  border-radius: 6px;
+  user-select: none;
+  background: var(--bgColor-muted, #f6f8fa);
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.commit-viewed-toggle:hover {
+  background: var(--bgColor-default, #ffffff);
+  border-color: #0969da;
+  color: var(--fgColor-default, #1f2328);
+}
+
+.commit-viewed-toggle input[type="checkbox"] {
+  cursor: pointer;
+  accent-color: #0969da;
+  margin: 0;
+  width: 12px;
+  height: 12px;
+}
+
+.commit-row.viewed {
+  opacity: 0.85;
+}
+
+.commit-row.viewed .commit-title {
+  color: var(--fgColor-muted, #59636e);
 }
 
 .commit-labels,
@@ -1071,6 +1117,17 @@ kbd {
 
 .context-heading {
   padding-top: 16px;
+}
+
+.context-kicker-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+
+.context-kicker-row .context-kicker {
+  margin-bottom: 0;
 }
 
 .context-kicker {

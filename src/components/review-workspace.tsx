@@ -81,22 +81,48 @@ function ReviewLevelBadge({level}: {level: ReviewLevel}) {
 function ReframedCommitRow({
   commit,
   selected,
+  viewed,
+  onToggleViewed,
   onSelect,
 }: {
   commit: ReframedCommit
   selected: boolean
+  viewed: boolean
+  onToggleViewed: (e: React.MouseEvent | React.ChangeEvent) => void
   onSelect: () => void
 }) {
   return (
-    <button
-      type="button"
-      className={`commit-row${selected ? ' selected' : ''}`}
+    <div
+      role="button"
+      tabIndex={0}
+      className={`commit-row${selected ? ' selected' : ''}${viewed ? ' viewed' : ''}`}
       onClick={onSelect}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onSelect()
+        }
+      }}
       aria-pressed={selected}
     >
       <span className="commit-sequence">{commit.sequence}</span>
       <span className="commit-content">
-        <span className="commit-title">{commit.title}</span>
+        <div className="commit-header-row">
+          <span className="commit-title">{commit.title}</span>
+          <label
+            className="commit-viewed-toggle"
+            onClick={(e) => e.stopPropagation()}
+            title="Mark as viewed (Shortcut: v)"
+          >
+            <input
+              type="checkbox"
+              checked={viewed}
+              onChange={onToggleViewed}
+              aria-label={`Mark commit ${commit.sequence} as viewed`}
+            />
+            <span>Viewed</span>
+          </label>
+        </div>
         <span className="commit-labels">
           <ReviewLevelBadge level={commit.level} />
           <span className={`risk-dot risk-${commit.risk}`} aria-hidden="true" />
@@ -114,7 +140,7 @@ function ReframedCommitRow({
           ) : null}
         </span>
       </span>
-    </button>
+    </div>
   )
 }
 
@@ -233,6 +259,8 @@ function DiffViewer({file}: {file: ChangedFile}) {
 
 interface ContextPanelProps {
   commit: ReframedCommit
+  viewed: boolean
+  onToggleViewed: (id: string) => void
   onApprove: (id: string) => void
   onEscalate: (id: string) => void
   onAgentCheck: (id: string) => void
@@ -241,6 +269,8 @@ interface ContextPanelProps {
 
 function ContextPanel({
   commit,
+  viewed,
+  onToggleViewed,
   onApprove,
   onEscalate,
   onAgentCheck,
@@ -266,7 +296,21 @@ function ContextPanel({
   return (
     <aside className="context-panel" aria-label="Commit review context">
       <section className="context-section context-heading">
-        <div className="context-kicker">{`Reframed Commit ${commit.sequence}`}</div>
+        <div className="context-kicker-row">
+          <div className="context-kicker">{`Reframed Commit ${commit.sequence}`}</div>
+          <label
+            className="commit-viewed-toggle"
+            title="Mark commit as viewed (Shortcut: v)"
+          >
+            <input
+              type="checkbox"
+              checked={viewed}
+              onChange={() => onToggleViewed(commit.id)}
+              aria-label={`Mark commit ${commit.sequence} as viewed`}
+            />
+            <span>{viewed ? 'Viewed' : 'Mark as viewed'}</span>
+          </label>
+        </div>
         <Heading as="h2" className="context-title">{commit.title}</Heading>
         <div className="context-badges">
           <ReviewLevelBadge level={commit.level} />
@@ -431,6 +475,7 @@ function ContextPanel({
 export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
   const [commits, setCommits] = useState<ReframedCommit[]>(workspace.activeStack.commits)
   const [prevStackId, setPrevStackId] = useState(workspace.activeStack.id)
+  const [viewedMap, setViewedMap] = useState<Record<string, boolean>>({})
   const [queueMode, setQueueMode] = useState<QueueMode>('all')
   const [selectedId, setSelectedId] = useState(workspace.activeStack.commits[0].id)
   const [activeFilePath, setActiveFilePath] = useState(workspace.activeStack.commits[0].files[0].path)
@@ -441,6 +486,18 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
   if (prevStackId !== workspace.activeStack.id) {
     setPrevStackId(workspace.activeStack.id)
     setCommits(workspace.activeStack.commits)
+    setViewedMap({})
+  }
+
+  const viewedCount = useMemo(() => {
+    return commits.filter((c) => viewedMap[c.id]).length
+  }, [commits, viewedMap])
+
+  function toggleCommitViewed(commitId: string) {
+    setViewedMap((prev) => ({
+      ...prev,
+      [commitId]: !prev[commitId],
+    }))
   }
 
   const visibleCommits = useMemo(() => {
@@ -538,6 +595,11 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
     function onKeyDown(event: KeyboardEvent) {
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
       if (event.key === 'f') setStackVisible((value) => !value)
+      if (event.key === 'v') {
+        event.preventDefault()
+        toggleCommitViewed(selectedCommit.id)
+        return
+      }
       if (event.key !== 'j' && event.key !== 'k') return
 
       const currentIndex = visibleCommits.findIndex((commit) => commit.id === selectedCommit.id)
@@ -624,7 +686,7 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
         </div>
         <div className="summary-progress">
           <div>
-            <span>Senior <strong>{progress.seniorApproved}/{progress.seniorTotal}</strong></span>
+            <span>Senior <strong>{`${progress.seniorApproved}/${progress.seniorTotal}`}</strong></span>
             <ProgressBar
               progress={
                 progress.seniorTotal > 0
@@ -635,7 +697,7 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
             />
           </div>
           <div>
-            <span>Agent <strong>{progress.agentChecked}/{progress.agentTotal}</strong></span>
+            <span>Agent <strong>{`${progress.agentChecked}/${progress.agentTotal}`}</strong></span>
             <ProgressBar
               progress={
                 progress.agentTotal > 0
@@ -643,6 +705,13 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
                   : 100
               }
               variant={progress.agentChecked === progress.agentTotal && progress.agentTotal > 0 ? 'success' : 'accent'}
+            />
+          </div>
+          <div>
+            <span>Viewed <strong>{`${viewedCount}/${commits.length}`}</strong></span>
+            <ProgressBar
+              progress={commits.length > 0 ? (viewedCount / commits.length) * 100 : 100}
+              variant={viewedCount === commits.length && commits.length > 0 ? 'success' : 'default'}
             />
           </div>
         </div>
@@ -694,11 +763,13 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
                   commit={commit}
                   key={commit.id}
                   selected={commit.id === selectedCommit.id}
+                  viewed={Boolean(viewedMap[commit.id])}
+                  onToggleViewed={() => toggleCommitViewed(commit.id)}
                   onSelect={() => selectCommit(commit)}
                 />
               ))}
             </div>
-            <div className="keyboard-hint"><kbd>j</kbd><kbd>k</kbd> navigate · <kbd>f</kbd> panel</div>
+            <div className="keyboard-hint"><kbd>j</kbd><kbd>k</kbd> navigate · <kbd>v</kbd> viewed · <kbd>f</kbd> panel</div>
           </aside>
         ) : null}
 
@@ -743,6 +814,8 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
         <ContextPanel
           key={selectedCommit.id}
           commit={selectedCommit}
+          viewed={Boolean(viewedMap[selectedCommit.id])}
+          onToggleViewed={toggleCommitViewed}
           onApprove={handleApprove}
           onEscalate={handleEscalate}
           onAgentCheck={handleAgentCheck}
