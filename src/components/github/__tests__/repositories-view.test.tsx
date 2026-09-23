@@ -37,6 +37,13 @@ describe('RepositoriesView component', () => {
       normalizedFullName: 'onnxruntime/onnxruntime-qnn',
       isValid: true,
     })
+    expect(parseRepositoryInput('https://github.com/microsoft/onnxruntime/pull/32266')).toEqual({
+      owner: 'microsoft',
+      repo: 'onnxruntime',
+      normalizedFullName: 'microsoft/onnxruntime',
+      prNumber: 32266,
+      isValid: true,
+    })
     expect(parseRepositoryInput('   ')).toEqual({
       owner: '',
       repo: '',

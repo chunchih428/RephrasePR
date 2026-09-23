@@ -30,6 +30,7 @@ export function parseRepositoryInput(input: string): {
   owner: string
   repo: string
   normalizedFullName: string
+  prNumber?: number
   isValid: boolean
 } {
   let cleaned = input.trim()
@@ -43,6 +44,27 @@ export function parseRepositoryInput(input: string): {
   cleaned = cleaned.replace(/^\/+|\/+$/g, '')
 
   const parts = cleaned.split('/').map((s) => s.trim()).filter(Boolean)
+
+  // PR URL format: owner/repo/pull/12345
+  if (parts.length >= 4 && parts[2]?.toLowerCase() === 'pull' && parts[0] && parts[1]) {
+    const prNum = parseInt(parts[3], 10)
+    const res: {
+      owner: string
+      repo: string
+      normalizedFullName: string
+      prNumber?: number
+      isValid: boolean
+    } = {
+      owner: parts[0],
+      repo: parts[1],
+      normalizedFullName: `${parts[0]}/${parts[1]}`,
+      isValid: true,
+    }
+    if (Number.isFinite(prNum) && prNum > 0) {
+      res.prNumber = prNum
+    }
+    return res
+  }
 
   if (parts.length === 2 && parts[0] && parts[1]) {
     return {
@@ -106,6 +128,14 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
       } else {
         setSelectedPrNumber(1)
       }
+    }
+  }
+
+  const handleRepoInputChange = (val: string) => {
+    setSelectedRepo(val)
+    const parsed = parseRepositoryInput(val)
+    if (parsed.prNumber) {
+      setSelectedPrNumber(parsed.prNumber)
     }
   }
 
@@ -272,25 +302,32 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
 
                 <div className={styles.inputGroup} style={{marginTop: '4px'}}>
                   <label htmlFor="repo-input" className={styles.inputLabel}>
-                    Repository Locator (owner/repo):
+                    目標倉庫名稱或 GitHub 網址 (Repository Locator or GitHub URL):
                   </label>
                   <input
                     id="repo-input"
                     type="text"
                     className={styles.inputField}
                     value={selectedRepo}
-                    onChange={(e) => setSelectedRepo(e.target.value)}
-                    placeholder="e.g. onnxruntime/onnxruntime-qnn or owner/repo"
+                    onChange={(e) => handleRepoInputChange(e.target.value)}
+                    placeholder="例如: https://github.com/microsoft/onnxruntime 或 owner/repo"
                   />
                   <p className={styles.inputHelper}>
-                    Enter any public repository locator to mirror its PR diff slices.
+                    支援直接貼上 GitHub 完整倉庫網址、PR 網址（如 https://github.com/.../pull/123）或 owner/repo。
                   </p>
                   {selectedRepo.trim().length > 0 && (
-                    <p style={{fontSize: '12px', marginTop: '4px', color: parsedRepo.isValid ? '#1a7f37' : '#cf222e'}}>
-                      {parsedRepo.isValid
-                        ? `✓ 目標倉庫: ${parsedRepo.normalizedFullName}`
-                        : '⚠ 請輸入有效的倉庫格式 (例如 owner/repo 或貼上 GitHub 網址)'}
-                    </p>
+                    <div>
+                      <p style={{fontSize: '12px', marginTop: '4px', color: parsedRepo.isValid ? '#1a7f37' : '#cf222e'}}>
+                        {parsedRepo.isValid
+                          ? `✓ 目標倉庫: ${parsedRepo.normalizedFullName}`
+                          : '⚠ 請輸入有效的倉庫格式 (例如 owner/repo 或貼上 GitHub 網址)'}
+                      </p>
+                      {parsedRepo.prNumber && (
+                        <p style={{fontSize: '12px', marginTop: '2px', color: '#0969da', fontWeight: 500}}>
+                          ℹ 已自動從網址識別 PR #{parsedRepo.prNumber}
+                        </p>
+                      )}
+                    </div>
                   )}
                 </div>
               </div>
