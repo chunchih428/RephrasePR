@@ -23,6 +23,7 @@ import {LostAccessView} from './lost-access-view'
 import {MirrorModal} from './mirror-modal'
 import {
   Button,
+  CheckCircleFillIcon,
   ClockIcon,
   DiffIcon,
   GitPullRequestIcon,
@@ -71,6 +72,7 @@ export function RepositoriesView({
   const [searchQuery, setSearchQuery] = useState('')
   const [repoList, setRepoList] = useState<GitHubRepository[]>(repositories)
   const [isMirrorModalOpen, setIsMirrorModalOpen] = useState<boolean>(false)
+  const [successNotification, setSuccessNotification] = useState<{repo: string; pr: number} | null>(null)
 
   const customReposJson = useSyncExternalStore(
     subscribeStorage,
@@ -107,6 +109,7 @@ export function RepositoriesView({
   const handleMirrorSuccess = (repoFullName: string, referencedPrNumber: number) => {
     // Silently trigger background cache cleanup
     autoPruneCacheTrigger()
+    setSuccessNotification({repo: repoFullName, pr: referencedPrNumber})
 
     setRepoList((prev) => {
       const found = prev.find((r) => r.fullName.toLowerCase() === repoFullName.toLowerCase())
@@ -129,13 +132,16 @@ export function RepositoriesView({
         }
         updatedList = [updated, ...prev.filter((r) => r.fullName.toLowerCase() !== repoFullName.toLowerCase())]
       } else {
-        const [owner, name] = repoFullName.split('/')
+        const parts = repoFullName.split('/').map((s) => s.trim()).filter(Boolean)
+        const owner = parts[0] ?? 'onnxruntime'
+        const name = parts[1] ?? parts[0]
+        const fullName = `${owner}/${name}`
         const newRepo: GitHubRepository = {
           id: Date.now(),
           owner,
           name,
-          fullName: repoFullName,
-          description: `Blobless virtual mirror of ${repoFullName} for PR #${referencedPrNumber} review analysis.`,
+          fullName,
+          description: `Blobless virtual mirror of ${fullName} for PR #${referencedPrNumber} review analysis.`,
           visibility: 'public',
           defaultBranch: 'main',
           openPullRequestCount: 1,
@@ -275,6 +281,37 @@ export function RepositoriesView({
               + Mirror Target Repo
             </Button>
           </section>
+
+          {successNotification && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '12px 16px',
+                backgroundColor: '#dafbe1',
+                border: '1px solid #4ac26b',
+                borderRadius: '8px',
+                marginBottom: '16px',
+                color: '#1a7f37',
+                fontSize: '14px',
+              }}
+              role="alert"
+            >
+              <div style={{display: 'flex', alignItems: 'center', gap: '8px'}}>
+                <CheckCircleFillIcon size={16} />
+                <span>
+                  已成功鏡像掛載 <strong>{successNotification.repo}</strong>（同步 PR #{successNotification.pr}）！
+                </span>
+              </div>
+              <div style={{display: 'flex', gap: '8px', alignItems: 'center'}}>
+                <Link href={`/${successNotification.repo}/pulls`}>
+                  <Button size="small" variant="primary">前往 PR 列表</Button>
+                </Link>
+                <Button size="small" variant="invisible" onClick={() => setSuccessNotification(null)}>✕</Button>
+              </div>
+            </div>
+          )}
 
           <section className={styles.controlsBar} aria-label="Repository search">
             <TextInput

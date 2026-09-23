@@ -26,18 +26,57 @@ interface MirrorModalProps {
   onMirrorSuccess?: (repoFullName: string, referencedPrNumber: number) => void
 }
 
+export function parseRepositoryInput(input: string): {
+  owner: string
+  repo: string
+  normalizedFullName: string
+  isValid: boolean
+} {
+  let cleaned = input.trim()
+  if (!cleaned) {
+    return {owner: '', repo: '', normalizedFullName: '', isValid: false}
+  }
+
+  cleaned = cleaned.replace(/^https?:\/\//i, '')
+  cleaned = cleaned.replace(/^github\.com\//i, '')
+  cleaned = cleaned.replace(/\.git$/i, '')
+  cleaned = cleaned.replace(/^\/+|\/+$/g, '')
+
+  const parts = cleaned.split('/').map((s) => s.trim()).filter(Boolean)
+
+  if (parts.length === 2 && parts[0] && parts[1]) {
+    return {
+      owner: parts[0],
+      repo: parts[1],
+      normalizedFullName: `${parts[0]}/${parts[1]}`,
+      isValid: true,
+    }
+  }
+
+  if (parts.length === 1 && parts[0]) {
+    return {
+      owner: 'onnxruntime',
+      repo: parts[0],
+      normalizedFullName: `onnxruntime/${parts[0]}`,
+      isValid: true,
+    }
+  }
+
+  return {owner: '', repo: '', normalizedFullName: '', isValid: false}
+}
+
 const PRESET_REPOS = [
   {
     name: 'onnxruntime/onnxruntime-qnn',
     label: 'onnxruntime / onnxruntime-qnn',
     description: 'Qualcomm Neural Processing SDK (QNN) Execution Provider',
-    defaultPr: 42,
+    defaultPr: 32266,
   },
 ]
 
 export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps) {
   const [selectedRepo, setSelectedRepo] = useState<string>('onnxruntime/onnxruntime-qnn')
-  const [selectedPrNumber, setSelectedPrNumber] = useState<number>(42)
+  const [selectedPrNumber, setSelectedPrNumber] = useState<number>(32266)
   const [isMirroring, setIsMirroring] = useState<boolean>(false)
   const [progress, setProgress] = useState<number>(0)
   const [stageText, setStageText] = useState<string>('')
@@ -48,10 +87,12 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
     roundCreated?: boolean
   } | null>(null)
 
+  const parsedRepo = useMemo(() => parseRepositoryInput(selectedRepo), [selectedRepo])
+
   // PR list for currently selected repo if known
   const availablePrs = useMemo<GitHubPullRequestSummary[]>(() => {
-    return defaultPullRequests[selectedRepo] ?? []
-  }, [selectedRepo])
+    return defaultPullRequests[parsedRepo.normalizedFullName] ?? []
+  }, [parsedRepo.normalizedFullName])
 
   const handleSelectRepo = (repoName: string) => {
     setSelectedRepo(repoName)
@@ -62,6 +103,8 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
       const prs = defaultPullRequests[repoName] ?? []
       if (prs.length > 0) {
         setSelectedPrNumber(prs[0].number)
+      } else {
+        setSelectedPrNumber(1)
       }
     }
   }
@@ -78,30 +121,24 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
 
   if (!isOpen) return null
 
-  const trimmedRepo = selectedRepo.trim()
-  const parts = trimmedRepo.split('/')
-  const owner = parts[0] ?? ''
-  const repo = parts[1] ?? ''
-  const isValidRepo = parts.length === 2 && owner.length > 0 && repo.length > 0
-
   const handleStartMirror = async () => {
-    if (!isValidRepo) {
-      setErrorMessage('Please specify a valid repository in the format "owner/repo"')
+    if (!parsedRepo.isValid) {
+      setErrorMessage('請輸入有效的 GitHub 倉庫名稱（格式為 owner/repo，例如 onnxruntime/onnxruntime-qnn，或直接貼上 GitHub 網址）')
       return
     }
     if (!selectedPrNumber || selectedPrNumber < 1) {
-      setErrorMessage('Please specify a valid positive pull request number')
+      setErrorMessage('請選擇或輸入有效的 Pull Request 編號（例如 32266）')
       return
     }
 
     setIsMirroring(true)
     setErrorMessage(null)
     setProgress(25)
-    setStageText('Querying repository authorization & upstream ref snapshot...')
+    setStageText('正在查詢遠端倉庫授權與 ref 快照...')
 
     try {
       setProgress(55)
-      setStageText(`Executing standardized pipeline for ${trimmedRepo} #${selectedPrNumber}...`)
+      setStageText(`正在為 ${parsedRepo.normalizedFullName} #${selectedPrNumber} 建立虛擬 Blobless Mirror...`)
 
       const response = await fetch('/api/github/import-pr', {
         method: 'POST',
@@ -110,28 +147,28 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
           Authorization: 'Bearer fixture-session-reviewer',
         },
         body: JSON.stringify({
-          owner,
-          repository: repo,
+          owner: parsedRepo.owner,
+          repository: parsedRepo.repo,
           pullRequestNumber: selectedPrNumber,
         }),
       })
 
       if (!response.ok) {
         const errorJson = await response.json().catch(() => null)
-        throw new Error(errorJson?.error?.message || errorJson?.detail || `Pipeline error (${response.status})`)
+        throw new Error(errorJson?.error?.message || errorJson?.detail || `鏡像流程失敗 (${response.status})`)
       }
 
       const result = await response.json()
       setPipelineResult(result)
       setProgress(100)
-      setStageText('Standardized mirror pipeline complete: Review Round verified & synchronized.')
+      setStageText('虛擬鏡像已掛載完成，Review Round 與變更切片同步成功！')
       setIsCompleted(true)
       setIsMirroring(false)
-      onMirrorSuccess?.(trimmedRepo, selectedPrNumber)
+      onMirrorSuccess?.(parsedRepo.normalizedFullName, selectedPrNumber)
     } catch (err: unknown) {
       setIsMirroring(false)
       setProgress(0)
-      setErrorMessage(err instanceof Error ? err.message : 'Pipeline execution failed.')
+      setErrorMessage(err instanceof Error ? err.message : '鏡像建立失敗，請確認倉庫與 PR 編號。')
     }
   }
 
@@ -163,7 +200,7 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
         <div className={styles.modalBody}>
           {errorMessage ? (
             <div style={{padding: '12px 16px', background: '#ffebe9', color: '#cf222e', borderRadius: '6px', marginBottom: '16px', fontSize: '13px'}}>
-              <strong>Mirror Pipeline Error:</strong> {errorMessage}
+              <strong>鏡像提示：</strong> {errorMessage}
             </div>
           ) : null}
 
@@ -172,28 +209,28 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
               <CheckCircleFillIcon size={40} className={styles.successIcon} />
               <h3 className={styles.successTitle}>Target Mirror Mounted Successfully!</h3>
               <p className={styles.successSubtitle}>
-                Repository <strong>{trimmedRepo}</strong> is now mirrored in blobless mode (120 KB).
+                Repository <strong>{parsedRepo.normalizedFullName}</strong> is now mirrored in blobless mode (120 KB).
                 {pipelineResult?.reviewRound ? (
                   <span>
                     {' '}Immutable Review Round: <code>{pipelineResult.reviewRound.id}</code> (Head: <code>{pipelineResult.reviewRound.originalHeadSha.slice(0, 7)}</code>) verified and synchronized.
                   </span>
                 ) : null}
               </p>
-              <div style={{display: 'flex', gap: '10px', marginTop: '8px', flexWrap: 'wrap', justifyContent: 'center'}}>
-                <Link
-                  href={
-                    trimmedRepo === 'onnxruntime/onnxruntime-qnn' && selectedPrNumber === 42
-                      ? `/${owner}/${repo}/pulls/${selectedPrNumber}/rounds/${pipelineResult?.reviewRound?.originalHeadSha?.slice(0, 7) ?? 'd79f2c1'}/stack/stack-qnn-r4`
-                      : `/${owner}/${repo}/pulls/${selectedPrNumber}/overview`
-                  }
-                >
-                  <Button variant="primary" leadingVisual={DiffIcon}>
-                    Launch PR #{selectedPrNumber} Review Workspace
+              <div style={{display: 'flex', gap: '10px', marginTop: '12px', flexWrap: 'wrap', justifyContent: 'center'}}>
+                <Link href={`/${parsedRepo.owner}/${parsedRepo.repo}/pulls`}>
+                  <Button variant="primary" leadingVisual={GitPullRequestIcon}>
+                    前往 PR 列表 (View Pull Requests)
                   </Button>
                 </Link>
-                <Link href={`/${owner}/${repo}/pulls`}>
-                  <Button variant="secondary" leadingVisual={GitPullRequestIcon}>
-                    Browse repo PRs
+                <Link
+                  href={
+                    parsedRepo.normalizedFullName === 'onnxruntime/onnxruntime-qnn' && selectedPrNumber === 42
+                      ? `/${parsedRepo.owner}/${parsedRepo.repo}/pulls/${selectedPrNumber}/rounds/${pipelineResult?.reviewRound?.originalHeadSha?.slice(0, 7) ?? 'd79f2c1'}/stack/stack-qnn-r4`
+                      : `/${parsedRepo.owner}/${parsedRepo.repo}/pulls/${selectedPrNumber}/overview`
+                  }
+                >
+                  <Button variant="secondary" leadingVisual={DiffIcon}>
+                    檢視 PR #{selectedPrNumber} 詳情
                   </Button>
                 </Link>
                 <Button variant="secondary" onClick={handleClose}>
@@ -223,7 +260,7 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
                       key={preset.name}
                       type="button"
                       className={`${styles.presetChip} ${
-                        trimmedRepo === preset.name ? styles.presetChipActive : ''
+                        parsedRepo.normalizedFullName === preset.name ? styles.presetChipActive : ''
                       }`}
                       onClick={() => handleSelectRepo(preset.name)}
                     >
@@ -248,6 +285,13 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
                   <p className={styles.inputHelper}>
                     Enter any public repository locator to mirror its PR diff slices.
                   </p>
+                  {selectedRepo.trim().length > 0 && (
+                    <p style={{fontSize: '12px', marginTop: '4px', color: parsedRepo.isValid ? '#1a7f37' : '#cf222e'}}>
+                      {parsedRepo.isValid
+                        ? `✓ 目標倉庫: ${parsedRepo.normalizedFullName}`
+                        : '⚠ 請輸入有效的倉庫格式 (例如 owner/repo 或貼上 GitHub 網址)'}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -323,8 +367,13 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
                     className={styles.inputField}
                     value={selectedPrNumber || ''}
                     onChange={(e) => setSelectedPrNumber(Math.max(1, parseInt(e.target.value, 10) || 0))}
-                    placeholder="e.g. 42"
+                    placeholder="e.g. 32266"
                   />
+                  {selectedPrNumber > 0 && (
+                    <p style={{fontSize: '12px', marginTop: '4px', color: '#1a7f37'}}>
+                      ✓ 目標 PR: #{selectedPrNumber}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -353,7 +402,6 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
               variant="primary"
               leadingVisual={MirrorIcon}
               onClick={handleStartMirror}
-              disabled={!isValidRepo || !selectedPrNumber}
             >
               Mirror Target Repo
             </Button>

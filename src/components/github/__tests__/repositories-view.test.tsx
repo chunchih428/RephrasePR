@@ -2,10 +2,48 @@ import React from 'react'
 import {renderToString} from 'react-dom/server'
 import {describe, expect, it} from 'vitest'
 
-import {MirrorModal} from '../mirror-modal'
+import {MirrorModal, parseRepositoryInput} from '../mirror-modal'
 import {RepositoriesView} from '../repositories-view'
 
 describe('RepositoriesView component', () => {
+  it('correctly parses various repository input formats including URLs and whitespace', () => {
+    expect(parseRepositoryInput('onnxruntime/onnxruntime-qnn')).toEqual({
+      owner: 'onnxruntime',
+      repo: 'onnxruntime-qnn',
+      normalizedFullName: 'onnxruntime/onnxruntime-qnn',
+      isValid: true,
+    })
+    expect(parseRepositoryInput('https://github.com/onnxruntime/onnxruntime-qnn.git')).toEqual({
+      owner: 'onnxruntime',
+      repo: 'onnxruntime-qnn',
+      normalizedFullName: 'onnxruntime/onnxruntime-qnn',
+      isValid: true,
+    })
+    expect(parseRepositoryInput('github.com/microsoft/onnxruntime')).toEqual({
+      owner: 'microsoft',
+      repo: 'onnxruntime',
+      normalizedFullName: 'microsoft/onnxruntime',
+      isValid: true,
+    })
+    expect(parseRepositoryInput('onnxruntime / onnxruntime-qnn')).toEqual({
+      owner: 'onnxruntime',
+      repo: 'onnxruntime-qnn',
+      normalizedFullName: 'onnxruntime/onnxruntime-qnn',
+      isValid: true,
+    })
+    expect(parseRepositoryInput('onnxruntime-qnn')).toEqual({
+      owner: 'onnxruntime',
+      repo: 'onnxruntime-qnn',
+      normalizedFullName: 'onnxruntime/onnxruntime-qnn',
+      isValid: true,
+    })
+    expect(parseRepositoryInput('   ')).toEqual({
+      owner: '',
+      repo: '',
+      normalizedFullName: '',
+      isValid: false,
+    })
+  })
   it('renders connected repositories list with accessible landmarks and details', () => {
     const html = renderToString(<RepositoriesView initialState="connected" />)
 
