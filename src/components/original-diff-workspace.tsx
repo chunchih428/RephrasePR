@@ -9,20 +9,19 @@ import {
   GitPullRequestIcon,
   KebabHorizontalIcon,
   LinkExternalIcon,
-} from '@primer/octicons-react'
+} from '@/components/github/ui/icons'
 import {
   Button,
   CounterLabel,
   Heading,
   IconButton,
   Label,
-} from '@primer/react'
+} from '@/components/github/ui'
 import Link from 'next/link'
 import {useState} from 'react'
 
 import type {ChangedFile, PullRequestWorkspace} from '@/domain/review-stack'
 import {summarizeDiffStats} from '@/domain/diff-parser'
-import {Octicon} from '@/components/octicon'
 
 interface OriginalDiffWorkspaceProps {
   workspace: PullRequestWorkspace
@@ -36,7 +35,7 @@ function DiffViewer({file}: {file: ChangedFile}) {
     <section className="diff-card" aria-label={`Original Diff for ${file.path}`}>
       <div className="diff-header">
         <div className="diff-file-name">
-          <Octicon icon={FileDiffIcon} />
+          <FileDiffIcon size={16} />
           <strong>{file.path}</strong>
         </div>
         <div className="diff-toolbar">
@@ -93,7 +92,7 @@ export function OriginalDiffWorkspace({workspace, files}: OriginalDiffWorkspaceP
       <section className="pr-context-bar">
         <div className="pr-title-block">
           <div className="pr-state-icon">
-            <Octicon icon={GitPullRequestIcon} size={18} />
+            <GitPullRequestIcon size={18} />
           </div>
           <div>
             <div className="pr-heading-line">
@@ -114,7 +113,7 @@ export function OriginalDiffWorkspace({workspace, files}: OriginalDiffWorkspaceP
         <div className="pr-context-actions">
           <Label variant="success">Current</Label>
           <span className="sha-copy">
-            <Octicon icon={GitCommitIcon} /> {workspace.rounds[0].headSha}
+            <GitCommitIcon size={16} /> {workspace.rounds[0].headSha}
           </span>
           <Button trailingVisual={ChevronDownIcon}>Round</Button>
           <Button leadingVisual={LinkExternalIcon}>Open in GitHub</Button>
@@ -124,7 +123,7 @@ export function OriginalDiffWorkspace({workspace, files}: OriginalDiffWorkspaceP
       <nav className="workspace-nav" aria-label="Pull request workspace">
         <Link href={`${prBase}/overview`}>Overview</Link>
         <Link href={`${roundBase}/stack/${workspace.activeStack.id}`}>
-          <Octicon icon={DiffIcon} /> Review Stack{' '}
+          <DiffIcon size={16} /> Review Stack{' '}
           <CounterLabel>{workspace.activeStack.commits.length}</CounterLabel>
         </Link>
         <Link href={`${roundBase}/original?stack=${workspace.activeStack.id}`} className="active">
@@ -173,7 +172,7 @@ export function OriginalDiffWorkspace({workspace, files}: OriginalDiffWorkspaceP
                   key={file.path}
                   onClick={() => setActiveFilePath(file.path)}
                 >
-                  <Octicon icon={FileCodeIcon} />
+                  <FileCodeIcon size={16} />
                   <span title={file.path}>{file.path}</span>
                   <span className="file-stats">
                     <span className="additions">+{file.additions}</span>{' '}

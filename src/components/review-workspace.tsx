@@ -14,11 +14,10 @@ import {
   GitPullRequestIcon,
   KebabHorizontalIcon,
   LinkExternalIcon,
-  PersonIcon,
   ShieldCheckIcon,
   SidebarCollapseIcon,
   SkipIcon,
-} from '@primer/octicons-react'
+} from '@/components/github/ui/icons'
 import {
   Button,
   CounterLabel,
@@ -26,7 +25,7 @@ import {
   IconButton,
   Label,
   ProgressBar,
-} from '@primer/react'
+} from '@/components/github/ui'
 import Link from 'next/link'
 import {useEffect, useMemo, useState} from 'react'
 
@@ -38,7 +37,6 @@ import type {
   ReviewStatus,
 } from '@/domain/review-stack'
 import {getChangedLineCount, getReviewProgress} from '@/domain/review-stack'
-import {Octicon} from '@/components/octicon'
 
 interface ReviewWorkspaceProps {
   workspace: PullRequestWorkspace
@@ -68,10 +66,10 @@ function levelVariant(level: ReviewLevel): 'danger' | 'accent' | 'attention' {
 
 function StatusIcon({status}: {status: ReviewStatus}) {
   if (status === 'senior-approved' || status === 'agent-checked') {
-    return <Octicon icon={CheckCircleFillIcon} className="success-icon" />
+    return <CheckCircleFillIcon size={16} className="success-icon" />
   }
   if (status === 'agent-warning') {
-    return <Octicon icon={AlertFillIcon} className="warning-icon" />
+    return <AlertFillIcon size={16} className="warning-icon" />
   }
   return <span className="pending-dot" aria-hidden="true" />
 }
@@ -111,7 +109,7 @@ function ReframedCommitRow({
           {statusCopy[commit.status]}
           {commit.hasDirection ? (
             <span className="direction-mark" title="Has an open Review Direction">
-              <Octicon icon={CommentDiscussionIcon} /> 1
+              <CommentDiscussionIcon size={14} /> 1
             </span>
           ) : null}
         </span>
@@ -142,7 +140,7 @@ function FileTree({
           key={file.path}
           onClick={() => onSelect(file.path)}
         >
-          <Octicon icon={FileCodeIcon} />
+          <FileCodeIcon size={16} />
           <span title={file.path}>{file.path}</span>
           <span className="file-stats">
             <span className="additions">+{file.additions}</span>{' '}
@@ -166,7 +164,7 @@ function DiffViewer({file}: {file: ChangedFile}) {
     <section className="diff-card" aria-label={`Diff for ${file.path}`}>
       <div className="diff-header">
         <div className="diff-file-name">
-          <Octicon icon={FileDiffIcon} />
+          <FileDiffIcon size={16} />
           <strong>{file.path}</strong>
         </div>
         <div className="diff-toolbar">
@@ -233,13 +231,42 @@ function DiffViewer({file}: {file: ChangedFile}) {
   )
 }
 
-function ContextPanel({commit}: {commit: ReframedCommit}) {
+interface ContextPanelProps {
+  commit: ReframedCommit
+  onApprove: (id: string) => void
+  onEscalate: (id: string) => void
+  onAgentCheck: (id: string) => void
+  onOverrideClassification: (id: string, newLevel: ReviewLevel, reason: string) => void
+}
+
+function ContextPanel({
+  commit,
+  onApprove,
+  onEscalate,
+  onAgentCheck,
+  onOverrideClassification,
+}: ContextPanelProps) {
   const isHuman = commit.level !== 'low' || commit.status === 'agent-warning'
+  const [showOverride, setShowOverride] = useState(false)
+  const [overrideLevel, setOverrideLevel] = useState<ReviewLevel>(commit.level)
+  const [overrideReason, setOverrideReason] = useState('')
+  const [overrideError, setOverrideError] = useState('')
+
+  function handleSaveOverride() {
+    if (!overrideReason.trim()) {
+      setOverrideError('Mandatory justification is required for classification override.')
+      return
+    }
+    onOverrideClassification(commit.id, overrideLevel, overrideReason.trim())
+    setShowOverride(false)
+    setOverrideReason('')
+    setOverrideError('')
+  }
 
   return (
     <aside className="context-panel" aria-label="Commit review context">
       <section className="context-section context-heading">
-        <div className="context-kicker">Reframed Commit {commit.sequence}</div>
+        <div className="context-kicker">{`Reframed Commit ${commit.sequence}`}</div>
         <Heading as="h2" className="context-title">{commit.title}</Heading>
         <div className="context-badges">
           <ReviewLevelBadge level={commit.level} />
@@ -302,14 +329,99 @@ function ContextPanel({commit}: {commit: ReframedCommit}) {
 
       <div className="context-actions">
         {commit.status === 'senior-approved' ? (
-          <Button block leadingVisual={CheckCircleFillIcon}>View approval evidence</Button>
+          <>
+            <Button block variant="secondary" leadingVisual={CheckCircleFillIcon} disabled>
+              Senior Approved
+            </Button>
+            <Button block variant="danger" leadingVisual={AlertFillIcon} onClick={() => onEscalate(commit.id)}>
+              Escalate Warning
+            </Button>
+          </>
         ) : commit.status === 'agent-checked' ? (
-          <Button block leadingVisual={ShieldCheckIcon}>View agent evidence</Button>
+          <>
+            <Button block leadingVisual={ShieldCheckIcon} onClick={() => onAgentCheck(commit.id)}>
+              Re-run Agent Check
+            </Button>
+            <Button block variant="danger" leadingVisual={AlertFillIcon} onClick={() => onEscalate(commit.id)}>
+              Escalate to Senior
+            </Button>
+          </>
+        ) : isHuman ? (
+          <>
+            <Button block variant="primary" leadingVisual={CheckCircleFillIcon} onClick={() => onApprove(commit.id)}>
+              Senior Approve
+            </Button>
+            <Button block variant="danger" leadingVisual={AlertFillIcon} onClick={() => onEscalate(commit.id)}>
+              Escalate Warning
+            </Button>
+          </>
         ) : (
-          <Button block variant="primary" leadingVisual={isHuman ? PersonIcon : ShieldCheckIcon}>
-            {commit.status === 'agent-warning' ? 'Review escalation' : 'Start senior review'}
-          </Button>
+          <>
+            <Button block variant="primary" leadingVisual={ShieldCheckIcon} onClick={() => onAgentCheck(commit.id)}>
+              Request Agent Check
+            </Button>
+            <Button block variant="danger" leadingVisual={AlertFillIcon} onClick={() => onEscalate(commit.id)}>
+              Escalate to Senior
+            </Button>
+          </>
         )}
+
+        <Button
+          block
+          variant="secondary"
+          onClick={() => {
+            setShowOverride(!showOverride)
+            setOverrideLevel(commit.level)
+            setOverrideReason('')
+            setOverrideError('')
+          }}
+        >
+          {showOverride ? 'Cancel Classification Override' : 'Override Classification…'}
+        </Button>
+
+        {showOverride ? (
+          <div className="override-card" role="group" aria-label="Classification override form">
+            <span className="override-title">Override Classification Level</span>
+            <div className="override-level-picker" role="radiogroup" aria-label="Select classification level">
+              {(['high', 'uncertain', 'low'] as const).map((lvl) => (
+                <button
+                  type="button"
+                  key={lvl}
+                  className={`override-level-btn${overrideLevel === lvl ? ' active' : ''}`}
+                  onClick={() => setOverrideLevel(lvl)}
+                  aria-pressed={overrideLevel === lvl}
+                >
+                  {levelCopy[lvl]}
+                </button>
+              ))}
+            </div>
+            <textarea
+              className="override-reason-input"
+              placeholder="Mandatory justification for overriding classification..."
+              value={overrideReason}
+              onChange={(e) => {
+                setOverrideReason(e.target.value)
+                if (overrideError) setOverrideError('')
+              }}
+              rows={2}
+              aria-label="Override justification"
+            />
+            {overrideError ? (
+              <span style={{color: '#cf222e', fontSize: '11px'}} role="alert">
+                {overrideError}
+              </span>
+            ) : null}
+            <div className="override-actions">
+              <Button size="small" variant="ghost" onClick={() => setShowOverride(false)}>
+                Cancel
+              </Button>
+              <Button size="small" variant="primary" onClick={handleSaveOverride}>
+                Apply Override
+              </Button>
+            </div>
+          </div>
+        ) : null}
+
         <Button block leadingVisual={CommentDiscussionIcon}>Request direction change</Button>
       </div>
     </aside>
@@ -317,6 +429,8 @@ function ContextPanel({commit}: {commit: ReframedCommit}) {
 }
 
 export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
+  const [commits, setCommits] = useState<ReframedCommit[]>(workspace.activeStack.commits)
+  const [prevStackId, setPrevStackId] = useState(workspace.activeStack.id)
   const [queueMode, setQueueMode] = useState<QueueMode>('all')
   const [selectedId, setSelectedId] = useState(workspace.activeStack.commits[0].id)
   const [activeFilePath, setActiveFilePath] = useState(workspace.activeStack.commits[0].files[0].path)
@@ -324,29 +438,86 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
   const [stackLifecycle, setStackLifecycle] = useState(workspace.activeStack.lifecycle ?? 'active')
   const [activating, setActivating] = useState(false)
 
+  if (prevStackId !== workspace.activeStack.id) {
+    setPrevStackId(workspace.activeStack.id)
+    setCommits(workspace.activeStack.commits)
+  }
+
   const visibleCommits = useMemo(() => {
-    if (queueMode === 'all') return workspace.activeStack.commits
+    if (queueMode === 'all') return commits
     if (queueMode === 'senior') {
-      return workspace.activeStack.commits.filter(
-        (commit) => commit.level !== 'low' || commit.status === 'agent-warning',
+      return commits.filter(
+        (commit) => commit.level !== 'low' || commit.status === 'agent-warning' || commit.risk === 'high',
       )
     }
-    return workspace.activeStack.commits.filter(
+    return commits.filter(
       (commit) => commit.status === 'needs-senior-review' || commit.status === 'agent-warning',
     )
-  }, [queueMode, workspace.activeStack.commits])
+  }, [queueMode, commits])
 
   const selectedCommit =
     visibleCommits.find((commit) => commit.id === selectedId) ??
     visibleCommits[0] ??
-    workspace.activeStack.commits[0]
+    commits[0]
   const activeFile =
     selectedCommit.files.find((file) => file.path === activeFilePath) ?? selectedCommit.files[0]
-  const progress = getReviewProgress(workspace.activeStack.commits)
+  const progress = getReviewProgress(commits)
 
   function selectCommit(commit: ReframedCommit) {
     setSelectedId(commit.id)
     setActiveFilePath(commit.files[0].path)
+  }
+
+  function handleApprove(commitId: string) {
+    setCommits((prev) =>
+      prev.map((c) => (c.id === commitId ? {...c, status: 'senior-approved'} : c)),
+    )
+  }
+
+  function handleEscalate(commitId: string) {
+    setCommits((prev) =>
+      prev.map((c) =>
+        c.id === commitId
+          ? {
+              ...c,
+              status: 'agent-warning',
+              risk: 'high',
+            }
+          : c,
+      ),
+    )
+  }
+
+  function handleAgentCheck(commitId: string) {
+    setCommits((prev) =>
+      prev.map((c) => (c.id === commitId ? {...c, status: 'agent-checked'} : c)),
+    )
+  }
+
+  function handleOverrideClassification(
+    commitId: string,
+    newLevel: ReviewLevel,
+    reason: string,
+  ) {
+    setCommits((prev) =>
+      prev.map((c) => {
+        if (c.id !== commitId) return c
+        const newStatus: ReviewStatus =
+          newLevel === 'low'
+            ? c.status === 'senior-approved'
+              ? 'agent-checked'
+              : 'needs-agent-check'
+            : c.status === 'agent-checked'
+              ? 'needs-senior-review'
+              : c.status
+        return {
+          ...c,
+          level: newLevel,
+          classificationReason: `[Manual Override] ${reason} (formerly ${c.level})`,
+          status: newStatus,
+        }
+      }),
+    )
   }
 
   async function activateStack() {
@@ -386,11 +557,11 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
     <div className="workspace-page">
       <section className="pr-context-bar">
         <div className="pr-title-block">
-          <div className="pr-state-icon"><Octicon icon={GitPullRequestIcon} size={18} /></div>
+          <div className="pr-state-icon"><GitPullRequestIcon size={18} /></div>
           <div>
             <div className="pr-heading-line">
               <Heading as="h1" className="pr-title-heading">{workspace.pullRequest.title}</Heading>
-              <span className="pr-number">#{workspace.pullRequest.number}</span>
+              <span className="pr-number">{`#${workspace.pullRequest.number}`}</span>
               <Label variant="success">Open</Label>
             </div>
             <div className="branch-line">
@@ -403,7 +574,7 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
         </div>
         <div className="pr-context-actions">
           <Label variant="success">Current</Label>
-          <span className="sha-copy"><Octicon icon={GitCommitIcon} /> {workspace.rounds[0].headSha}</span>
+          <span className="sha-copy"><GitCommitIcon size={16} /> {workspace.rounds[0].headSha}</span>
           <Button trailingVisual={ChevronDownIcon}>Round</Button>
           <Button leadingVisual={LinkExternalIcon}>Open in GitHub</Button>
         </div>
@@ -412,7 +583,7 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
       <nav className="workspace-nav" aria-label="Pull request workspace">
         <Link href={`${prBase}/overview`}>Overview</Link>
         <Link href={`${roundBase}/stack/${workspace.activeStack.id}`} className="active">
-          <Octicon icon={DiffIcon} /> Review Stack <CounterLabel>{workspace.activeStack.commits.length}</CounterLabel>
+          <DiffIcon size={16} /> Review Stack <CounterLabel>{commits.length}</CounterLabel>
         </Link>
         <Link href={`${roundBase}/original?stack=${workspace.activeStack.id}`}>Original Diff</Link>
         <Link href={`${roundBase}/compare`}>Changes <CounterLabel>3</CounterLabel></Link>
@@ -445,7 +616,7 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
                 {stackLifecycle === 'active' ? 'Active' : 'Verified draft'}
               </Label>
               {workspace.activeStack.verifiedTree ? (
-                <Label variant="success"><Octicon icon={ShieldCheckIcon} /> Tree verified</Label>
+                <Label variant="success"><ShieldCheckIcon size={14} /> Tree verified</Label>
               ) : null}
             </div>
             <span className="stack-meta">{workspace.activeStack.generator} · generated 18 minutes ago</span>
@@ -454,11 +625,25 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
         <div className="summary-progress">
           <div>
             <span>Senior <strong>{progress.seniorApproved}/{progress.seniorTotal}</strong></span>
-            <ProgressBar progress={(progress.seniorApproved / progress.seniorTotal) * 100} />
+            <ProgressBar
+              progress={
+                progress.seniorTotal > 0
+                  ? (progress.seniorApproved / progress.seniorTotal) * 100
+                  : 100
+              }
+              variant={progress.seniorApproved === progress.seniorTotal && progress.seniorTotal > 0 ? 'success' : 'accent'}
+            />
           </div>
           <div>
             <span>Agent <strong>{progress.agentChecked}/{progress.agentTotal}</strong></span>
-            <ProgressBar progress={(progress.agentChecked / progress.agentTotal) * 100} />
+            <ProgressBar
+              progress={
+                progress.agentTotal > 0
+                  ? (progress.agentChecked / progress.agentTotal) * 100
+                  : 100
+              }
+              variant={progress.agentChecked === progress.agentTotal && progress.agentTotal > 0 ? 'success' : 'accent'}
+            />
           </div>
         </div>
         <div className="summary-actions">
@@ -471,6 +656,16 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
           <Button trailingVisual={ChevronDownIcon}>Revision 4</Button>
         </div>
       </section>
+
+      {progress.seniorApproved === progress.seniorTotal && progress.seniorTotal > 0 ? (
+        <div className="senior-scope-banner" role="status" aria-live="polite">
+          <CheckCircleFillIcon size={18} className="senior-scope-icon" />
+          <div className="senior-scope-content">
+            <strong>Senior scope complete</strong>
+            <span>All senior-review commits in this stack have been approved. Note: Full PR approval remains separate from senior scope completion.</span>
+          </div>
+        </div>
+      ) : null}
 
       <div className={`review-layout${stackVisible ? '' : ' stack-collapsed'}`}>
         {stackVisible ? (
@@ -490,7 +685,7 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
               </div>
               <div className="stack-filter-row">
                 <span>{visibleCommits.length} review units</span>
-                <button type="button">Filters <Octicon icon={ChevronDownIcon} /></button>
+                <button type="button">Filters <ChevronDownIcon size={14} /></button>
               </div>
             </div>
             <div className="commit-list">
@@ -511,14 +706,30 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
           <div className="commit-toolbar">
             <div>
               <div className="commit-toolbar-title">
-                <Octicon icon={GitCommitIcon} />
+                <GitCommitIcon size={16} />
                 <strong>{selectedCommit.sequence}. {selectedCommit.title}</strong>
               </div>
               <span>{selectedCommit.files.length} files · {getChangedLineCount(selectedCommit)} changed lines</span>
             </div>
             <div className="button-row">
-              <IconButton aria-label="Previous review unit" icon={ArrowLeftIcon} />
-              <IconButton aria-label="Next review unit" icon={SkipIcon} />
+              <IconButton
+                aria-label="Previous review unit"
+                icon={ArrowLeftIcon}
+                disabled={visibleCommits.findIndex((c) => c.id === selectedCommit.id) <= 0}
+                onClick={() => {
+                  const idx = visibleCommits.findIndex((c) => c.id === selectedCommit.id)
+                  if (idx > 0) selectCommit(visibleCommits[idx - 1])
+                }}
+              />
+              <IconButton
+                aria-label="Next review unit"
+                icon={SkipIcon}
+                disabled={visibleCommits.findIndex((c) => c.id === selectedCommit.id) >= visibleCommits.length - 1}
+                onClick={() => {
+                  const idx = visibleCommits.findIndex((c) => c.id === selectedCommit.id)
+                  if (idx < visibleCommits.length - 1) selectCommit(visibleCommits[idx + 1])
+                }}
+              />
             </div>
           </div>
           <div className="diff-body">
@@ -529,7 +740,14 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
           </div>
         </main>
 
-        <ContextPanel commit={selectedCommit} />
+        <ContextPanel
+          key={selectedCommit.id}
+          commit={selectedCommit}
+          onApprove={handleApprove}
+          onEscalate={handleEscalate}
+          onAgentCheck={handleAgentCheck}
+          onOverrideClassification={handleOverrideClassification}
+        />
       </div>
     </div>
   )

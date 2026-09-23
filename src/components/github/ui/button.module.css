@@ -112,3 +112,23 @@
   align-items: center;
   flex-shrink: 0;
 }
+
+.iconButton {
+  padding: 8px;
+  border-radius: 9999px;
+  min-width: 34px;
+  min-height: 34px;
+}
+
+.iconButton.small {
+  padding: 6px;
+  min-width: 28px;
+  min-height: 28px;
+}
+
+.iconButton.large {
+  padding: 10px;
+  min-width: 40px;
+  min-height: 40px;
+}
+
