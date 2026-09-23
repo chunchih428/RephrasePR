@@ -49,7 +49,28 @@ export class FixtureGitHubReadAdapter implements GitHubReadPort {
 
   async getPullRequest(repository: GitHubRepositoryRef, pullRequestNumber: number) {
     const sequence = this.sequences.get(this.key(repository, pullRequestNumber))
-    if (!sequence?.length) return null
+    if (!sequence?.length) {
+      if (repository.owner && repository.name && pullRequestNumber > 0) {
+        return cloneSnapshot({
+          githubPullRequestId: deterministicId(`${repository.owner}/${repository.name}#${pullRequestNumber}`),
+          number: pullRequestNumber,
+          title: `Pull Request #${pullRequestNumber} in ${repository.owner}/${repository.name}`,
+          authorLogin: 'reviewer',
+          state: 'open' as const,
+          draft: false,
+          base: {
+            ref: 'main',
+            sha: deterministicSha(`${repository.owner}/${repository.name}#base`),
+          },
+          head: {
+            ref: `feature/pr-${pullRequestNumber}`,
+            sha: deterministicSha(`${repository.owner}/${repository.name}#${pullRequestNumber}`),
+          },
+          updatedAt: new Date().toISOString(),
+        })
+      }
+      return null
+    }
     const snapshot = sequence.length === 1 ? sequence[0] : sequence.shift()!
     return cloneSnapshot(snapshot)
   }
@@ -57,6 +78,23 @@ export class FixtureGitHubReadAdapter implements GitHubReadPort {
   private key(repository: GitHubRepositoryRef, pullRequestNumber: number) {
     return `${fixtureRepositoryKey(repository)}:${pullRequestNumber}`
   }
+}
+
+function deterministicSha(input: string): string {
+  let hash = 0
+  for (let i = 0; i < input.length; i++) {
+    hash = (hash * 31 + input.charCodeAt(i)) >>> 0
+  }
+  const hex = hash.toString(16).padStart(8, '0')
+  return hex.repeat(5)
+}
+
+function deterministicId(input: string): string {
+  let hash = 0
+  for (let i = 0; i < input.length; i++) {
+    hash = (hash * 31 + input.charCodeAt(i)) >>> 0
+  }
+  return String(Math.max(100000, (hash % 9000000) + 100000))
 }
 
 function fixtureRepositoryKey(repository: InstallationRepositoryLocator) {

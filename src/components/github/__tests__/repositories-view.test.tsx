@@ -15,25 +15,24 @@ describe('RepositoriesView component', () => {
     expect(html).toContain('role="feed"')
     expect(html).toContain('aria-label="Repository list"')
 
-    // Repositories listed cleanly
-    expect(html).toContain('checkout-platform')
-    expect(html).toContain('runtime')
-    expect(html).toContain('payment-service')
-    expect(html).toContain('legacy-billing')
+    // Repositories listed cleanly - only real target onnxruntime-qnn, fake repos removed
     expect(html).toContain('onnxruntime-qnn')
     expect(html).toContain('Qualcomm Neural Processing SDK (QNN) Execution Provider')
+    expect(html).not.toContain('checkout-platform')
+    expect(html).not.toContain('payment-service')
+    expect(html).not.toContain('legacy-billing')
 
     // Clean repository cards without bulky mirror badges or banners
     expect(html).not.toContain('Target Mirror')
     expect(html).not.toContain('⚡ Blobless 240 KB')
     expect(html).not.toContain('📌 Referenced Target PR')
 
-    // One-click mirror action and streamlined interface (no bulky stats, no manual cache bar, no account row)
-    expect(html).toContain('+ One-click Mirror Target Repo')
+    // Mirror target repo action and streamlined interface
+    expect(html).toContain('+ Mirror Target Repo')
     expect(html).not.toContain('Review Stack Cache:')
     expect(html).not.toContain('Prune Unreferenced Cache')
     expect(html).not.toContain('Account:')
-    expect(html).toContain('aria-label="6 repositories"')
+    expect(html).toContain('aria-label="1 repositories"')
 
     // Read-only indicator and no mutation buttons
     expect(html).toContain('Read-only')
@@ -84,17 +83,17 @@ describe('RepositoriesView component', () => {
     expect(html).toContain('No repositories found')
   })
 
-  it('renders MirrorModal with blobless preset chips and one-click PR reference selection', () => {
+  it('renders MirrorModal with blobless preset chips, custom input, and PR reference selection', () => {
     const html = renderToString(<MirrorModal isOpen={true} onClose={() => {}} />)
 
-    expect(html).toContain('One-Click Lightweight Target Mirror')
-    expect(html).toContain('1. Target Repository Preset')
+    expect(html).toContain('Mirror Target Repo')
+    expect(html).toContain('1. Target Repository')
     expect(html).toContain('onnxruntime / onnxruntime-qnn')
-    expect(html).toContain('2. Select Target PR to Reference (一鍵選擇對照 PR)')
+    expect(html).toContain('2. Target Pull Request')
     expect(html).toContain('Add QNN HTP FP16 precision quantization and context binary caching')
     expect(html).toContain('Fix shared memory leak in QNN EP session initialization')
     expect(html).toContain('Virtual Blobless Slice')
     expect(html).toContain('Saved 99.9% vs 1.4 GB')
-    expect(html).toContain('Mirror &amp; Reference PR #42')
+    expect(html).toContain('Mirror Target Repo')
   })
 })

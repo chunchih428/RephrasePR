@@ -33,12 +33,6 @@ const PRESET_REPOS = [
     description: 'Qualcomm Neural Processing SDK (QNN) Execution Provider',
     defaultPr: 42,
   },
-  {
-    name: 'octo-labs/checkout-platform',
-    label: 'octo-labs / checkout-platform',
-    description: 'High-throughput checkout orchestration',
-    defaultPr: 184,
-  },
 ]
 
 export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps) {
@@ -54,7 +48,7 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
     roundCreated?: boolean
   } | null>(null)
 
-  // PR list for currently selected repo
+  // PR list for currently selected repo if known
   const availablePrs = useMemo<GitHubPullRequestSummary[]>(() => {
     return defaultPullRequests[selectedRepo] ?? []
   }, [selectedRepo])
@@ -84,9 +78,22 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
 
   if (!isOpen) return null
 
-  const [owner, repo] = selectedRepo.split('/')
+  const trimmedRepo = selectedRepo.trim()
+  const parts = trimmedRepo.split('/')
+  const owner = parts[0] ?? ''
+  const repo = parts[1] ?? ''
+  const isValidRepo = parts.length === 2 && owner.length > 0 && repo.length > 0
 
   const handleStartMirror = async () => {
+    if (!isValidRepo) {
+      setErrorMessage('Please specify a valid repository in the format "owner/repo"')
+      return
+    }
+    if (!selectedPrNumber || selectedPrNumber < 1) {
+      setErrorMessage('Please specify a valid positive pull request number')
+      return
+    }
+
     setIsMirroring(true)
     setErrorMessage(null)
     setProgress(25)
@@ -94,7 +101,7 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
 
     try {
       setProgress(55)
-      setStageText(`Executing standardized pipeline for ${selectedRepo} #${selectedPrNumber}...`)
+      setStageText(`Executing standardized pipeline for ${trimmedRepo} #${selectedPrNumber}...`)
 
       const response = await fetch('/api/github/import-pr', {
         method: 'POST',
@@ -120,7 +127,7 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
       setStageText('Standardized mirror pipeline complete: Review Round verified & synchronized.')
       setIsCompleted(true)
       setIsMirroring(false)
-      onMirrorSuccess?.(selectedRepo, selectedPrNumber)
+      onMirrorSuccess?.(trimmedRepo, selectedPrNumber)
     } catch (err: unknown) {
       setIsMirroring(false)
       setProgress(0)
@@ -136,7 +143,7 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
             <div className={styles.headerTitleLine}>
               <MirrorIcon size={20} className={styles.mirrorIcon} />
               <Heading as="h2" className={styles.title}>
-                One-Click Lightweight Target Mirror
+                Mirror Target Repo
               </Heading>
             </div>
             <Text className={styles.subtitle}>
@@ -165,7 +172,7 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
               <CheckCircleFillIcon size={40} className={styles.successIcon} />
               <h3 className={styles.successTitle}>Target Mirror Mounted Successfully!</h3>
               <p className={styles.successSubtitle}>
-                Repository <strong>{selectedRepo}</strong> is now mirrored in blobless mode (120 KB).
+                Repository <strong>{trimmedRepo}</strong> is now mirrored in blobless mode (120 KB).
                 {pipelineResult?.reviewRound ? (
                   <span>
                     {' '}Immutable Review Round: <code>{pipelineResult.reviewRound.id}</code> (Head: <code>{pipelineResult.reviewRound.originalHeadSha.slice(0, 7)}</code>) verified and synchronized.
@@ -175,7 +182,7 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
               <div style={{display: 'flex', gap: '10px', marginTop: '8px', flexWrap: 'wrap', justifyContent: 'center'}}>
                 <Link
                   href={
-                    selectedRepo === 'onnxruntime/onnxruntime-qnn' && selectedPrNumber === 42
+                    trimmedRepo === 'onnxruntime/onnxruntime-qnn' && selectedPrNumber === 42
                       ? `/${owner}/${repo}/pulls/${selectedPrNumber}/rounds/${pipelineResult?.reviewRound?.originalHeadSha?.slice(0, 7) ?? 'd79f2c1'}/stack/stack-qnn-r4`
                       : `/${owner}/${repo}/pulls/${selectedPrNumber}/overview`
                   }
@@ -186,9 +193,12 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
                 </Link>
                 <Link href={`/${owner}/${repo}/pulls`}>
                   <Button variant="secondary" leadingVisual={GitPullRequestIcon}>
-                    Browse all repo PRs
+                    Browse repo PRs
                   </Button>
                 </Link>
+                <Button variant="secondary" onClick={handleClose}>
+                  View in Repositories
+                </Button>
               </div>
             </div>
           ) : isMirroring ? (
@@ -206,14 +216,14 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
             <>
               {/* Repository Selection */}
               <div className={styles.section}>
-                <span className={styles.sectionLabel}>1. Target Repository Preset</span>
+                <span className={styles.sectionLabel}>1. Target Repository</span>
                 <div className={styles.presetChips}>
                   {PRESET_REPOS.map((preset) => (
                     <button
                       key={preset.name}
                       type="button"
                       className={`${styles.presetChip} ${
-                        selectedRepo === preset.name ? styles.presetChipActive : ''
+                        trimmedRepo === preset.name ? styles.presetChipActive : ''
                       }`}
                       onClick={() => handleSelectRepo(preset.name)}
                     >
@@ -222,63 +232,99 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
                     </button>
                   ))}
                 </div>
+
+                <div className={styles.inputGroup} style={{marginTop: '4px'}}>
+                  <label htmlFor="repo-input" className={styles.inputLabel}>
+                    Repository Locator (owner/repo):
+                  </label>
+                  <input
+                    id="repo-input"
+                    type="text"
+                    className={styles.inputField}
+                    value={selectedRepo}
+                    onChange={(e) => setSelectedRepo(e.target.value)}
+                    placeholder="e.g. onnxruntime/onnxruntime-qnn or owner/repo"
+                  />
+                  <p className={styles.inputHelper}>
+                    Enter any public repository locator to mirror its PR diff slices.
+                  </p>
+                </div>
               </div>
 
               {/* Target PR Reference Selection */}
               <div className={styles.section}>
                 <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
-                  <span className={styles.sectionLabel}>2. Select Target PR to Reference (一鍵選擇對照 PR)</span>
-                  <span style={{fontSize: '12px', color: 'var(--fgColor-accent, #0969da)', fontWeight: 500}}>
-                    {availablePrs.length} PRs available
-                  </span>
+                  <span className={styles.sectionLabel}>2. Target Pull Request</span>
+                  {availablePrs.length > 0 && (
+                    <span style={{fontSize: '12px', color: 'var(--fgColor-accent, #0969da)', fontWeight: 500}}>
+                      {availablePrs.length} PRs available
+                    </span>
+                  )}
                 </div>
 
-                <div className={styles.prSelectionList} role="radiogroup" aria-label="Select target PR to reference">
-                  {availablePrs.map((pr) => {
-                    const isSelected = pr.number === selectedPrNumber
-                    return (
-                      <div
-                        key={pr.number}
-                        role="radio"
-                        aria-checked={isSelected}
-                        tabIndex={0}
-                        className={`${styles.prCard} ${isSelected ? styles.prCardSelected : ''}`}
-                        onClick={() => setSelectedPrNumber(pr.number)}
-                        onKeyDown={(e) => {
-                          if (e.key === ' ' || e.key === 'Enter') {
-                            e.preventDefault()
-                            setSelectedPrNumber(pr.number)
-                          }
-                        }}
-                      >
-                        <div className={styles.radioCircle}>
-                          {isSelected && <div className={styles.radioDot} />}
-                        </div>
-                        <div className={styles.prInfo}>
-                          <div className={styles.prHeaderLine}>
-                            <span className={styles.prNumber}>#{pr.number}</span>
-                            <span className={styles.prTitle}>{pr.title}</span>
-                            {pr.freshness === 'stale' ? (
-                              <Label variant="attention">Stale</Label>
-                            ) : pr.state === 'merged' ? (
-                              <Label variant="accent">Merged</Label>
-                            ) : (
-                              <Label variant="success">Current</Label>
-                            )}
+                {availablePrs.length > 0 && (
+                  <div className={styles.prSelectionList} role="radiogroup" aria-label="Select target PR to reference">
+                    {availablePrs.map((pr) => {
+                      const isSelected = pr.number === selectedPrNumber
+                      return (
+                        <div
+                          key={pr.number}
+                          role="radio"
+                          aria-checked={isSelected}
+                          tabIndex={0}
+                          className={`${styles.prCard} ${isSelected ? styles.prCardSelected : ''}`}
+                          onClick={() => setSelectedPrNumber(pr.number)}
+                          onKeyDown={(e) => {
+                            if (e.key === ' ' || e.key === 'Enter') {
+                              e.preventDefault()
+                              setSelectedPrNumber(pr.number)
+                            }
+                          }}
+                        >
+                          <div className={styles.radioCircle}>
+                            {isSelected && <div className={styles.radioDot} />}
                           </div>
-                          <div className={styles.prMetaLine}>
-                            <span>by {pr.author}</span>
-                            <span>·</span>
-                            <span>Head: <code className={styles.shaTag}>{pr.headSha}</code></span>
-                            <span>·</span>
-                            <span>Base: <code className={styles.shaTag}>{pr.baseSha}</code></span>
-                            <span>·</span>
-                            <span>{pr.roundCount} review rounds</span>
+                          <div className={styles.prInfo}>
+                            <div className={styles.prHeaderLine}>
+                              <span className={styles.prNumber}>#{pr.number}</span>
+                              <span className={styles.prTitle}>{pr.title}</span>
+                              {pr.freshness === 'stale' ? (
+                                <Label variant="attention">Stale</Label>
+                              ) : pr.state === 'merged' ? (
+                                <Label variant="accent">Merged</Label>
+                              ) : (
+                                <Label variant="success">Current</Label>
+                              )}
+                            </div>
+                            <div className={styles.prMetaLine}>
+                              <span>by {pr.author}</span>
+                              <span>·</span>
+                              <span>Head: <code className={styles.shaTag}>{pr.headSha}</code></span>
+                              <span>·</span>
+                              <span>Base: <code className={styles.shaTag}>{pr.baseSha}</code></span>
+                              <span>·</span>
+                              <span>{pr.roundCount} review rounds</span>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    )
-                  })}
+                      )
+                    })}
+                  </div>
+                )}
+
+                <div className={styles.inputGroup} style={{marginTop: availablePrs.length > 0 ? '6px' : '0'}}>
+                  <label htmlFor="pr-number-input" className={styles.inputLabel}>
+                    Pull Request Number:
+                  </label>
+                  <input
+                    id="pr-number-input"
+                    type="number"
+                    min={1}
+                    className={styles.inputField}
+                    value={selectedPrNumber || ''}
+                    onChange={(e) => setSelectedPrNumber(Math.max(1, parseInt(e.target.value, 10) || 0))}
+                    placeholder="e.g. 42"
+                  />
                 </div>
               </div>
 
@@ -307,8 +353,9 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
               variant="primary"
               leadingVisual={MirrorIcon}
               onClick={handleStartMirror}
+              disabled={!isValidRepo || !selectedPrNumber}
             >
-              {`Mirror & Reference PR #${selectedPrNumber}`}
+              Mirror Target Repo
             </Button>
           </footer>
         )}

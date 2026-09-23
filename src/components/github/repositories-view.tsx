@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import {useMemo, useState} from 'react'
+import {useMemo, useState, useSyncExternalStore} from 'react'
 
 import {
   defaultPullRequests,
@@ -38,6 +38,25 @@ import {
 } from './ui'
 import styles from './repositories-view.module.css'
 
+function subscribeStorage(callback: () => void) {
+  if (typeof window === 'undefined') return () => {}
+  window.addEventListener('storage', callback)
+  window.addEventListener('review-stack:storage-change', callback)
+  return () => {
+    window.removeEventListener('storage', callback)
+    window.removeEventListener('review-stack:storage-change', callback)
+  }
+}
+
+function getCustomReposSnapshot(): string {
+  if (typeof window === 'undefined' || !window.sessionStorage) return '[]'
+  return window.sessionStorage.getItem('review-stack:custom-repositories') ?? '[]'
+}
+
+function getCustomReposServerSnapshot(): string {
+  return '[]'
+}
+
 interface RepositoriesViewProps {
   initialState?: GitHubConnectionState
   repositories?: GitHubRepository[]
@@ -52,6 +71,27 @@ export function RepositoriesView({
   const [searchQuery, setSearchQuery] = useState('')
   const [repoList, setRepoList] = useState<GitHubRepository[]>(repositories)
   const [isMirrorModalOpen, setIsMirrorModalOpen] = useState<boolean>(false)
+
+  const customReposJson = useSyncExternalStore(
+    subscribeStorage,
+    getCustomReposSnapshot,
+    getCustomReposServerSnapshot,
+  )
+
+  const customRepos = useMemo<GitHubRepository[]>(() => {
+    try {
+      const parsed = JSON.parse(customReposJson) as GitHubRepository[]
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
+    }
+  }, [customReposJson])
+
+  const combinedRepositories = useMemo(() => {
+    const existingNames = new Set(repoList.map((r) => r.fullName.toLowerCase()))
+    const additional = customRepos.filter((r) => !existingNames.has(r.fullName.toLowerCase()))
+    return [...additional, ...repoList]
+  }, [repoList, customRepos])
 
   // Automated background cache maintenance (silent trigger)
   const autoPruneCacheTrigger = () => {
@@ -69,10 +109,12 @@ export function RepositoriesView({
     autoPruneCacheTrigger()
 
     setRepoList((prev) => {
-      const found = prev.find((r) => r.fullName === repoFullName)
+      const found = prev.find((r) => r.fullName.toLowerCase() === repoFullName.toLowerCase())
       const prTitle =
         defaultPullRequests[repoFullName]?.find((p) => p.number === referencedPrNumber)?.title ??
-        'Referenced Target PR'
+        `Referenced Target PR #${referencedPrNumber}`
+
+      let updatedList: GitHubRepository[]
       if (found) {
         const updated: GitHubRepository = {
           ...found,
@@ -85,22 +127,91 @@ export function RepositoriesView({
           referencedPrTitle: prTitle,
           lastSyncedAt: new Date().toISOString(),
         }
-        return [updated, ...prev.filter((r) => r.fullName !== repoFullName)]
+        updatedList = [updated, ...prev.filter((r) => r.fullName.toLowerCase() !== repoFullName.toLowerCase())]
+      } else {
+        const [owner, name] = repoFullName.split('/')
+        const newRepo: GitHubRepository = {
+          id: Date.now(),
+          owner,
+          name,
+          fullName: repoFullName,
+          description: `Blobless virtual mirror of ${repoFullName} for PR #${referencedPrNumber} review analysis.`,
+          visibility: 'public',
+          defaultBranch: 'main',
+          openPullRequestCount: 1,
+          activeReviewStackCount: 1,
+          lastSyncedAt: new Date().toISOString(),
+          syncStatus: 'synced',
+          installationId: 8839201,
+          isMirror: true,
+          mirrorTargetUrl: `https://github.com/${repoFullName}`,
+          upstreamBranch: 'main',
+          lastMirrorSyncAt: new Date().toISOString(),
+          mirrorHealth: 'healthy',
+          mirrorType: 'virtual-blobless',
+          localMirrorSize: '120 KB',
+          upstreamSizeEstimated: '1.2 GB',
+          storageSavingsPercent: 99.9,
+          referencedPrNumber,
+          referencedPrTitle: prTitle,
+        }
+        updatedList = [newRepo, ...prev]
       }
-      return prev
+
+      try {
+        if (typeof window !== 'undefined' && window.sessionStorage) {
+          const customOnly = updatedList.filter(
+            (r) => r.fullName !== 'onnxruntime/onnxruntime-qnn',
+          )
+          window.sessionStorage.setItem('review-stack:custom-repositories', JSON.stringify(customOnly))
+
+          const existingPrsJson = window.sessionStorage.getItem('review-stack:custom-pull-requests')
+          const existingPrsMap = existingPrsJson ? JSON.parse(existingPrsJson) : {}
+          const currentPrs = existingPrsMap[repoFullName] ?? []
+          if (!currentPrs.some((p: {number: number}) => p.number === referencedPrNumber)) {
+            const newPrItem = {
+              number: referencedPrNumber,
+              title: prTitle,
+              author: 'review-author',
+              authorAvatarUrl: '',
+              state: 'open',
+              isDraft: false,
+              baseBranch: 'main',
+              headBranch: `feature/pr-${referencedPrNumber}`,
+              baseSha: '8a11b02000000000000000000000000000000000',
+              headSha: 'd79f2c1000000000000000000000000000000000',
+              roundCount: 1,
+              activeRoundId: `round-${referencedPrNumber}`,
+              activeStackId: `stack-${referencedPrNumber}`,
+              activeStackTitle: `Review Stack · PR #${referencedPrNumber}`,
+              activeStackStatus: 'verified',
+              freshness: 'current',
+              seniorApproved: 1,
+              updatedAt: new Date().toISOString(),
+            }
+            existingPrsMap[repoFullName] = [newPrItem, ...currentPrs]
+            window.sessionStorage.setItem('review-stack:custom-pull-requests', JSON.stringify(existingPrsMap))
+          }
+          window.dispatchEvent(new Event('review-stack:storage-change'))
+        }
+      } catch {
+        // Ignore storage errors in restricted contexts
+      }
+
+      return updatedList
     })
   }
 
   const filteredRepositories = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
-    if (!query) return repoList
-    return repoList.filter((repo) => {
+    if (!query) return combinedRepositories
+    return combinedRepositories.filter((repo) => {
       return (
         repo.fullName.toLowerCase().includes(query) ||
         repo.description.toLowerCase().includes(query)
       )
     })
-  }, [repoList, searchQuery])
+  }, [combinedRepositories, searchQuery])
 
   return (
     <div className={`page-width ${styles.page}`}>
@@ -161,7 +272,7 @@ export function RepositoriesView({
               leadingVisual={MirrorIcon}
               onClick={() => setIsMirrorModalOpen(true)}
             >
-              + One-click Mirror Target Repo
+              + Mirror Target Repo
             </Button>
           </section>
 

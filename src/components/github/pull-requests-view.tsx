@@ -1,12 +1,13 @@
 'use client'
 
 import Link from 'next/link'
-import {useMemo, useState} from 'react'
+import {useMemo, useState, useSyncExternalStore} from 'react'
 
 import {defaultPullRequests, defaultRepositories} from '@/fixtures/github/fixtures'
 import type {
   GitHubConnectionState,
   GitHubPullRequestSummary,
+  GitHubRepository,
 } from '@/fixtures/github/types'
 import {
   EmptyRepositoryView,
@@ -33,6 +34,34 @@ import {
 } from './ui'
 import styles from './pull-requests-view.module.css'
 
+function subscribeStorage(callback: () => void) {
+  if (typeof window === 'undefined') return () => {}
+  window.addEventListener('storage', callback)
+  window.addEventListener('review-stack:storage-change', callback)
+  return () => {
+    window.removeEventListener('storage', callback)
+    window.removeEventListener('review-stack:storage-change', callback)
+  }
+}
+
+function getCustomPrsSnapshot(): string {
+  if (typeof window === 'undefined' || !window.sessionStorage) return '{}'
+  return window.sessionStorage.getItem('review-stack:custom-pull-requests') ?? '{}'
+}
+
+function getCustomPrsServerSnapshot(): string {
+  return '{}'
+}
+
+function getCustomReposSnapshot(): string {
+  if (typeof window === 'undefined' || !window.sessionStorage) return '[]'
+  return window.sessionStorage.getItem('review-stack:custom-repositories') ?? '[]'
+}
+
+function getCustomReposServerSnapshot(): string {
+  return '[]'
+}
+
 interface PullRequestsViewProps {
   owner: string
   repo: string
@@ -51,13 +80,43 @@ export function PullRequestsView({
   const [stateFilter, setStateFilter] = useState<'all' | 'open' | 'closed'>('all')
 
   const repositoryFullName = `${owner}/${repo}`
+
+  const customPrsJson = useSyncExternalStore(
+    subscribeStorage,
+    getCustomPrsSnapshot,
+    getCustomPrsServerSnapshot,
+  )
+  const customReposJson = useSyncExternalStore(
+    subscribeStorage,
+    getCustomReposSnapshot,
+    getCustomReposServerSnapshot,
+  )
+
+  const customPrList = useMemo<GitHubPullRequestSummary[]>(() => {
+    try {
+      const prsMap = JSON.parse(customPrsJson)
+      return prsMap[repositoryFullName] ?? []
+    } catch {
+      return []
+    }
+  }, [customPrsJson, repositoryFullName])
+
+  const customRepoMeta = useMemo<GitHubRepository | null>(() => {
+    try {
+      const repos = JSON.parse(customReposJson) as GitHubRepository[]
+      return repos.find((r) => r.fullName.toLowerCase() === repositoryFullName.toLowerCase()) ?? null
+    } catch {
+      return null
+    }
+  }, [customReposJson, repositoryFullName])
+
   const repoMeta = useMemo(
-    () => defaultRepositories.find((r) => r.fullName === repositoryFullName),
-    [repositoryFullName],
+    () => customRepoMeta ?? defaultRepositories.find((r) => r.fullName === repositoryFullName),
+    [customRepoMeta, repositoryFullName],
   )
   const rawPullRequests = useMemo(
-    () => pullRequests ?? defaultPullRequests[repositoryFullName] ?? [],
-    [pullRequests, repositoryFullName],
+    () => pullRequests ?? (defaultPullRequests[repositoryFullName] ?? customPrList),
+    [pullRequests, repositoryFullName, customPrList],
   )
 
   const sortedAndFilteredPRs = useMemo(() => {

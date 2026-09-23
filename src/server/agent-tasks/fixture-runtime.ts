@@ -31,6 +31,29 @@ class FixtureAgentTaskTargetAdapter implements AgentTaskTargetPort {
         originalHeadSha: fixtureQnnRound.originalHeadSha,
       }
     }
+    const github = getFixtureGitHubRuntime()
+    if (github) {
+      const roundsMap = (github.reviewRounds as unknown as {rounds?: Map<string, {id: string; pullRequestId: string; baseSha: string; originalHeadSha: string}>})?.rounds
+      const pullRequestsMap = (github.reviewRounds as unknown as {pullRequests?: Map<string, {id: string; repository: {owner: string; name: string}; snapshot: {number: number}; roundIds: string[]}>})?.pullRequests
+      if (roundsMap && pullRequestsMap) {
+        const round = roundsMap.get(reviewRoundId)
+        if (round) {
+          const pr = pullRequestsMap.get(round.pullRequestId)
+          if (pr) {
+            return {
+              repository: {
+                owner: pr.repository.owner,
+                name: pr.repository.name,
+              },
+              pullRequestNumber: pr.snapshot.number,
+              reviewRoundId: round.id,
+              baseSha: round.baseSha,
+              originalHeadSha: round.originalHeadSha,
+            }
+          }
+        }
+      }
+    }
     return null
   }
 }

@@ -21,12 +21,12 @@ describe('GitHub typed fixtures', () => {
   })
 
   it('contains expected default repositories with read-only sync states', () => {
-    expect(defaultRepositories.length).toBeGreaterThanOrEqual(4)
-    const checkoutRepo = defaultRepositories.find((r) => r.name === 'checkout-platform')
-    expect(checkoutRepo).toBeDefined()
-    expect(checkoutRepo?.visibility).toBe('private')
-    expect(checkoutRepo?.syncStatus).toBe('synced')
-    expect(checkoutRepo?.defaultBranch).toBe('main')
+    expect(defaultRepositories.length).toBeGreaterThanOrEqual(1)
+    const qnnRepo = defaultRepositories.find((r) => r.name === 'onnxruntime-qnn')
+    expect(qnnRepo).toBeDefined()
+    expect(qnnRepo?.visibility).toBe('public')
+    expect(qnnRepo?.syncStatus).toBe('synced')
+    expect(qnnRepo?.defaultBranch).toBe('main')
   })
 
   it('guarantees Base/Head SHA identity for all review rounds', () => {
