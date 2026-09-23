@@ -52,12 +52,12 @@ describe('PullRequestsView component', () => {
     expect(html).not.toContain('PR head commit moved to f491c01')
   })
 
-  it('renders assigned to user badge', () => {
+  it('does not render assigned to you badge because any reviewer can participate', () => {
     const html = renderToString(
       <PullRequestsView owner="octo-labs" repo="checkout-platform" />,
     )
 
-    expect(html).toContain('Assigned to you')
+    expect(html).not.toContain('Assigned to you')
   })
 
   it('renders empty repository view when there are no pull requests', () => {
@@ -86,7 +86,7 @@ describe('PullRequestsView component', () => {
     expect(html).not.toContain('#184')
   })
 
-  it('renders target mirror banner and QNN pull requests for onnxruntime-qnn', () => {
+  it('renders target mirror banner and real open QNN pull requests for onnxruntime-qnn', () => {
     const html = renderToString(
       <PullRequestsView owner="onnxruntime" repo="onnxruntime-qnn" />,
     )
@@ -96,16 +96,25 @@ describe('PullRequestsView component', () => {
     expect(html).toContain('https://github.com/onnxruntime/onnxruntime-qnn')
     expect(html).toContain('Up to date · Read-only')
 
-    // PR #42 (QNN HTP FP16)
-    expect(html).toContain('#42')
-    expect(html).toContain('Add QNN HTP FP16 precision quantization and context binary caching')
-    expect(html).toContain('qnn-npu-lead')
-    expect(html).not.toContain('d79f2c1') // Head SHA moved inside PR
-    expect(html).not.toContain('HTP FP16 &amp; binary cache · revision 4') // Stack moved inside PR
+    // Real open QNN PR #32266
+    expect(html).toContain('#32266')
+    expect(html).toContain('Add stable EPContext data callbacks to QNN')
+    expect(html).toContain('GopalakrishnanN')
 
-    // Stale PR #29
-    expect(html).toContain('#29')
-    expect(html).toContain('Upgrade Qualcomm AI Engine Direct SDK to v2.24')
-    expect(html).toContain('Stale')
+    // Real open QNN PR #31638
+    expect(html).toContain('#31638')
+    expect(html).toContain('[QNN EP] Accept htp_arch 79 (v79, Snapdragon 8 Elite)')
+    expect(html).toContain('guptaishaan')
+
+    // No assigned to you card/badge
+    expect(html).not.toContain('Assigned to you')
+  })
+
+  it('renders add PR button for creating draft rephrased PR', () => {
+    const html = renderToString(
+      <PullRequestsView owner="onnxruntime" repo="onnxruntime-qnn" />,
+    )
+
+    expect(html).toContain('Add PR (Draft Rephrase)')
   })
 })

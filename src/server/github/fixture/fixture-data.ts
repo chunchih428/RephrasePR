@@ -131,8 +131,46 @@ export const fixtureQnnPullRequest29: GitHubPullRequestSnapshot = Object.freeze(
   updatedAt: '2026-09-21T06:00:00.000Z',
 })
 
+export const fixtureQnnPullRequest32266: GitHubPullRequestSnapshot = Object.freeze({
+  githubPullRequestId: '9932266',
+  number: 32266,
+  title: 'Add stable EPContext data callbacks to QNN',
+  authorLogin: 'GopalakrishnanN',
+  state: 'open' as const,
+  draft: false,
+  base: {
+    ref: 'main',
+    sha: '8a11b02000000000000000000000000000000000',
+  },
+  head: {
+    ref: 'qnn/epcontext-stable-callbacks',
+    sha: 'ba58f8d1ef2cc85b5a7f1060afecb7ad98e968a8',
+  },
+  updatedAt: '2026-08-31T05:36:39Z',
+})
+
+export const fixtureQnnPullRequest31638: GitHubPullRequestSnapshot = Object.freeze({
+  githubPullRequestId: '9931638',
+  number: 31638,
+  title: '[QNN EP] Accept htp_arch 79 (v79, Snapdragon 8 Elite)',
+  authorLogin: 'guptaishaan',
+  state: 'open' as const,
+  draft: false,
+  base: {
+    ref: 'main',
+    sha: '8a11b02000000000000000000000000000000000',
+  },
+  head: {
+    ref: 'qnn/v79-snapdragon-8-elite',
+    sha: '0b0acc4f9e31c21db9b57a1226f5fe7755334f5f',
+  },
+  updatedAt: '2026-08-11T18:15:27Z',
+})
+
 export const fixturePullRequestSequences: readonly FixturePullRequestSequence[] = [
   {repository: fixtureRepository, number: fixturePullRequest.number, snapshots: [fixturePullRequest]},
+  {repository: fixtureQnnRepository, number: 32266, snapshots: [fixtureQnnPullRequest32266]},
+  {repository: fixtureQnnRepository, number: 31638, snapshots: [fixtureQnnPullRequest31638]},
   {repository: fixtureQnnRepository, number: 42, snapshots: [fixtureQnnPullRequest42]},
   {repository: fixtureQnnRepository, number: 38, snapshots: [fixtureQnnPullRequest38]},
   {repository: fixtureQnnRepository, number: 29, snapshots: [fixtureQnnPullRequest29]},

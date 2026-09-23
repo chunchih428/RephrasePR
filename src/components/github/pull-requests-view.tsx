@@ -28,10 +28,12 @@ import {
   Heading,
   Label,
   MirrorIcon,
+  PlusIcon,
   SearchIcon,
   Text,
   TextInput,
 } from './ui'
+import {AddPrModal} from './add-pr-modal'
 import styles from './pull-requests-view.module.css'
 
 function subscribeStorage(callback: () => void) {
@@ -78,6 +80,7 @@ export function PullRequestsView({
   const [connectionState, setConnectionState] = useState<GitHubConnectionState>(initialState)
   const [searchQuery, setSearchQuery] = useState('')
   const [stateFilter, setStateFilter] = useState<'all' | 'open' | 'closed'>('all')
+  const [isAddPrModalOpen, setIsAddPrModalOpen] = useState(false)
 
   const repositoryFullName = `${owner}/${repo}`
 
@@ -114,10 +117,13 @@ export function PullRequestsView({
     () => customRepoMeta ?? defaultRepositories.find((r) => r.fullName === repositoryFullName),
     [customRepoMeta, repositoryFullName],
   )
-  const rawPullRequests = useMemo(
-    () => pullRequests ?? (defaultPullRequests[repositoryFullName] ?? customPrList),
-    [pullRequests, repositoryFullName, customPrList],
-  )
+  const rawPullRequests = useMemo(() => {
+    if (pullRequests) return pullRequests
+    const baseList = defaultPullRequests[repositoryFullName] ?? []
+    const customNumbers = new Set(customPrList.map((p) => p.number))
+    const remainingBase = baseList.filter((p) => !customNumbers.has(p.number))
+    return [...customPrList, ...remainingBase]
+  }, [pullRequests, repositoryFullName, customPrList])
 
   const sortedAndFilteredPRs = useMemo(() => {
     return rawPullRequests
@@ -135,13 +141,10 @@ export function PullRequestsView({
         return matchesSearch && matchesState
       })
       .sort((a, b) => {
-        // Priority 1: Assigned to current user
-        if (a.assignedToUser && !b.assignedToUser) return -1
-        if (!a.assignedToUser && b.assignedToUser) return 1
-        // Priority 2: Stale review rounds (need attention)
+        // Priority 1: Stale review rounds (need attention)
         if (a.freshness === 'stale' && b.freshness !== 'stale') return -1
         if (a.freshness !== 'stale' && b.freshness === 'stale') return 1
-        // Priority 3: Recently updated
+        // Priority 2: Recently updated
         return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
       })
   }, [rawPullRequests, searchQuery, stateFilter])
@@ -216,8 +219,15 @@ export function PullRequestsView({
               </Text>
             </div>
 
-            {rawPullRequests.length > 0 && (
-              <div className={styles.headerActions}>
+            <div className={styles.headerActions}>
+              <Button
+                variant="primary"
+                leadingVisual={PlusIcon}
+                onClick={() => setIsAddPrModalOpen(true)}
+              >
+                + Add PR (Draft Rephrase)
+              </Button>
+              {rawPullRequests.length > 0 && (
                 <Link
                   href={`/${owner}/${repo}/pulls/${rawPullRequests[0].number}/overview`}
                   className={styles.fixtureDirectLink}
@@ -226,8 +236,8 @@ export function PullRequestsView({
                     Open PR #{rawPullRequests[0].number} overview
                   </Button>
                 </Link>
-              </div>
-            )}
+              )}
+            </div>
           </section>
 
           <section className={styles.filterBar} aria-label="Filter pull requests">
@@ -281,7 +291,7 @@ export function PullRequestsView({
               return (
                 <div
                   key={pr.number}
-                  className={`${styles.prRow} ${pr.assignedToUser ? styles.assignedRow : ''}`}
+                  className={styles.prRow}
                   role="row"
                 >
                   <div className={styles.cellTitle} role="cell">
@@ -308,10 +318,8 @@ export function PullRequestsView({
                               <AlertFillIcon size={12} /> Stale
                             </Label>
                           ) : null}
-                          {pr.assignedToUser ? (
-                            <Label variant="accent" className={styles.assignedBadge}>
-                              Assigned to you
-                            </Label>
+                          {pr.isDraft ? (
+                            <Label variant="attention">Draft Rephrase</Label>
                           ) : null}
                         </div>
 
@@ -342,6 +350,13 @@ export function PullRequestsView({
           </div>
         </>
       )}
+
+      <AddPrModal
+        isOpen={isAddPrModalOpen}
+        onClose={() => setIsAddPrModalOpen(false)}
+        owner={owner}
+        repo={repo}
+      />
     </div>
   )
 }
