@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/review-routing/v1/problem.schema.json",
+  "title": "Review routing problem v1",
+  "description": "Stable, non-source-bearing error envelope. Messages must not contain source, patches, tokens, raw evidence, or private discussion bodies.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["error"],
+  "properties": {
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": {
+          "enum": [
+            "AUTHENTICATION_REQUIRED",
+            "REPOSITORY_ACCESS_DENIED",
+            "RESOURCE_NOT_FOUND",
+            "INVALID_REQUEST",
+            "INVALID_IDEMPOTENCY_KEY",
+            "IDEMPOTENCY_CONFLICT",
+            "VERSION_CONFLICT",
+            "REVIEW_CONFLICT",
+            "REVIEW_TARGET_NOT_FOUND",
+            "STACK_NOT_ACTIVE",
+            "STACK_NOT_VERIFIED",
+            "TARGET_BINDING_MISMATCH",
+            "HISTORICAL_ACKNOWLEDGEMENT_REQUIRED",
+            "HISTORICAL_SHA_ACKNOWLEDGEMENT_REQUIRED",
+            "SENIOR_ASSIGNMENT_REQUIRED",
+            "SENIOR_REVIEW_REQUIRED",
+            "CAPABILITY_UNSUPPORTED",
+            "TASK_EXPIRED",
+            "TASK_ALREADY_SUCCEEDED",
+            "SCHEMA_INVALID",
+            "RATE_LIMITED",
+            "FIXTURE_MODE_DISABLED",
+            "INTERNAL_ERROR"
+          ]
+        },
+        "message": {"type": "string", "minLength": 1, "maxLength": 500},
+        "requestId": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+        "retryAfterSeconds": {"type": "integer", "minimum": 1, "maximum": 86400}
+      }
+    }
+  }
+}

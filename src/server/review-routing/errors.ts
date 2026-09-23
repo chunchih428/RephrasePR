@@ -1,0 +1,42 @@
+export type ReviewRoutingErrorCode =
+  | 'AUTHENTICATION_REQUIRED'
+  | 'REPOSITORY_ACCESS_DENIED'
+  | 'INVALID_REQUEST'
+  | 'INVALID_IDEMPOTENCY_KEY'
+  | 'REVIEW_TARGET_NOT_FOUND'
+  | 'STACK_NOT_ACTIVE'
+  | 'STACK_NOT_VERIFIED'
+  | 'SENIOR_REVIEW_REQUIRED'
+  | 'HISTORICAL_SHA_ACKNOWLEDGEMENT_REQUIRED'
+  | 'REVIEW_CONFLICT'
+  | 'IDEMPOTENCY_CONFLICT'
+  | 'FIXTURE_MODE_DISABLED'
+
+const statusByCode: Record<ReviewRoutingErrorCode, number> = {
+  AUTHENTICATION_REQUIRED: 401,
+  REPOSITORY_ACCESS_DENIED: 403,
+  INVALID_REQUEST: 400,
+  INVALID_IDEMPOTENCY_KEY: 400,
+  REVIEW_TARGET_NOT_FOUND: 404,
+  STACK_NOT_ACTIVE: 409,
+  STACK_NOT_VERIFIED: 409,
+  SENIOR_REVIEW_REQUIRED: 403,
+  HISTORICAL_SHA_ACKNOWLEDGEMENT_REQUIRED: 409,
+  REVIEW_CONFLICT: 409,
+  IDEMPOTENCY_CONFLICT: 409,
+  FIXTURE_MODE_DISABLED: 503,
+}
+
+export class ReviewRoutingError extends Error {
+  constructor(
+    readonly code: ReviewRoutingErrorCode,
+    message: string,
+  ) {
+    super(message)
+    this.name = 'ReviewRoutingError'
+  }
+
+  get status() {
+    return statusByCode[this.code]
+  }
+}

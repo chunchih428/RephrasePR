@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/review-routing/v1/human-review-response.schema.json",
+  "title": "Human review response v1",
+  "description": "An attributable human review event and its derived per-actor state. This is not a GitHub PR approval.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event", "state"],
+  "properties": {
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "target", "actorId", "action", "createdAt"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+        "target": {"$ref": "./target.schema.json"},
+        "actorId": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+        "action": {"enum": ["start", "approve", "changes_requested", "reopen"]},
+        "reason": {"type": "string", "minLength": 1, "maxLength": 2000},
+        "createdAt": {"type": "string", "format": "date-time"}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"action": {"const": "changes_requested"}}, "required": ["action"]},
+          "then": {
+            "properties": {"reason": {"type": "string", "minLength": 1, "maxLength": 2000}},
+            "required": ["reason"]
+          },
+          "else": {"not": {"required": ["reason"]}}
+        }
+      ]
+    },
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target", "actorId", "status", "version", "updatedAt"],
+      "properties": {
+        "target": {"$ref": "./target.schema.json"},
+        "actorId": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+        "status": {"enum": ["pending", "in_review", "approved", "changes_requested"]},
+        "version": {"type": "integer", "minimum": 1},
+        "updatedAt": {"type": "string", "format": "date-time"}
+      }
+    }
+  }
+}

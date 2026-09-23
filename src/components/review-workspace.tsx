@@ -234,7 +234,8 @@ function DiffViewer({file}: {file: ChangedFile}) {
 }
 
 function ContextPanel({commit}: {commit: ReframedCommit}) {
-  const isHuman = commit.level !== 'low' || commit.status === 'agent-warning'
+  const isAgentEscalation = commit.status === 'agent-warning'
+  const isHuman = commit.level !== 'low' || isAgentEscalation
 
   return (
     <aside className="context-panel" aria-label="Commit review context">
@@ -302,22 +303,27 @@ function ContextPanel({commit}: {commit: ReframedCommit}) {
 
       <div className="context-actions">
         {commit.status === 'senior-approved' ? (
-          <Button block leadingVisual={CheckCircleFillIcon}>View approval evidence</Button>
+          <Button block disabled leadingVisual={CheckCircleFillIcon}>View approval evidence</Button>
         ) : commit.status === 'agent-checked' ? (
-          <Button block leadingVisual={ShieldCheckIcon}>View agent evidence</Button>
+          <Button block disabled leadingVisual={ShieldCheckIcon}>View agent evidence</Button>
+        ) : commit.status === 'needs-agent-check' ? (
+          <Button block disabled variant="primary" leadingVisual={ShieldCheckIcon}>Run agent check</Button>
         ) : (
-          <Button block variant="primary" leadingVisual={isHuman ? PersonIcon : ShieldCheckIcon}>
-            {commit.status === 'agent-warning' ? 'Review escalation' : 'Start senior review'}
+          <Button block disabled variant="primary" leadingVisual={isHuman ? PersonIcon : ShieldCheckIcon}>
+            {isAgentEscalation ? 'Review escalation' : 'Senior approve'}
           </Button>
         )}
-        <Button block leadingVisual={CommentDiscussionIcon}>Request direction change</Button>
+        <Button block disabled leadingVisual={CommentDiscussionIcon}>Request direction change</Button>
+        <p className="context-action-note">
+          Local fixture preview: authenticated browser actions are not wired yet.
+        </p>
       </div>
     </aside>
   )
 }
 
 export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
-  const [queueMode, setQueueMode] = useState<QueueMode>('all')
+  const [queueMode, setQueueMode] = useState<QueueMode>('senior')
   const [selectedId, setSelectedId] = useState(workspace.activeStack.commits[0].id)
   const [activeFilePath, setActiveFilePath] = useState(workspace.activeStack.commits[0].files[0].path)
   const [stackVisible, setStackVisible] = useState(true)
@@ -328,7 +334,11 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
     if (queueMode === 'all') return workspace.activeStack.commits
     if (queueMode === 'senior') {
       return workspace.activeStack.commits.filter(
-        (commit) => commit.level !== 'low' || commit.status === 'agent-warning',
+        (commit) =>
+          commit.level !== 'low' ||
+          commit.risk === 'high' ||
+          commit.status === 'agent-warning' ||
+          commit.crossRoundState === 'dependency-affected',
       )
     }
     return workspace.activeStack.commits.filter(
@@ -454,12 +464,22 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
         <div className="summary-progress">
           <div>
             <span>Senior <strong>{progress.seniorApproved}/{progress.seniorTotal}</strong></span>
-            <ProgressBar progress={(progress.seniorApproved / progress.seniorTotal) * 100} />
+            <ProgressBar progress={progress.seniorTotal === 0 ? 100 : (progress.seniorApproved / progress.seniorTotal) * 100} />
           </div>
           <div>
             <span>Agent <strong>{progress.agentChecked}/{progress.agentTotal}</strong></span>
-            <ProgressBar progress={(progress.agentChecked / progress.agentTotal) * 100} />
+            <ProgressBar progress={progress.agentTotal === 0 ? 100 : (progress.agentChecked / progress.agentTotal) * 100} />
           </div>
+          {progress.seniorComplete ? (
+            <div role="status">
+              <strong>Senior scope complete</strong>
+              <span>
+                {progress.overallReady
+                  ? 'All required review evidence is complete.'
+                  : `${progress.agentTotal - progress.agentChecked} agent checks and ${progress.humanEscalations} human escalations remain.`}
+              </span>
+            </div>
+          ) : null}
         </div>
         <div className="summary-actions">
           <Button leadingVisual={CodeIcon}>Original diff</Button>

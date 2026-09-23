@@ -84,26 +84,39 @@ export interface PullRequestWorkspace {
 export interface ReviewProgress {
   seniorApproved: number
   seniorTotal: number
+  seniorComplete: boolean
   agentChecked: number
   agentTotal: number
+  agentComplete: boolean
+  humanEscalations: number
   attention: number
+  overallReady: boolean
 }
 
 export function getReviewProgress(commits: ReframedCommit[]): ReviewProgress {
   const senior = commits.filter((commit) => commit.level !== 'low')
   const agent = commits.filter((commit) => commit.level === 'low')
+  const seniorApproved = senior.filter((commit) => commit.status === 'senior-approved').length
+  const agentChecked = agent.filter((commit) => commit.status === 'agent-checked').length
+  const humanEscalations = agent.filter((commit) => commit.status === 'agent-warning').length
+  const seniorComplete = seniorApproved === senior.length
+  const agentComplete = agentChecked === agent.length
 
   return {
-    seniorApproved: senior.filter((commit) => commit.status === 'senior-approved').length,
+    seniorApproved,
     seniorTotal: senior.length,
-    agentChecked: agent.filter((commit) => commit.status === 'agent-checked').length,
+    seniorComplete,
+    agentChecked,
     agentTotal: agent.length,
+    agentComplete,
+    humanEscalations,
     attention: commits.filter(
       (commit) =>
         commit.status === 'needs-senior-review' ||
         commit.status === 'needs-agent-check' ||
         commit.status === 'agent-warning',
     ).length,
+    overallReady: seniorComplete && agentComplete && humanEscalations === 0,
   }
 }
 

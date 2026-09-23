@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/review-routing/v1/classification-override-response.schema.json",
+  "title": "Classification override response v1",
+  "description": "Append-only routing override. It does not mutate the published Reframed Commit classification.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["override", "effectiveRouting"],
+  "properties": {
+    "override": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "target", "actorId", "from", "to", "reason", "createdAt"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+        "target": {"$ref": "./target.schema.json"},
+        "actorId": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+        "from": {"enum": ["high", "low", "uncertain"]},
+        "to": {"enum": ["high", "low", "uncertain"]},
+        "reason": {"type": "string", "minLength": 1, "maxLength": 2000},
+        "createdAt": {"type": "string", "format": "date-time"}
+      }
+    },
+    "effectiveRouting": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["classification", "route", "version"],
+      "properties": {
+        "classification": {"enum": ["high", "low", "uncertain"]},
+        "route": {"enum": ["senior", "agent"]},
+        "version": {"type": "integer", "minimum": 1}
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {"classification": {"const": "low"}},
+            "required": ["classification"]
+          },
+          "then": {"properties": {"route": {"const": "agent"}}},
+          "else": {"properties": {"route": {"const": "senior"}}}
+        }
+      ]
+    }
+  }
+}

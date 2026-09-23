@@ -1162,6 +1162,13 @@ kbd {
   padding: 0 14px 18px;
 }
 
+.context-action-note {
+  margin: 0;
+  color: var(--fgColor-muted, #59636e);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
 .placeholder-page {
   display: flex;
   min-height: calc(100vh - 56px);

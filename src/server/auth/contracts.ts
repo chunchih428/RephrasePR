@@ -17,6 +17,10 @@ export type RepositoryOperation =
   | 'source:read'
   | 'stack:generate'
   | 'stack:activate'
+  | 'review:read'
+  | 'review:decide'
+  | 'classification:override'
+  | 'agent-check:run'
 
 export type RepositoryAccessStatus = 'allowed' | 'denied' | 'unknown'
 

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/review-routing/v1/classification-override-command.schema.json",
+  "title": "Classification override command v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["target", "classification", "reason", "expectedVersion"],
+  "properties": {
+    "target": {"$ref": "./target.schema.json"},
+    "classification": {"enum": ["high", "low", "uncertain"]},
+    "reason": {"type": "string", "minLength": 1, "maxLength": 2000},
+    "expectedVersion": {"type": "integer", "minimum": 0},
+    "acknowledgedHeadSha": {"type": "string", "pattern": "^[a-f0-9]{40}$"}
+  }
+}

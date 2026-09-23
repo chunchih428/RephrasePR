@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/review-routing/v1/human-review-command.schema.json",
+  "title": "Human review command v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["target", "action", "expectedVersion"],
+  "properties": {
+    "target": {"$ref": "./target.schema.json"},
+    "action": {"enum": ["start", "approve", "changes_requested", "reopen"]},
+    "reason": {"type": "string", "minLength": 1, "maxLength": 2000},
+    "expectedVersion": {"type": "integer", "minimum": 0},
+    "acknowledgedHeadSha": {"type": "string", "pattern": "^[a-f0-9]{40}$"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"action": {"const": "changes_requested"}}, "required": ["action"]},
+      "then": {
+        "properties": {"reason": {"type": "string", "minLength": 1, "maxLength": 2000}},
+        "required": ["reason"]
+      },
+      "else": {"not": {"required": ["reason"]}}
+    }
+  ]
+}

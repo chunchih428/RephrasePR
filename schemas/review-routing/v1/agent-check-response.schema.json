@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/review-routing/v1/agent-check-response.schema.json",
+  "title": "Persisted Agent Check response v1",
+  "description": "Immutable current check record. Passed is Agent checked only and does not create or imply human approval.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["checkId", "taskId", "target", "verdict", "label", "humanAttentionRequired", "createdAt"],
+  "properties": {
+    "checkId": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+    "taskId": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+    "target": {"$ref": "./target.schema.json"},
+    "verdict": {"enum": ["passed", "warning", "failed", "escalated"]},
+    "label": {"const": "Agent checked"},
+    "supersedesCheckId": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+    "humanAttentionRequired": {"type": "boolean"},
+    "createdAt": {"type": "string", "format": "date-time"}
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"verdict": {"const": "passed"}}, "required": ["verdict"]},
+      "then": {"properties": {"humanAttentionRequired": {"const": false}}},
+      "else": {"properties": {"humanAttentionRequired": {"const": true}}}
+    }
+  ]
+}

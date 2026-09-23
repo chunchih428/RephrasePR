@@ -1,0 +1,166 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://reviewstack.local/schemas/review-routing/v1/workspace-routing-response.schema.json",
+  "title": "Review workspace routing response v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["reviewRound", "activeStack", "progress", "items"],
+  "properties": {
+    "reviewRound": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "pullRequestNumber", "id", "baseSha", "originalHeadSha", "state"],
+      "properties": {
+        "repository": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["owner", "name"],
+          "properties": {
+            "owner": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,100}$"},
+            "name": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,100}$"}
+          }
+        },
+        "pullRequestNumber": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+        "id": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+        "baseSha": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+        "originalHeadSha": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+        "state": {"enum": ["current", "historical"]}
+      }
+    },
+    "activeStack": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["stackRevisionId", "version"],
+      "properties": {
+        "stackRevisionId": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+        "version": {"type": "integer", "minimum": 1}
+      }
+    },
+    "progress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["senior", "agent", "humanEscalation", "overallReady"],
+      "properties": {
+        "senior": {"$ref": "#/$defs/countProgress"},
+        "agent": {"$ref": "#/$defs/countProgress"},
+        "humanEscalation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["outstanding"],
+          "properties": {
+            "outstanding": {"type": "integer", "minimum": 0}
+          }
+        },
+        "overallReady": {"type": "boolean"},
+        "seniorCompletionLabel": {"const": "Senior scope complete"}
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "senior": {
+                "type": "object",
+                "properties": {"complete": {"const": true}},
+                "required": ["complete"]
+              }
+            },
+            "required": ["senior"]
+          },
+          "then": {
+            "properties": {"seniorCompletionLabel": {"const": "Senior scope complete"}},
+            "required": ["seniorCompletionLabel"]
+          },
+          "else": {"not": {"required": ["seniorCompletionLabel"]}}
+        }
+      ]
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 256,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "target",
+          "sequence",
+          "title",
+          "sourceClassification",
+          "effectiveClassification",
+          "risk",
+          "route",
+          "seniorReview",
+          "agentCheck",
+          "humanAttentionRequired"
+        ],
+        "properties": {
+          "target": {"$ref": "./target.schema.json"},
+          "sequence": {"type": "integer", "minimum": 1, "maximum": 256},
+          "title": {"type": "string", "minLength": 1, "maxLength": 200},
+          "sourceClassification": {"enum": ["high", "low", "uncertain"]},
+          "effectiveClassification": {"enum": ["high", "low", "uncertain"]},
+          "risk": {"enum": ["low", "medium", "high"]},
+          "route": {"enum": ["senior", "agent"]},
+          "seniorReview": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["status", "version"],
+            "properties": {
+              "status": {"enum": ["pending", "in_review", "approved", "changes_requested"]},
+              "version": {"type": "integer", "minimum": 0},
+              "actorId": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+              "decidedAt": {"type": "string", "format": "date-time"}
+            }
+          },
+          "agentCheck": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["status"],
+            "properties": {
+              "status": {"enum": ["not_run", "running", "passed", "warning", "failed", "escalated"]},
+              "checkId": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+              "agentProfileId": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"},
+              "completedAt": {"type": "string", "format": "date-time"}
+            }
+          },
+          "humanAttentionRequired": {"type": "boolean"}
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {"effectiveClassification": {"const": "low"}},
+              "required": ["effectiveClassification"]
+            },
+            "then": {"properties": {"route": {"const": "agent"}}},
+            "else": {"properties": {"route": {"const": "senior"}}}
+          },
+          {
+            "if": {
+              "properties": {
+                "agentCheck": {
+                  "type": "object",
+                  "properties": {"status": {"enum": ["warning", "failed", "escalated"]}},
+                  "required": ["status"]
+                }
+              },
+              "required": ["agentCheck"]
+            },
+            "then": {"properties": {"humanAttentionRequired": {"const": true}}},
+            "else": {"properties": {"humanAttentionRequired": {"const": false}}}
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "countProgress": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["completed", "required", "complete"],
+      "properties": {
+        "completed": {"type": "integer", "minimum": 0},
+        "required": {"type": "integer", "minimum": 0},
+        "complete": {"type": "boolean"}
+      }
+    }
+  }
+}

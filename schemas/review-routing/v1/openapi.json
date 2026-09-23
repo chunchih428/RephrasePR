@@ -1,0 +1,265 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Review Stack review routing boundary",
+    "version": "1.0.0",
+    "description": "Slice 4 exact-target human review, classification override, agent selection, and low-level Agent Check contract. Human decisions and Agent Check verdicts are separate records. An Agent Check pass is labelled Agent checked and never represents human or GitHub approval."
+  },
+  "servers": [{"url": "/", "description": "Current Review Stack deployment"}],
+  "tags": [
+    {"name": "Review routing", "description": "Read derived Senior, Agent, and human-attention progress for one exact round and Active Stack."},
+    {"name": "Human review", "description": "Append attributable Senior review events without mutating GitHub."},
+    {"name": "Classification", "description": "Append attributable classification overrides without mutating a published Reframed Commit."},
+    {"name": "Agent checks", "description": "Explicitly select an agent, issue an exact-target task, and submit immutable structured evidence."}
+  ],
+  "security": [{"bearerAuth": []}],
+  "paths": {
+    "/api/rounds/{roundId}/review-routing": {
+      "get": {
+        "operationId": "getReviewRoutingWorkspace",
+        "x-implementation-status": "planned",
+        "tags": ["Review routing"],
+        "summary": "Read routing and independent progress for the Active Stack",
+        "description": "Requires a fresh repository authorization decision. Senior and Agent progress are derived independently; overallReady is false while either scope or any human escalation is outstanding.",
+        "parameters": [{"$ref": "#/components/parameters/RoundId"}],
+        "responses": {
+          "200": {
+            "description": "Exact-round routing state. Agent passed is represented only under agentCheck.",
+            "headers": {"Cache-Control": {"$ref": "#/components/headers/NoStore"}},
+            "content": {"application/json": {"schema": {"$ref": "./workspace-routing-response.schema.json"}}}
+          },
+          "401": {"$ref": "#/components/responses/Problem"},
+          "403": {"$ref": "#/components/responses/Problem"},
+          "404": {"$ref": "#/components/responses/Problem"}
+        }
+      }
+    },
+    "/api/reframed-commits/{reframedCommitId}/human-review": {
+      "post": {
+        "operationId": "recordHumanReview",
+        "x-implementation-status": "implemented-fixture-boundary",
+        "tags": ["Human review"],
+        "summary": "Append a Senior review event",
+        "description": "Only the assigned or configured Senior may approve or request changes. The server resolves the complete target chain and compares it with the request. If-Match is required and its weak ETag version must equal body expectedVersion; a mismatch or stale version returns 412 without appending an event. Historical rounds additionally require exact-SHA acknowledgement. This does not update a GitHub review.",
+        "parameters": [
+          {"$ref": "#/components/parameters/ReframedCommitId"},
+          {"$ref": "#/components/parameters/IdempotencyKey"},
+          {"$ref": "#/components/parameters/IfMatch"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "./human-review-command.schema.json"}}}
+        },
+        "responses": {
+          "200": {"$ref": "#/components/responses/HumanReview"},
+          "201": {"$ref": "#/components/responses/HumanReview"},
+          "400": {"$ref": "#/components/responses/Problem"},
+          "401": {"$ref": "#/components/responses/Problem"},
+          "403": {"$ref": "#/components/responses/Problem"},
+          "404": {"$ref": "#/components/responses/Problem"},
+          "409": {"$ref": "#/components/responses/Problem"},
+          "412": {"$ref": "#/components/responses/Problem"}
+        }
+      }
+    },
+    "/api/reframed-commits/{reframedCommitId}/classification-overrides": {
+      "post": {
+        "operationId": "overrideClassification",
+        "x-implementation-status": "planned",
+        "tags": ["Classification"],
+        "summary": "Append a Senior classification override",
+        "description": "Requires the assigned or configured Senior and a non-empty reason. The override changes effective routing only; the published Stack Revision and Reframed Commit remain immutable.",
+        "parameters": [
+          {"$ref": "#/components/parameters/ReframedCommitId"},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "./classification-override-command.schema.json"}}}
+        },
+        "responses": {
+          "200": {"$ref": "#/components/responses/ClassificationOverride"},
+          "201": {"$ref": "#/components/responses/ClassificationOverride"},
+          "400": {"$ref": "#/components/responses/Problem"},
+          "401": {"$ref": "#/components/responses/Problem"},
+          "403": {"$ref": "#/components/responses/Problem"},
+          "404": {"$ref": "#/components/responses/Problem"},
+          "409": {"$ref": "#/components/responses/Problem"}
+        }
+      }
+    },
+    "/api/repositories/{owner}/{repository}/agent-profiles": {
+      "get": {
+        "operationId": "listCompatibleAgentProfiles",
+        "x-implementation-status": "planned",
+        "tags": ["Agent checks"],
+        "summary": "List compatible low-level check agents",
+        "description": "Requires fresh repository authorization. A configured repository default may be ordered first but is not selected automatically. The own-agent path is always present.",
+        "parameters": [
+          {"$ref": "#/components/parameters/Owner"},
+          {"$ref": "#/components/parameters/Repository"},
+          {"name": "capability", "in": "query", "required": true, "schema": {"type": "string", "const": "check_low_level_commit"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Compatible profiles and own-agent availability; no profile is implicitly selected.",
+            "headers": {"Cache-Control": {"$ref": "#/components/headers/NoStore"}},
+            "content": {"application/json": {"schema": {"$ref": "./agent-profiles-response.schema.json"}}}
+          },
+          "401": {"$ref": "#/components/responses/Problem"},
+          "403": {"$ref": "#/components/responses/Problem"},
+          "404": {"$ref": "#/components/responses/Problem"}
+        }
+      }
+    },
+    "/api/reframed-commits/{reframedCommitId}/agent-check-tasks": {
+      "post": {
+        "operationId": "createLowLevelAgentCheckTask",
+        "x-implementation-status": "planned",
+        "tags": ["Agent checks"],
+        "summary": "Create an explicitly selected low-level Agent Check task",
+        "description": "A current repository reviewer or collaborator may initiate a check. The service verifies the selected profile capability, effective low-level route, current Active Stack, and complete exact target. Credentials are returned only in the response header.",
+        "parameters": [
+          {"$ref": "#/components/parameters/ReframedCommitId"},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "./create-agent-check-task-command.schema.json"}}}
+        },
+        "responses": {
+          "200": {"$ref": "#/components/responses/AgentCheckTask"},
+          "201": {"$ref": "#/components/responses/AgentCheckTask"},
+          "400": {"$ref": "#/components/responses/Problem"},
+          "401": {"$ref": "#/components/responses/Problem"},
+          "403": {"$ref": "#/components/responses/Problem"},
+          "404": {"$ref": "#/components/responses/Problem"},
+          "409": {"$ref": "#/components/responses/Problem"},
+          "429": {"$ref": "#/components/responses/Problem"}
+        }
+      }
+    },
+    "/api/agent-check-tasks/{taskId}/bundle": {
+      "get": {
+        "operationId": "pullLowLevelAgentCheckTask",
+        "x-implementation-status": "planned",
+        "tags": ["Agent checks"],
+        "summary": "Pull the credential-free exact-target Agent Check task",
+        "description": "Accepts a user session or the short-lived token scoped to this task. Repository access is rechecked for user sessions; a task token cannot read another task.",
+        "parameters": [{"$ref": "#/components/parameters/TaskId"}],
+        "responses": {
+          "200": {
+            "description": "Credential-free task document.",
+            "headers": {"Cache-Control": {"$ref": "#/components/headers/NoStore"}},
+            "content": {"application/json": {"schema": {"$ref": "./low-level-check-task.schema.json"}}}
+          },
+          "401": {"$ref": "#/components/responses/Problem"},
+          "403": {"$ref": "#/components/responses/Problem"},
+          "404": {"$ref": "#/components/responses/Problem"},
+          "410": {"$ref": "#/components/responses/Problem"}
+        }
+      }
+    },
+    "/api/agent-check-tasks/{taskId}/results": {
+      "post": {
+        "operationId": "submitLowLevelAgentCheckResult",
+        "x-implementation-status": "planned",
+        "tags": ["Agent checks"],
+        "summary": "Submit structured Agent Check evidence",
+        "description": "The server treats every field as untrusted, validates protocol and exact binding, sanitizes rendered text, and never executes supplied commands. A newer valid result creates a new immutable check that may supersede the prior check without mutation or deletion.",
+        "parameters": [
+          {"$ref": "#/components/parameters/TaskId"},
+          {"$ref": "#/components/parameters/IdempotencyKey"}
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json": {"schema": {"$ref": "./low-level-check-result.schema.json"}}}
+        },
+        "responses": {
+          "200": {"$ref": "#/components/responses/AgentCheck"},
+          "201": {"$ref": "#/components/responses/AgentCheck"},
+          "400": {"$ref": "#/components/responses/Problem"},
+          "401": {"$ref": "#/components/responses/Problem"},
+          "403": {"$ref": "#/components/responses/Problem"},
+          "404": {"$ref": "#/components/responses/Problem"},
+          "409": {"$ref": "#/components/responses/Problem"},
+          "410": {"$ref": "#/components/responses/Problem"},
+          "429": {"$ref": "#/components/responses/Problem"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Authenticated user session or a short-lived capability-, repository-, and single-task-scoped token. Persist only a one-way token digest."
+      }
+    },
+    "headers": {
+      "NoStore": {
+        "description": "Prevents storage of private review-routing and evidence metadata.",
+        "required": true,
+        "schema": {"type": "string", "const": "no-store, max-age=0"}
+      },
+      "TaskToken": {
+        "description": "Short-lived bearer credential scoped to one Agent Check task. It is transport state, never part of the task document, and must not be logged.",
+        "required": true,
+        "schema": {"type": "string", "pattern": "^rst_check_[A-Za-z0-9_-]{32,256}$"}
+      }
+    },
+    "parameters": {
+      "RoundId": {"name": "roundId", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"}},
+      "ReframedCommitId": {"name": "reframedCommitId", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$"}},
+      "TaskId": {"name": "taskId", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}$"}},
+      "Owner": {"name": "owner", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,100}$"}},
+      "Repository": {"name": "repository", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[A-Za-z0-9_.-]{1,100}$"}},
+      "IdempotencyKey": {"name": "Idempotency-Key", "in": "header", "required": true, "schema": {"type": "string", "pattern": "^[A-Za-z0-9_.:-]{16,128}$"}},
+      "IfMatch": {
+        "name": "If-Match",
+        "in": "header",
+        "required": true,
+        "description": "Weak ETag containing the expected human review state version. It must exactly match body expectedVersion.",
+        "schema": {"type": "string", "pattern": "^W/\\\"[0-9]+\\\"$"}
+      }
+    },
+    "responses": {
+      "Problem": {
+        "description": "Stable, non-source-bearing problem response.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/NoStore"}},
+        "content": {"application/problem+json": {"schema": {"$ref": "./problem.schema.json"}}}
+      },
+      "HumanReview": {
+        "description": "Created event and derived per-actor human review state; not a GitHub approval.",
+        "headers": {
+          "Cache-Control": {"$ref": "#/components/headers/NoStore"},
+          "ETag": {
+            "description": "Weak ETag for the returned human review state version.",
+            "required": true,
+            "schema": {"type": "string", "pattern": "^W/\\\"[1-9][0-9]*\\\"$"}
+          }
+        },
+        "content": {"application/json": {"schema": {"$ref": "./human-review-response.schema.json"}}}
+      },
+      "ClassificationOverride": {
+        "description": "Append-only override and derived effective routing.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/NoStore"}},
+        "content": {"application/json": {"schema": {"$ref": "./classification-override-response.schema.json"}}}
+      },
+      "AgentCheckTask": {
+        "description": "Credential-free exact-target task with its credential transported separately.",
+        "headers": {
+          "Cache-Control": {"$ref": "#/components/headers/NoStore"},
+          "Review-Stack-Task-Token": {"$ref": "#/components/headers/TaskToken"}
+        },
+        "content": {"application/json": {"schema": {"$ref": "./low-level-check-task.schema.json"}}}
+      },
+      "AgentCheck": {
+        "description": "Immutable Agent Check record. Passed means Agent checked, never human approval.",
+        "headers": {"Cache-Control": {"$ref": "#/components/headers/NoStore"}},
+        "content": {"application/json": {"schema": {"$ref": "./agent-check-response.schema.json"}}}
+      }
+    }
+  }
+}
