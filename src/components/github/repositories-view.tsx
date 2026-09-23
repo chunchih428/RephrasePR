@@ -10,6 +10,7 @@ import {
 import type {
   GitHubConnectionState,
   GitHubInstallation,
+  GitHubPullRequestSummary,
   GitHubRepository,
 } from '@/fixtures/github/types'
 import {
@@ -25,8 +26,6 @@ import {MirrorModal} from './mirror-modal'
 import {
   Button,
   CheckCircleFillIcon,
-  ClockIcon,
-  DiffIcon,
   GitPullRequestIcon,
   Heading,
   Label,
@@ -68,6 +67,16 @@ function getDisconnectedFixturesServerSnapshot(): string {
   return '[]'
 }
 
+function getCustomPrsSnapshot(): string {
+  if (typeof window === 'undefined' || !window.sessionStorage) return '{}'
+  return window.sessionStorage.getItem('review-stack:custom-pull-requests') ?? '{}'
+}
+
+function getCustomPrsServerSnapshot(): string {
+  return '{}'
+}
+
+
 interface RepositoriesViewProps {
   initialState?: GitHubConnectionState
   repositories?: GitHubRepository[]
@@ -98,6 +107,20 @@ export function RepositoriesView({
     getDisconnectedFixturesServerSnapshot,
   )
 
+  const customPrsJson = useSyncExternalStore(
+    subscribeStorage,
+    getCustomPrsSnapshot,
+    getCustomPrsServerSnapshot,
+  )
+
+  const customPrsMap = useMemo<Record<string, GitHubPullRequestSummary[]>>(() => {
+    try {
+      return JSON.parse(customPrsJson)
+    } catch {
+      return {}
+    }
+  }, [customPrsJson])
+
   const customRepos = useMemo<GitHubRepository[]>(() => {
     try {
       const parsed = JSON.parse(customReposJson) as GitHubRepository[]
@@ -115,6 +138,21 @@ export function RepositoriesView({
       return []
     }
   }, [disconnectedFixturesJson])
+
+  const getRealOpenPrCount = (repoFullName: string, defaultCount: number): number => {
+    const basePrs = defaultPullRequests[repoFullName]
+    const customPrs = customPrsMap[repoFullName] ?? []
+    if (basePrs !== undefined || customPrs.length > 0) {
+      const all = [...(basePrs ?? [])]
+      for (const cp of customPrs) {
+        if (!all.some((p) => p.number === cp.number)) {
+          all.push(cp)
+        }
+      }
+      return all.filter((p) => p.state === 'open').length
+    }
+    return defaultCount
+  }
 
   const combinedRepositories = useMemo(() => {
     const disconnectedSet = new Set(disconnectedFixtures.map((s) => s.toLowerCase()))
@@ -313,10 +351,12 @@ export function RepositoriesView({
 
   return (
     <div className={`page-width ${styles.page}`}>
-      <ConnectionStatusBanner
-        activeState={connectionState}
-        onStateChange={setConnectionState}
-      />
+      {connectionState !== 'connected' && (
+        <ConnectionStatusBanner
+          activeState={connectionState}
+          onStateChange={setConnectionState}
+        />
+      )}
 
       {connectionState === 'disconnected' ? (
         <DisconnectedView />
@@ -459,18 +499,10 @@ export function RepositoriesView({
                       </Label>
                       {repo.syncStatus === 'rate-limited' ? (
                         <Label variant="attention">Rate limited</Label>
-                      ) : (
-                        <Label variant="success">Synced</Label>
-                      )}
-                      {repo.isMirror && (
-                        <Label variant="accent">Mirrored</Label>
-                      )}
+                      ) : null}
                     </div>
 
                     <div className={styles.repoCardActions}>
-                      <Link href={`/${repo.owner}/${repo.name}/pulls`} className={styles.cardActionLink}>
-                        <Button size="small">View pull requests</Button>
-                      </Link>
                       <Button
                         size="small"
                         variant="invisible"
@@ -489,35 +521,14 @@ export function RepositoriesView({
                     <div className={styles.repoMetadataGroup}>
                       <span className={styles.metaItem}>
                         <GitPullRequestIcon size={14} />
-                        <strong>{repo.openPullRequestCount}</strong> open PRs
-                      </span>
-                      <span className={styles.metaDivider}>·</span>
-                      <span className={styles.metaItem}>
-                        <DiffIcon size={14} />
-                        <strong>{repo.activeReviewStackCount}</strong> active stacks
-                      </span>
-                      <span className={styles.metaDivider}>·</span>
-                      <span className={styles.metaItem}>
-                        <ClockIcon size={14} />
-                        Synced 15m ago
+                        <strong>{getRealOpenPrCount(repo.fullName, repo.openPullRequestCount)}</strong> open PRs
                       </span>
                     </div>
-
-                    <span className={styles.branchTag}>
-                      default: <code>{repo.defaultBranch}</code>
-                    </span>
                   </div>
                 </article>
               ))
             )}
           </div>
-
-          <footer className={styles.footerNote}>
-            <ShieldCheckIcon size={16} className={styles.shieldIcon} />
-            <Text>
-              Review Stack synchronizes repository metadata without modifying source repositories. No push, merge, or write operations are ever executed.
-            </Text>
-          </footer>
         </>
       )}
 

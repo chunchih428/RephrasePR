@@ -117,5 +117,7 @@ describe('GitHub typed fixtures', () => {
     // Unknown PR
     const notFound = getPullRequestOverviewData('onnxruntime', 'onnxruntime-qnn', 9999)
     expect(notFound).toBeNull()
+    const fakePr32266 = getPullRequestOverviewData('onnxruntime', 'onnxruntime-qnn', 32266)
+    expect(fakePr32266).toBeNull()
   })
 })

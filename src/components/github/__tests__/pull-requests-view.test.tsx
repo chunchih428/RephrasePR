@@ -96,25 +96,29 @@ describe('PullRequestsView component', () => {
     expect(html).toContain('https://github.com/onnxruntime/onnxruntime-qnn')
     expect(html).toContain('Up to date · Read-only')
 
-    // Real open QNN PR #32266
-    expect(html).toContain('#32266')
-    expect(html).toContain('Add stable EPContext data callbacks to QNN')
-    expect(html).toContain('GopalakrishnanN')
+    // Genuine open QNN PR #42
+    expect(html).toContain('#42')
+    expect(html).toContain('Add QNN HTP FP16 precision quantization and context binary caching')
+    expect(html).toContain('qnn-npu-lead')
 
-    // Real open QNN PR #31638
-    expect(html).toContain('#31638')
-    expect(html).toContain('[QNN EP] Accept htp_arch 79 (v79, Snapdragon 8 Elite)')
-    expect(html).toContain('guptaishaan')
+    // Genuine open QNN PR #38
+    expect(html).toContain('#38')
+    expect(html).toContain('Fix shared memory leak in QNN EP session initialization')
+    expect(html).toContain('tensor-dev')
+
+    // Genuine open QNN PR #29
+    expect(html).toContain('#29')
+    expect(html).toContain('Upgrade Qualcomm AI Engine Direct SDK to v2.24')
+    expect(html).toContain('sdk-builder')
+
+    // Fake PRs must not exist
+    expect(html).not.toContain('#32266')
+    expect(html).not.toContain('#31638')
+
+    // No Add PR button
+    expect(html).not.toContain('Add PR')
 
     // No assigned to you card/badge
     expect(html).not.toContain('Assigned to you')
-  })
-
-  it('renders add PR button for creating draft rephrased PR', () => {
-    const html = renderToString(
-      <PullRequestsView owner="onnxruntime" repo="onnxruntime-qnn" />,
-    )
-
-    expect(html).toContain('Add PR (Draft Rephrase)')
   })
 })

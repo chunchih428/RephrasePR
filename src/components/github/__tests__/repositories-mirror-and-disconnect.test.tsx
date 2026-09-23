@@ -139,7 +139,6 @@ describe('Repository Mirroring and Disconnection Test Suite', () => {
       // Disconnect button must be present in the actions area
       expect(html).toContain('Disconnect')
       expect(html).toContain('aria-label="Disconnect onnxruntime/onnxruntime-qnn"')
-      expect(html).toContain('View pull requests')
     })
 
     it('renders Disconnect button for custom added repositories in list', () => {

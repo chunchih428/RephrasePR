@@ -23,17 +23,14 @@ import {
   CheckCircleFillIcon,
   CommentDiscussionIcon,
   CounterLabel,
-  DiffIcon,
   GitPullRequestIcon,
   Heading,
   Label,
   MirrorIcon,
-  PlusIcon,
   SearchIcon,
   Text,
   TextInput,
 } from './ui'
-import {AddPrModal} from './add-pr-modal'
 import {DisconnectModal} from './disconnect-modal'
 import styles from './pull-requests-view.module.css'
 
@@ -83,7 +80,6 @@ export function PullRequestsView({
   const [connectionState, setConnectionState] = useState<GitHubConnectionState>(initialState)
   const [searchQuery, setSearchQuery] = useState('')
   const [stateFilter, setStateFilter] = useState<'all' | 'open' | 'closed'>('all')
-  const [isAddPrModalOpen, setIsAddPrModalOpen] = useState(false)
   const [isDisconnectModalOpen, setIsDisconnectModalOpen] = useState(false)
 
   const repositoryFullName = `${owner}/${repo}`
@@ -217,10 +213,12 @@ export function PullRequestsView({
 
   return (
     <div className={`page-width ${styles.page}`}>
-      <ConnectionStatusBanner
-        activeState={connectionState}
-        onStateChange={setConnectionState}
-      />
+      {connectionState !== 'connected' && (
+        <ConnectionStatusBanner
+          activeState={connectionState}
+          onStateChange={setConnectionState}
+        />
+      )}
 
       {connectionState === 'disconnected' ? (
         <EmptyRepositoryView owner={owner} repo={repo} />
@@ -268,9 +266,6 @@ export function PullRequestsView({
                   </Button>
                 </div>
               </div>
-              <p className={styles.mirrorDescriptionText}>
-                This repository is a local mirror for Qualcomm Neural Processing SDK (QNN) Execution Provider. Review rounds, stacks, and directions are tracked with full SHA identity and zero external network access.
-              </p>
             </div>
           )}
 
@@ -283,26 +278,6 @@ export function PullRequestsView({
               <Text className={styles.subtitle}>
                 Inspect immutable Review Rounds and launch Review Stack workspaces.
               </Text>
-            </div>
-
-            <div className={styles.headerActions}>
-              <Button
-                variant="primary"
-                leadingVisual={PlusIcon}
-                onClick={() => setIsAddPrModalOpen(true)}
-              >
-                + Add PR (Draft Rephrase)
-              </Button>
-              {rawPullRequests.length > 0 && (
-                <Link
-                  href={`/${owner}/${repo}/pulls/${rawPullRequests[0].number}/overview`}
-                  className={styles.fixtureDirectLink}
-                >
-                  <Button leadingVisual={DiffIcon}>
-                    Open PR #{rawPullRequests[0].number} overview
-                  </Button>
-                </Link>
-              )}
             </div>
           </section>
 
@@ -416,13 +391,6 @@ export function PullRequestsView({
           </div>
         </>
       )}
-
-      <AddPrModal
-        isOpen={isAddPrModalOpen}
-        onClose={() => setIsAddPrModalOpen(false)}
-        owner={owner}
-        repo={repo}
-      />
 
       <DisconnectModal
         isOpen={isDisconnectModalOpen}
