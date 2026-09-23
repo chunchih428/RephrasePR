@@ -36,6 +36,7 @@ export function parseRepositoryInput(input: string): {
 
   cleaned = cleaned.replace(/^https?:\/\//i, '')
   cleaned = cleaned.replace(/^github\.com\//i, '')
+  cleaned = cleaned.replace(/^\/+|\/+$/g, '')
   cleaned = cleaned.replace(/\.git$/i, '')
   cleaned = cleaned.replace(/^\/+|\/+$/g, '')
 

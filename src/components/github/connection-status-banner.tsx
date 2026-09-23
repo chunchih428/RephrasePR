@@ -1,5 +1,6 @@
 'use client'
 
+import {useState} from 'react'
 import type {GitHubConnectionState} from '@/fixtures/github/types'
 import {DatabaseIcon, Label, ShieldCheckIcon, Text} from './ui'
 import styles from './connection-status-banner.module.css'
@@ -8,13 +9,16 @@ interface ConnectionStatusBannerProps {
   activeState: GitHubConnectionState
   onStateChange?: (state: GitHubConnectionState) => void
   compact?: boolean
+  defaultExpanded?: boolean
 }
 
 export function ConnectionStatusBanner({
   activeState,
   onStateChange,
   compact = false,
+  defaultExpanded = false,
 }: ConnectionStatusBannerProps) {
+  const [isExpanded, setIsExpanded] = useState(defaultExpanded)
   const states: Array<{id: GitHubConnectionState; label: string}> = [
     {id: 'connected', label: 'Connected'},
     {id: 'disconnected', label: 'Disconnected'},
@@ -41,15 +45,27 @@ export function ConnectionStatusBanner({
           </span>
         </div>
 
-        <div className={styles.activeStateIndicator}>
-          <span className={styles.stateDot} data-state={activeState} aria-hidden="true" />
-          <Text className={styles.stateText}>
-            Simulated state: <strong>{activeState}</strong>
-          </Text>
+        <div className={styles.statusRightGroup}>
+          <div className={styles.activeStateIndicator}>
+            <span className={styles.stateDot} data-state={activeState} aria-hidden="true" />
+            <Text className={styles.stateText}>
+              Simulated: <strong>{activeState}</strong>
+            </Text>
+          </div>
+          {onStateChange ? (
+            <button
+              type="button"
+              className={styles.toggleSimulatorButton}
+              onClick={() => setIsExpanded(!isExpanded)}
+              aria-expanded={isExpanded}
+            >
+              {isExpanded ? 'Hide simulator ▲' : 'Simulate states ▼'}
+            </button>
+          ) : null}
         </div>
       </div>
 
-      {onStateChange ? (
+      {onStateChange && isExpanded ? (
         <div className={styles.switcherRow}>
           <span className={styles.switcherLabel}>Simulate connection state:</span>
           <div className={styles.buttonGroup} role="group" aria-label="Simulate connection state">

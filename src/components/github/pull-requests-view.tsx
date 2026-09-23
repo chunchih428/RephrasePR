@@ -34,6 +34,7 @@ import {
   TextInput,
 } from './ui'
 import {AddPrModal} from './add-pr-modal'
+import {DisconnectModal} from './disconnect-modal'
 import styles from './pull-requests-view.module.css'
 
 function subscribeStorage(callback: () => void) {
@@ -69,6 +70,7 @@ interface PullRequestsViewProps {
   repo: string
   initialState?: GitHubConnectionState
   pullRequests?: GitHubPullRequestSummary[]
+  repositories?: GitHubRepository[]
 }
 
 export function PullRequestsView({
@@ -76,13 +78,56 @@ export function PullRequestsView({
   repo,
   initialState = 'connected',
   pullRequests,
+  repositories,
 }: PullRequestsViewProps) {
   const [connectionState, setConnectionState] = useState<GitHubConnectionState>(initialState)
   const [searchQuery, setSearchQuery] = useState('')
   const [stateFilter, setStateFilter] = useState<'all' | 'open' | 'closed'>('all')
   const [isAddPrModalOpen, setIsAddPrModalOpen] = useState(false)
+  const [isDisconnectModalOpen, setIsDisconnectModalOpen] = useState(false)
 
   const repositoryFullName = `${owner}/${repo}`
+
+  const handleConfirmDisconnect = () => {
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        // 1. Remove from custom-repositories
+        const currentCustomJson = window.sessionStorage.getItem('review-stack:custom-repositories')
+        const currentCustom = currentCustomJson ? JSON.parse(currentCustomJson) : []
+        if (Array.isArray(currentCustom)) {
+          const updated = currentCustom.filter((r: GitHubRepository) => r.fullName.toLowerCase() !== repositoryFullName.toLowerCase())
+          window.sessionStorage.setItem('review-stack:custom-repositories', JSON.stringify(updated))
+        }
+
+        // 2. Remove from custom-pull-requests
+        const currentPrsJson = window.sessionStorage.getItem('review-stack:custom-pull-requests')
+        if (currentPrsJson) {
+          const currentPrs = JSON.parse(currentPrsJson)
+          delete currentPrs[repositoryFullName]
+          window.sessionStorage.setItem('review-stack:custom-pull-requests', JSON.stringify(currentPrs))
+        }
+
+        // 3. Mark in disconnected fixtures
+        const currentDisconnectedJson = window.sessionStorage.getItem('review-stack:disconnected-fixtures')
+        const currentDisconnected = currentDisconnectedJson ? JSON.parse(currentDisconnectedJson) : []
+        if (Array.isArray(currentDisconnected) && !currentDisconnected.some((s: string) => s.toLowerCase() === repositoryFullName.toLowerCase())) {
+          window.sessionStorage.setItem(
+            'review-stack:disconnected-fixtures',
+            JSON.stringify([...currentDisconnected, repositoryFullName]),
+          )
+        }
+
+        window.dispatchEvent(new Event('review-stack:storage-change'))
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    if (typeof window !== 'undefined') {
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.href = '/repositories'
+    }
+  }
 
   const customPrsJson = useSyncExternalStore(
     subscribeStorage,
@@ -113,10 +158,22 @@ export function PullRequestsView({
     }
   }, [customReposJson, repositoryFullName])
 
-  const repoMeta = useMemo(
-    () => customRepoMeta ?? defaultRepositories.find((r) => r.fullName === repositoryFullName),
-    [customRepoMeta, repositoryFullName],
-  )
+  const repoMeta = useMemo(() => {
+    if (repositories) {
+      return (
+        repositories.find(
+          (r) => r.fullName.toLowerCase() === repositoryFullName.toLowerCase(),
+        ) ?? null
+      )
+    }
+    return (
+      customRepoMeta ??
+      defaultRepositories.find(
+        (r) => r.fullName.toLowerCase() === repositoryFullName.toLowerCase(),
+      ) ??
+      null
+    )
+  }, [repositories, customRepoMeta, repositoryFullName])
   const rawPullRequests = useMemo(() => {
     if (pullRequests) return pullRequests
     const baseList = defaultPullRequests[repositoryFullName] ?? []
@@ -201,6 +258,15 @@ export function PullRequestsView({
                 <span className={styles.mirrorStatusPill}>
                   <CheckCircleFillIcon size={12} /> Up to date · Read-only
                 </span>
+                <div style={{marginLeft: 'auto'}}>
+                  <Button
+                    size="small"
+                    variant="danger"
+                    onClick={() => setIsDisconnectModalOpen(true)}
+                  >
+                    Disconnect mirror
+                  </Button>
+                </div>
               </div>
               <p className={styles.mirrorDescriptionText}>
                 This repository is a local mirror for Qualcomm Neural Processing SDK (QNN) Execution Provider. Review rounds, stacks, and directions are tracked with full SHA identity and zero external network access.
@@ -356,6 +422,13 @@ export function PullRequestsView({
         onClose={() => setIsAddPrModalOpen(false)}
         owner={owner}
         repo={repo}
+      />
+
+      <DisconnectModal
+        isOpen={isDisconnectModalOpen}
+        repoFullName={repositoryFullName}
+        onClose={() => setIsDisconnectModalOpen(false)}
+        onConfirm={handleConfirmDisconnect}
       />
     </div>
   )

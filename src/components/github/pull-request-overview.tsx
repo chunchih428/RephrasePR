@@ -225,13 +225,13 @@ export function PullRequestOverview({
 
       {/* Spec 02 Section 8: Summary Row */}
       <section className={styles.summaryRow} aria-label="Review history summary">
-        <div className={styles.summaryMetric}>
+        <div className={styles.summaryMetric} title={`Head: ${currentHeadSha}\nBase: ${baseSha}`}>
           <span className={styles.metricLabel}>Current Head SHA</span>
           <div className={styles.metricValueSha}>
             <GitCommitIcon size={16} className={styles.commitIcon} />
-            <code>{currentHeadSha}</code>
+            <code>{currentHeadSha.slice(0, 7)}</code>
           </div>
-          <span className={styles.metricSub}>{`Base SHA: ${baseSha}`}</span>
+          <span className={styles.metricSub}>{`Base SHA: ${baseSha.slice(0, 7)}`}</span>
         </div>
 
         <div className={styles.summaryMetric}>
@@ -333,14 +333,14 @@ export function PullRequestOverview({
             {/* Selected Head SHA Detail & Review Progress */}
             <div className={styles.selectedRoundPanel}>
               <div className={styles.selectedHeadBar}>
-                <div className={styles.selectedHeadMeta}>
+                <div className={styles.selectedHeadMeta} title={`Head: ${selectedRound.headSha}\nBase: ${selectedRound.baseSha}`}>
                   <div className={styles.selectedTitleRow}>
                     <strong className={styles.selectedRoundTitle}>Round {selectedRound.roundNumber}</strong>
                     <span className={styles.selectedShaDisplay}>
-                      Head: <code>{selectedRound.headSha}</code>
+                      Head: <code>{selectedRound.headSha.slice(0, 7)}</code>
                     </span>
                     <span className={styles.selectedBaseDisplay}>
-                      Base: <code>{selectedRound.baseSha}</code>
+                      Base: <code>{selectedRound.baseSha.slice(0, 7)}</code>
                     </span>
                     {selectedRound.state === 'current' ? (
                       <Label variant="success">Current</Label>
@@ -350,7 +350,10 @@ export function PullRequestOverview({
                       <Label variant="neutral">Historical</Label>
                     )}
                   </div>
-                  <p className={styles.selectedMessage}>{selectedRound.commitMessage}</p>
+                  {selectedRound.commitMessage &&
+                  selectedRound.commitMessage.trim().toLowerCase() !== pullRequest.title.trim().toLowerCase() ? (
+                    <p className={styles.selectedMessage}>{selectedRound.commitMessage}</p>
+                  ) : null}
                 </div>
 
                 <div className={styles.selectedActions}>
@@ -485,11 +488,11 @@ export function PullRequestOverview({
                         </Label>
                       )}
 
-                      <span className={styles.roundShaIdentity}>
+                      <span className={styles.roundShaIdentity} title={`Head: ${round.headSha}\nBase: ${round.baseSha}`}>
                         <GitCommitIcon size={14} className={styles.commitIcon} />
-                        <span>Head: <code>{round.headSha}</code></span>
+                        <span>Head: <code>{round.headSha.slice(0, 7)}</code></span>
                         <span className={styles.shaDivider}>·</span>
-                        <span>Base: <code>{round.baseSha}</code></span>
+                        <span>Base: <code>{round.baseSha.slice(0, 7)}</code></span>
                       </span>
                     </div>
 
@@ -583,17 +586,25 @@ export function PullRequestOverview({
             })}
           </div>
 
-          <StackRevisionSwitcher
-            revisions={[...fixtureStackRevisions]}
-            selectedRevisionId={selectedRevisionId}
-            activeRevisionId={activeRevisionId}
-            canActivate
-            onPreview={setSelectedRevisionId}
-            onMakeActive={(revisionId) => {
-              setSelectedRevisionId(revisionId)
-              setActiveRevisionId(revisionId)
-            }}
-          />
+          <details className={styles.advancedRevisionsWrapper}>
+            <summary className={styles.advancedRevisionsSummary}>
+              <span className={styles.advancedRevisionsTitle}>Stack Revisions &amp; Producers</span>
+              <CounterLabel>{fixtureStackRevisions.length}</CounterLabel>
+            </summary>
+            <div className={styles.advancedRevisionsBody}>
+              <StackRevisionSwitcher
+                revisions={[...fixtureStackRevisions]}
+                selectedRevisionId={selectedRevisionId}
+                activeRevisionId={activeRevisionId}
+                canActivate
+                onPreview={setSelectedRevisionId}
+                onMakeActive={(revisionId) => {
+                  setSelectedRevisionId(revisionId)
+                  setActiveRevisionId(revisionId)
+                }}
+              />
+            </div>
+          </details>
         </div>
 
         {/* Side Column: Attention Panel & Actions */}
@@ -607,7 +618,10 @@ export function PullRequestOverview({
             </div>
 
             {attentionItems.length === 0 ? (
-              <Text className={styles.emptyAttention}>No blocking items or pending escalations.</Text>
+              <div className={styles.emptyAttentionRow}>
+                <CheckCircleFillIcon size={14} className={styles.emptyAttentionIcon} />
+                <Text className={styles.emptyAttention}>No blocking items or pending escalations.</Text>
+              </div>
             ) : (
               <div className={styles.attentionList}>
                 {attentionItems.map((item) => (

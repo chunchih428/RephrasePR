@@ -19,6 +19,7 @@ import {
   RateLimitedView,
 } from './connection-states'
 import {ConnectionStatusBanner} from './connection-status-banner'
+import {DisconnectModal} from './disconnect-modal'
 import {LostAccessView} from './lost-access-view'
 import {MirrorModal} from './mirror-modal'
 import {
@@ -58,6 +59,15 @@ function getCustomReposServerSnapshot(): string {
   return '[]'
 }
 
+function getDisconnectedFixturesSnapshot(): string {
+  if (typeof window === 'undefined' || !window.sessionStorage) return '[]'
+  return window.sessionStorage.getItem('review-stack:disconnected-fixtures') ?? '[]'
+}
+
+function getDisconnectedFixturesServerSnapshot(): string {
+  return '[]'
+}
+
 interface RepositoriesViewProps {
   initialState?: GitHubConnectionState
   repositories?: GitHubRepository[]
@@ -72,12 +82,20 @@ export function RepositoriesView({
   const [searchQuery, setSearchQuery] = useState('')
   const [repoList, setRepoList] = useState<GitHubRepository[]>(repositories)
   const [isMirrorModalOpen, setIsMirrorModalOpen] = useState<boolean>(false)
+  const [repoToDisconnect, setRepoToDisconnect] = useState<GitHubRepository | null>(null)
   const [successNotification, setSuccessNotification] = useState<{repo: string; pr: number} | null>(null)
+  const [disconnectNotification, setDisconnectNotification] = useState<string | null>(null)
 
   const customReposJson = useSyncExternalStore(
     subscribeStorage,
     getCustomReposSnapshot,
     getCustomReposServerSnapshot,
+  )
+
+  const disconnectedFixturesJson = useSyncExternalStore(
+    subscribeStorage,
+    getDisconnectedFixturesSnapshot,
+    getDisconnectedFixturesServerSnapshot,
   )
 
   const customRepos = useMemo<GitHubRepository[]>(() => {
@@ -89,11 +107,22 @@ export function RepositoriesView({
     }
   }, [customReposJson])
 
+  const disconnectedFixtures = useMemo<string[]>(() => {
+    try {
+      const parsed = JSON.parse(disconnectedFixturesJson) as string[]
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
+    }
+  }, [disconnectedFixturesJson])
+
   const combinedRepositories = useMemo(() => {
+    const disconnectedSet = new Set(disconnectedFixtures.map((s) => s.toLowerCase()))
     const existingNames = new Set(repoList.map((r) => r.fullName.toLowerCase()))
     const additional = customRepos.filter((r) => !existingNames.has(r.fullName.toLowerCase()))
-    return [...additional, ...repoList]
-  }, [repoList, customRepos])
+    const all = [...additional, ...repoList]
+    return all.filter((r) => !disconnectedSet.has(r.fullName.toLowerCase()))
+  }, [repoList, customRepos, disconnectedFixtures])
 
   // Automated background cache maintenance (silent trigger)
   const autoPruneCacheTrigger = () => {
@@ -110,6 +139,21 @@ export function RepositoriesView({
     // Silently trigger background cache cleanup
     autoPruneCacheTrigger()
     setSuccessNotification({repo: repoFullName, pr: referencedPrNumber})
+    setDisconnectNotification(null)
+
+    // If previously disconnected fixture, remove from disconnected fixtures
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        const currentDisconnectedJson = window.sessionStorage.getItem('review-stack:disconnected-fixtures')
+        if (currentDisconnectedJson) {
+          const currentDisconnected = JSON.parse(currentDisconnectedJson)
+          if (Array.isArray(currentDisconnected)) {
+            const updated = currentDisconnected.filter((s: string) => s.toLowerCase() !== repoFullName.toLowerCase())
+            window.sessionStorage.setItem('review-stack:disconnected-fixtures', JSON.stringify(updated))
+          }
+        }
+      }
+    } catch {}
 
     setRepoList((prev) => {
       const found = prev.find((r) => r.fullName.toLowerCase() === repoFullName.toLowerCase())
@@ -208,6 +252,54 @@ export function RepositoriesView({
     })
   }
 
+  const handleConfirmDisconnect = () => {
+    if (!repoToDisconnect) return
+    const fullName = repoToDisconnect.fullName
+    const fullNameLower = fullName.toLowerCase()
+
+    setRepoList((prev) => prev.filter((r) => r.fullName.toLowerCase() !== fullNameLower))
+
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        // 1. Remove from custom-repositories
+        const currentCustomJson = window.sessionStorage.getItem('review-stack:custom-repositories')
+        const currentCustom = currentCustomJson ? JSON.parse(currentCustomJson) : []
+        if (Array.isArray(currentCustom)) {
+          const updatedCustom = currentCustom.filter(
+            (r: GitHubRepository) => r.fullName.toLowerCase() !== fullNameLower,
+          )
+          window.sessionStorage.setItem('review-stack:custom-repositories', JSON.stringify(updatedCustom))
+        }
+
+        // 2. Remove from custom-pull-requests
+        const currentPrsJson = window.sessionStorage.getItem('review-stack:custom-pull-requests')
+        if (currentPrsJson) {
+          const currentPrs = JSON.parse(currentPrsJson)
+          delete currentPrs[fullName]
+          window.sessionStorage.setItem('review-stack:custom-pull-requests', JSON.stringify(currentPrs))
+        }
+
+        // 3. Mark in disconnected fixtures
+        const currentDisconnectedJson = window.sessionStorage.getItem('review-stack:disconnected-fixtures')
+        const currentDisconnected = currentDisconnectedJson ? JSON.parse(currentDisconnectedJson) : []
+        if (Array.isArray(currentDisconnected) && !currentDisconnected.some((s: string) => s.toLowerCase() === fullNameLower)) {
+          window.sessionStorage.setItem(
+            'review-stack:disconnected-fixtures',
+            JSON.stringify([...currentDisconnected, fullName]),
+          )
+        }
+
+        window.dispatchEvent(new Event('review-stack:storage-change'))
+      }
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+
+    setDisconnectNotification(`已中斷與 ${fullName} 的鏡像連結。`)
+    setSuccessNotification(null)
+    setRepoToDisconnect(null)
+  }
+
   const filteredRepositories = useMemo(() => {
     const query = searchQuery.trim().toLowerCase()
     if (!query) return combinedRepositories
@@ -240,7 +332,7 @@ export function RepositoriesView({
         <RateLimitedView resetsInMinutes={14} />
       ) : connectionState === 'loading' ? (
         <LoadingSkeletonView label="Loading connected repositories…" />
-      ) : connectionState === 'empty' || repositories.length === 0 ? (
+      ) : connectionState === 'empty' || combinedRepositories.length === 0 ? (
         <div className={styles.emptyStateCard}>
           <RepoIcon size={44} className={styles.mutedIcon} />
           <Heading as="h2" className={styles.emptyTitle}>
@@ -249,8 +341,8 @@ export function RepositoriesView({
           <Text className={styles.emptyText}>
             No repositories match your active installations or filter criteria.
           </Text>
-          <Button onClick={() => setConnectionState('connected')}>
-            Show fixture repositories
+          <Button onClick={() => setIsMirrorModalOpen(true)}>
+            + Mirror Target Repo
           </Button>
         </div>
       ) : (
@@ -313,6 +405,20 @@ export function RepositoriesView({
             </div>
           )}
 
+          {disconnectNotification && (
+            <div className={styles.disconnectionAlert} role="status">
+              <span>{disconnectNotification}</span>
+              <Button
+                size="small"
+                variant="invisible"
+                onClick={() => setDisconnectNotification(null)}
+                aria-label="Dismiss notification"
+              >
+                ✕
+              </Button>
+            </div>
+          )}
+
           <section className={styles.controlsBar} aria-label="Repository search">
             <TextInput
               aria-label="Search repositories"
@@ -356,11 +462,25 @@ export function RepositoriesView({
                       ) : (
                         <Label variant="success">Synced</Label>
                       )}
+                      {repo.isMirror && (
+                        <Label variant="accent">Mirrored</Label>
+                      )}
                     </div>
 
-                    <Link href={`/${repo.owner}/${repo.name}/pulls`} className={styles.cardActionLink}>
-                      <Button size="small">View pull requests</Button>
-                    </Link>
+                    <div className={styles.repoCardActions}>
+                      <Link href={`/${repo.owner}/${repo.name}/pulls`} className={styles.cardActionLink}>
+                        <Button size="small">View pull requests</Button>
+                      </Link>
+                      <Button
+                        size="small"
+                        variant="invisible"
+                        className={styles.disconnectButton}
+                        onClick={() => setRepoToDisconnect(repo)}
+                        aria-label={`Disconnect ${repo.fullName}`}
+                      >
+                        Disconnect
+                      </Button>
+                    </div>
                   </div>
 
                   <p className={styles.repoDescription}>{repo.description}</p>
@@ -405,6 +525,13 @@ export function RepositoriesView({
         isOpen={isMirrorModalOpen}
         onClose={() => setIsMirrorModalOpen(false)}
         onMirrorSuccess={handleMirrorSuccess}
+      />
+
+      <DisconnectModal
+        isOpen={Boolean(repoToDisconnect)}
+        repoFullName={repoToDisconnect?.fullName ?? ''}
+        onClose={() => setRepoToDisconnect(null)}
+        onConfirm={handleConfirmDisconnect}
       />
     </div>
   )
