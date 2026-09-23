@@ -62,5 +62,39 @@ describe('GitHub pull request import route', () => {
     expect(secondBody.reviewRound).toEqual(firstBody.reviewRound)
     expect(secondBody.roundCreated).toBe(false)
   })
+
+  it('standardizes import pipeline for onnxruntime/onnxruntime-qnn PR #42', async () => {
+    const authorization = `Bearer ${FIXTURE_SESSION_TOKEN}`
+    const request = new Request('http://localhost/api/github/import-pr', {
+      method: 'POST',
+      body: JSON.stringify({
+        owner: 'onnxruntime',
+        repository: 'onnxruntime-qnn',
+        pullRequestNumber: 42,
+      }),
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'http://localhost',
+        Authorization: authorization,
+      },
+    })
+
+    const response = await POST(request)
+    const body = await response.json()
+
+    expect([200, 201]).toContain(response.status)
+    expect(body).toMatchObject({
+      protocolVersion: '1.0',
+      pullRequest: {
+        number: 42,
+        base: {sha: '8a11b02000000000000000000000000000000000'},
+        head: {sha: 'd79f2c1000000000000000000000000000000000'},
+      },
+      reviewRound: {
+        baseSha: '8a11b02000000000000000000000000000000000',
+        originalHeadSha: 'd79f2c1000000000000000000000000000000000',
+      },
+    })
+  })
 })
 

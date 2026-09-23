@@ -48,6 +48,11 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
   const [progress, setProgress] = useState<number>(0)
   const [stageText, setStageText] = useState<string>('')
   const [isCompleted, setIsCompleted] = useState<boolean>(false)
+  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [pipelineResult, setPipelineResult] = useState<{
+    reviewRound?: {id: string; baseSha: string; originalHeadSha: string}
+    roundCreated?: boolean
+  } | null>(null)
 
   // PR list for currently selected repo
   const availablePrs = useMemo<GitHubPullRequestSummary[]>(() => {
@@ -72,36 +77,55 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
     setProgress(0)
     setStageText('')
     setIsCompleted(false)
+    setErrorMessage(null)
+    setPipelineResult(null)
     onClose()
   }
 
   if (!isOpen) return null
 
-  const selectedPr = availablePrs.find((p) => p.number === selectedPrNumber) ?? availablePrs[0]
   const [owner, repo] = selectedRepo.split('/')
 
-  const handleStartMirror = () => {
+  const handleStartMirror = async () => {
     setIsMirroring(true)
+    setErrorMessage(null)
     setProgress(25)
-    setStageText('Querying upstream commit metadata & PR refs (blobless)...')
+    setStageText('Querying repository authorization & upstream ref snapshot...')
 
-    setTimeout(() => {
+    try {
       setProgress(55)
-      setStageText(`Indexing Base SHA ${selectedPr?.baseSha ?? '8a11b02'} & Head SHA ${selectedPr?.headSha ?? 'd79f2c1'}...`)
+      setStageText(`Executing standardized pipeline for ${selectedRepo} #${selectedPrNumber}...`)
 
-      setTimeout(() => {
-        setProgress(85)
-        setStageText(`Synthesizing virtual PR patch manifest for #${selectedPrNumber} (120 KB)...`)
+      const response = await fetch('/api/github/import-pr', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer fixture-session-reviewer',
+        },
+        body: JSON.stringify({
+          owner,
+          repository: repo,
+          pullRequestNumber: selectedPrNumber,
+        }),
+      })
 
-        setTimeout(() => {
-          setProgress(100)
-          setStageText('Virtual mirror mounted with zero full-clone overhead!')
-          setIsCompleted(true)
-          setIsMirroring(false)
-          onMirrorSuccess?.(selectedRepo, selectedPrNumber)
-        }, 350)
-      }, 350)
-    }, 350)
+      if (!response.ok) {
+        const errorJson = await response.json().catch(() => null)
+        throw new Error(errorJson?.error?.message || errorJson?.detail || `Pipeline error (${response.status})`)
+      }
+
+      const result = await response.json()
+      setPipelineResult(result)
+      setProgress(100)
+      setStageText('Standardized mirror pipeline complete: Review Round verified & synchronized.')
+      setIsCompleted(true)
+      setIsMirroring(false)
+      onMirrorSuccess?.(selectedRepo, selectedPrNumber)
+    } catch (err: unknown) {
+      setIsMirroring(false)
+      setProgress(0)
+      setErrorMessage(err instanceof Error ? err.message : 'Pipeline execution failed.')
+    }
   }
 
   return (
@@ -130,15 +154,32 @@ export function MirrorModal({isOpen, onClose, onMirrorSuccess}: MirrorModalProps
         </header>
 
         <div className={styles.modalBody}>
+          {errorMessage ? (
+            <div style={{padding: '12px 16px', background: '#ffebe9', color: '#cf222e', borderRadius: '6px', marginBottom: '16px', fontSize: '13px'}}>
+              <strong>Mirror Pipeline Error:</strong> {errorMessage}
+            </div>
+          ) : null}
+
           {isCompleted ? (
             <div className={styles.successResult}>
               <CheckCircleFillIcon size={40} className={styles.successIcon} />
               <h3 className={styles.successTitle}>Target Mirror Mounted Successfully!</h3>
               <p className={styles.successSubtitle}>
-                Repository <strong>{selectedRepo}</strong> is now mirrored in blobless mode (120 KB). Referenced PR #{selectedPrNumber} is ready for Review Stack analysis.
+                Repository <strong>{selectedRepo}</strong> is now mirrored in blobless mode (120 KB).
+                {pipelineResult?.reviewRound ? (
+                  <span>
+                    {' '}Immutable Review Round: <code>{pipelineResult.reviewRound.id}</code> (Head: <code>{pipelineResult.reviewRound.originalHeadSha.slice(0, 7)}</code>) verified and synchronized.
+                  </span>
+                ) : null}
               </p>
               <div style={{display: 'flex', gap: '10px', marginTop: '8px', flexWrap: 'wrap', justifyContent: 'center'}}>
-                <Link href={`/${owner}/${repo}/pulls/${selectedPrNumber}/overview`}>
+                <Link
+                  href={
+                    selectedRepo === 'onnxruntime/onnxruntime-qnn' && selectedPrNumber === 42
+                      ? `/${owner}/${repo}/pulls/${selectedPrNumber}/rounds/${pipelineResult?.reviewRound?.originalHeadSha?.slice(0, 7) ?? 'd79f2c1'}/stack/stack-qnn-r4`
+                      : `/${owner}/${repo}/pulls/${selectedPrNumber}/overview`
+                  }
+                >
                   <Button variant="primary" leadingVisual={DiffIcon}>
                     Launch PR #{selectedPrNumber} Review Workspace
                   </Button>

@@ -1,4 +1,4 @@
-import {fixtureReviewStackRound} from '@/server/github/fixture/fixture-data'
+import {fixtureQnnRound, fixtureReviewStackRound} from '@/server/github/fixture/fixture-data'
 import {getFixtureGitHubRuntime} from '@/server/github/fixture/fixture-runtime'
 import {FixtureAgentResultValidationAdapter} from './fixture-validation'
 import {InMemoryAgentTaskStore} from './in-memory-store'
@@ -7,17 +7,31 @@ import {AgentTaskService} from './service'
 
 class FixtureAgentTaskTargetAdapter implements AgentTaskTargetPort {
   async findReviewRound(reviewRoundId: string) {
-    if (reviewRoundId !== fixtureReviewStackRound.id) return null
-    return {
-      repository: {
-        owner: fixtureReviewStackRound.repository.owner,
-        name: fixtureReviewStackRound.repository.name,
-      },
-      pullRequestNumber: fixtureReviewStackRound.pullRequestNumber,
-      reviewRoundId: fixtureReviewStackRound.id,
-      baseSha: fixtureReviewStackRound.baseSha,
-      originalHeadSha: fixtureReviewStackRound.originalHeadSha,
+    if (reviewRoundId === fixtureReviewStackRound.id) {
+      return {
+        repository: {
+          owner: fixtureReviewStackRound.repository.owner,
+          name: fixtureReviewStackRound.repository.name,
+        },
+        pullRequestNumber: fixtureReviewStackRound.pullRequestNumber,
+        reviewRoundId: fixtureReviewStackRound.id,
+        baseSha: fixtureReviewStackRound.baseSha,
+        originalHeadSha: fixtureReviewStackRound.originalHeadSha,
+      }
     }
+    if (reviewRoundId === fixtureQnnRound.id) {
+      return {
+        repository: {
+          owner: fixtureQnnRound.repository.owner,
+          name: fixtureQnnRound.repository.name,
+        },
+        pullRequestNumber: fixtureQnnRound.pullRequestNumber,
+        reviewRoundId: fixtureQnnRound.id,
+        baseSha: fixtureQnnRound.baseSha,
+        originalHeadSha: fixtureQnnRound.originalHeadSha,
+      }
+    }
+    return null
   }
 }
 

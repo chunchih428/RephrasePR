@@ -30,6 +30,22 @@ export const fixtureReviewStackRound = Object.freeze({
   originalHeadSha: fixtureGitIdentity.headSha,
 })
 
+export const fixtureQnnRepository = Object.freeze({
+  githubRepositoryId: '8839201',
+  installationId: '8839201',
+  owner: 'onnxruntime',
+  name: 'onnxruntime-qnn',
+  visibility: 'public' as const,
+})
+
+export const fixtureQnnRound = Object.freeze({
+  id: 'round-d79f2c1',
+  repository: fixtureQnnRepository,
+  pullRequestNumber: 42,
+  baseSha: '8a11b02000000000000000000000000000000000',
+  originalHeadSha: 'd79f2c1000000000000000000000000000000000',
+})
+
 export const fixtureIdentityEntries: readonly FixtureIdentityEntry[] = [
   {
     token: FIXTURE_SESSION_TOKEN,
@@ -40,6 +56,7 @@ export const fixtureIdentityEntries: readonly FixtureIdentityEntry[] = [
 export const fixtureRepositoryGrants: readonly FixtureRepositoryGrant[] = [
   {providerUserId: '1001', repository: fixtureRepository},
   {providerUserId: '1001', repository: fixtureReviewStackRepository},
+  {providerUserId: '1001', repository: fixtureQnnRepository},
 ]
 
 export const fixturePullRequest: GitHubPullRequestSnapshot = Object.freeze({
@@ -60,6 +77,63 @@ export const fixturePullRequest: GitHubPullRequestSnapshot = Object.freeze({
   updatedAt: '2026-09-21T04:00:00.000Z',
 })
 
+export const fixtureQnnPullRequest42: GitHubPullRequestSnapshot = Object.freeze({
+  githubPullRequestId: '994201',
+  number: 42,
+  title: 'Add QNN HTP FP16 precision quantization and context binary caching',
+  authorLogin: 'qnn-npu-lead',
+  state: 'open' as const,
+  draft: false,
+  base: {
+    ref: 'main',
+    sha: '8a11b02000000000000000000000000000000000',
+  },
+  head: {
+    ref: 'feature/htp-fp16-caching',
+    sha: 'd79f2c1000000000000000000000000000000000',
+  },
+  updatedAt: '2026-09-21T09:30:00.000Z',
+})
+
+export const fixtureQnnPullRequest38: GitHubPullRequestSnapshot = Object.freeze({
+  githubPullRequestId: '993801',
+  number: 38,
+  title: 'Fix shared memory leak in QNN EP session initialization',
+  authorLogin: 'tensor-dev',
+  state: 'open' as const,
+  draft: false,
+  base: {
+    ref: 'main',
+    sha: '8a11b02000000000000000000000000000000000',
+  },
+  head: {
+    ref: 'fix/ep-shm-leak',
+    sha: 'b529e14000000000000000000000000000000000',
+  },
+  updatedAt: '2026-09-21T07:15:00.000Z',
+})
+
+export const fixtureQnnPullRequest29: GitHubPullRequestSnapshot = Object.freeze({
+  githubPullRequestId: '992901',
+  number: 29,
+  title: 'Upgrade Qualcomm AI Engine Direct SDK to v2.24',
+  authorLogin: 'sdk-builder',
+  state: 'open' as const,
+  draft: false,
+  base: {
+    ref: 'main',
+    sha: '8a11b02000000000000000000000000000000000',
+  },
+  head: {
+    ref: 'chore/qnn-sdk-2.24',
+    sha: 'e931a04000000000000000000000000000000000',
+  },
+  updatedAt: '2026-09-21T06:00:00.000Z',
+})
+
 export const fixturePullRequestSequences: readonly FixturePullRequestSequence[] = [
   {repository: fixtureRepository, number: fixturePullRequest.number, snapshots: [fixturePullRequest]},
+  {repository: fixtureQnnRepository, number: 42, snapshots: [fixtureQnnPullRequest42]},
+  {repository: fixtureQnnRepository, number: 38, snapshots: [fixtureQnnPullRequest38]},
+  {repository: fixtureQnnRepository, number: 29, snapshots: [fixtureQnnPullRequest29]},
 ]

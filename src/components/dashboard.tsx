@@ -59,12 +59,52 @@ export function Dashboard() {
               </Heading>
               <Text className="muted-caption">4 decisions need attention</Text>
             </div>
-            <Button size="small" variant="invisible" trailingVisual={ArrowRightIcon}>
-              View queue
-            </Button>
+            <Link href="/repositories" style={{textDecoration: 'none'}}>
+              <Button size="small" variant="invisible" trailingVisual={ArrowRightIcon}>
+                View repositories
+              </Button>
+            </Link>
           </div>
 
-          <Link href={fixtureWorkspaceHref} className="work-card">
+          <Link
+            href="/onnxruntime/onnxruntime-qnn/pulls/42/rounds/d79f2c1/stack/stack-qnn-r4"
+            className="work-card"
+          >
+            <div className="work-card-title-row">
+              <div className="repo-line">
+                <Octicon icon={RepoIcon} />
+                <span>onnxruntime / onnxruntime-qnn</span>
+              </div>
+              <Label variant="success">Current</Label>
+            </div>
+            <div className="pr-title">
+              <Octicon icon={GitPullRequestIcon} className="open-icon" />
+              <strong>#42</strong>
+              <span>Add QNN HTP FP16 precision quantization and context binary caching</span>
+            </div>
+            <div className="work-card-meta">
+              <span>
+                <code>d79f2c1</code> · updated 15 min ago
+              </span>
+              <span>1 open direction</span>
+            </div>
+            <div className="progress-grid">
+              <div>
+                <span className="progress-label">
+                  Senior review <strong>1/3</strong>
+                </span>
+                <ProgressBar progress={33.3} />
+              </div>
+              <div>
+                <span className="progress-label">
+                  Agent checks <strong>2/2</strong>
+                </span>
+                <ProgressBar progress={100} />
+              </div>
+            </div>
+          </Link>
+
+          <Link href={fixtureWorkspaceHref} className="work-card" style={{marginTop: '16px'}}>
             <div className="work-card-title-row">
               <div className="repo-line">
                 <Octicon icon={RepoIcon} />
@@ -109,6 +149,18 @@ export function Dashboard() {
           </div>
 
           <div className="workspace-list">
+            <Link
+              href="/onnxruntime/onnxruntime-qnn/pulls/42/rounds/d79f2c1/stack/stack-qnn-r4"
+              className="workspace-row"
+            >
+              <Octicon icon={GitPullRequestIcon} className="open-icon" size={18} />
+              <div>
+                <strong>onnxruntime-qnn #42</strong>
+                <span>Add QNN HTP FP16 precision quantization and context binary caching</span>
+              </div>
+              <Label variant="accent">4 changed</Label>
+              <Octicon icon={ArrowRightIcon} />
+            </Link>
             <Link href={fixtureWorkspaceHref} className="workspace-row">
               <Octicon icon={GitPullRequestIcon} className="open-icon" size={18} />
               <div>
@@ -155,9 +207,17 @@ export function Dashboard() {
             <Text className="muted-caption">
               This workspace is local, read-only, and bound to fixture SHAs. No GitHub source is mutated.
             </Text>
-            <Link href={fixtureWorkspaceHref} className="inline-link">
-              Open fixture PR <Octicon icon={LinkExternalIcon} />
-            </Link>
+            <div style={{display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '8px'}}>
+              <Link
+                href="/onnxruntime/onnxruntime-qnn/pulls/42/rounds/d79f2c1/stack/stack-qnn-r4"
+                className="inline-link"
+              >
+                Open QNN PR #42 Workspace <Octicon icon={LinkExternalIcon} />
+              </Link>
+              <Link href={fixtureWorkspaceHref} className="inline-link">
+                Open fixture PR #184 <Octicon icon={LinkExternalIcon} />
+              </Link>
+            </div>
           </section>
         </aside>
       </div>
