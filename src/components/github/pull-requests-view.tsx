@@ -274,13 +274,6 @@ export function PullRequestsView({
                             </>
                           ) : null}
                         </div>
-
-                        {pr.staleReason ? (
-                          <div className={styles.staleNotice} role="note">
-                            <AlertFillIcon size={12} className={styles.attentionIcon} />
-                            <span>{pr.staleReason}</span>
-                          </div>
-                        ) : null}
                       </div>
                     </div>
                   </div>

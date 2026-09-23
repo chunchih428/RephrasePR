@@ -48,7 +48,8 @@ describe('PullRequestsView component', () => {
     expect(html).toContain('#179')
     expect(html).toContain('Refactor legacy cart session storage')
     expect(html).toContain('Stale')
-    expect(html).toContain('PR head commit moved to f491c01')
+    // Stale reason details are cleanly reserved for inside the PR Overview
+    expect(html).not.toContain('PR head commit moved to f491c01')
   })
 
   it('renders assigned to user badge', () => {
