@@ -239,13 +239,11 @@ export function PullRequestsView({
                           <Link href={overviewHref} className={styles.prTitleLink}>
                             <strong>{`#${pr.number}`}</strong> {pr.title}
                           </Link>
-                          {pr.state === 'open' ? (
-                            <Label variant="success">Open</Label>
-                          ) : pr.state === 'merged' ? (
+                          {pr.state === 'merged' ? (
                             <Label variant="accent">Merged</Label>
-                          ) : (
+                          ) : pr.state === 'closed' ? (
                             <Label variant="neutral">Closed</Label>
-                          )}
+                          ) : null}
                           {pr.freshness === 'stale' ? (
                             <Label variant="attention" className={styles.staleBadge}>
                               <AlertFillIcon size={12} /> Stale
