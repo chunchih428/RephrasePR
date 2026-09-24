@@ -12,6 +12,15 @@ describe('HTTP security baseline', () => {
     expect(policy).toContain("img-src 'self' data:")
     expect(policy).not.toContain('avatars.githubusercontent.com')
     expect(policy).not.toContain("script-src 'self' 'unsafe-inline'")
+    expect(policy).not.toContain("'unsafe-eval'")
+  })
+
+  it('allows framework evaluation only in development mode', () => {
+    const policy = buildContentSecurityPolicy('fixture-nonce_123=', 'development')
+
+    expect(policy).toContain(
+      "script-src 'self' 'nonce-fixture-nonce_123=' 'strict-dynamic' 'unsafe-eval'",
+    )
   })
 
   it('rejects a nonce that could corrupt the CSP header', () => {

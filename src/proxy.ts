@@ -6,7 +6,10 @@ import {buildContentSecurityPolicy, staticSecurityHeaders} from '@/security/http
 
 export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64')
-  const contentSecurityPolicy = buildContentSecurityPolicy(nonce)
+  const contentSecurityPolicy = buildContentSecurityPolicy(
+    nonce,
+    process.env.NODE_ENV === 'development' ? 'development' : 'production',
+  )
   const requestHeaders = new Headers(request.headers)
   requestHeaders.set('Content-Security-Policy', contentSecurityPolicy)
   requestHeaders.set('x-nonce', nonce)
