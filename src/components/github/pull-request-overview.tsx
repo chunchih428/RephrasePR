@@ -4,10 +4,6 @@ import Link from 'next/link'
 import {useState} from 'react'
 
 import {
-  fixtureStackRevisions,
-  StackRevisionSwitcher,
-} from '@/components/stack-revisions'
-import {
   pr184Overview,
   staleRoundOverviewFixture,
   lostAccessOverviewFixture,
@@ -50,6 +46,7 @@ interface PullRequestOverviewProps {
   number: string
   initialState?: GitHubConnectionState
   data?: PullRequestOverviewData
+  selectedHeadSha?: string
 }
 
 export function PullRequestOverview({
@@ -58,11 +55,9 @@ export function PullRequestOverview({
   number,
   initialState = 'connected',
   data = pr184Overview,
+  selectedHeadSha,
 }: PullRequestOverviewProps) {
   const [connectionState, setConnectionState] = useState<GitHubConnectionState>(initialState)
-  const [selectedRevisionId, setSelectedRevisionId] = useState('fixture-revision-2')
-  const [activeRevisionId, setActiveRevisionId] = useState('fixture-revision-1')
-  const [selectedRoundHeadSha, setSelectedRoundHeadSha] = useState<string | null>(null)
 
   // Use the appropriate fixture based on simulated state
   const activeData: PullRequestOverviewData =
@@ -106,9 +101,18 @@ export function PullRequestOverview({
 
   const {pullRequest, rounds, attentionItems, currentHeadSha, baseSha} = activeData
   const prBase = `/${owner}/${repo}/pulls/${number}`
-  const activeRound = rounds.find((r) => r.state === 'current') ?? rounds[0]
-  const effectiveSelectedHeadSha = selectedRoundHeadSha ?? activeRound?.headSha ?? currentHeadSha
-  const selectedRound = rounds.find((r) => r.headSha === effectiveSelectedHeadSha) ?? activeRound ?? rounds[0]
+  const currentRound = rounds.find((round) => round.state === 'current') ?? rounds[0]
+  const selectedRound =
+    rounds.find((round) => round.headSha === selectedHeadSha) ?? currentRound ?? rounds[0]
+  const selectedOverviewHref = `${prBase}/overview?head=${encodeURIComponent(selectedRound.headSha)}`
+  const selectedStackHref = selectedRound.activeStackId
+    ? `${prBase}/rounds/${selectedRound.headSha}/stack/${selectedRound.activeStackId}`
+    : `${selectedOverviewHref}#active-stack`
+  const selectedOriginalHref = `${prBase}/rounds/${selectedRound.headSha}/original${
+    selectedRound.activeStackId ? `?stack=${selectedRound.activeStackId}` : ''
+  }`
+  const selectedChangedUnits =
+    selectedRound.changedUnits + selectedRound.addedUnits + selectedRound.removedUnits
 
   return (
     <div className={`page-width ${styles.page}`}>
@@ -188,37 +192,75 @@ export function PullRequestOverview({
         </div>
       </section>
 
+      <section className={styles.versionContextBar} aria-label="Selected review version">
+        <div className={styles.versionSelectorGroup}>
+          <span className={styles.versionContextLabel}>Review version</span>
+          <details className={styles.versionMenu}>
+            <summary className={styles.versionMenuTrigger}>
+              <GitCommitIcon size={16} />
+              <code>{selectedRound.headSha.slice(0, 7)}</code>
+              <span className={styles.versionMenuChevron} aria-hidden="true">▾</span>
+            </summary>
+            <div className={styles.versionMenuList}>
+              {rounds.map((round) => {
+                const isSelected = round.headSha === selectedRound.headSha
+                return (
+                  <Link
+                    key={round.id}
+                    href={`${prBase}/overview?head=${encodeURIComponent(round.headSha)}`}
+                    className={`${styles.versionMenuItem} ${isSelected ? styles.selectedVersionMenuItem : ''}`}
+                    aria-current={isSelected ? 'page' : undefined}
+                  >
+                    <span className={styles.versionMenuItemMain}>
+                      <code>{round.headSha.slice(0, 7)}</code>
+                      <span>{round.commitMessage}</span>
+                    </span>
+                    <span className={styles.versionMenuItemStatus}>
+                      {round.state === 'current' ? 'Current' : round.state === 'stale' ? 'Stale' : 'Historical'}
+                    </span>
+                  </Link>
+                )
+              })}
+            </div>
+          </details>
+          <Label variant={selectedRound.state === 'current' ? 'success' : selectedRound.state === 'stale' ? 'attention' : 'neutral'}>
+            {selectedRound.state === 'current' ? 'Current' : selectedRound.state === 'stale' ? 'Stale' : 'Historical'}
+          </Label>
+        </div>
+
+        <div className={styles.versionContextMeta}>
+          <span>
+            Base <code>{selectedRound.baseSha.slice(0, 7)}</code>
+          </span>
+          <span className={styles.versionContextDivider} aria-hidden="true">·</span>
+          <span>
+            Active Stack{' '}
+            <strong>{selectedRound.activeStackTitle ?? 'None'}</strong>
+          </span>
+          <span className={styles.versionContextDivider} aria-hidden="true">·</span>
+          <span>{`${selectedRound.openDirectionsCount} open directions`}</span>
+        </div>
+      </section>
+
       {/* Primary PR Navigation Tabs */}
       <nav className={styles.primaryNav} aria-label="Pull request workspace navigation">
-        <Link href={`${prBase}/overview`} className={styles.activeNavLink}>
+        <Link href={selectedOverviewHref} className={styles.activeNavLink}>
           Overview
         </Link>
-        <Link
-          href={
-            activeRound?.activeStackId
-              ? `${prBase}/rounds/${activeRound.headSha}/stack/${activeRound.activeStackId}`
-              : `${prBase}/rounds/${currentHeadSha}/original`
-          }
-          className={styles.navLink}
-        >
+        <Link href={selectedStackHref} className={styles.navLink}>
           <DiffIcon size={16} /> Review Stack
-          {activeRound ? <CounterLabel>{activeRound.changedUnits}</CounterLabel> : null}
+          <CounterLabel>{selectedChangedUnits}</CounterLabel>
         </Link>
-        <Link
-          href={`${prBase}/rounds/${currentHeadSha}/original${
-            activeRound?.activeStackId ? `?stack=${activeRound.activeStackId}` : ''
-          }`}
-          className={styles.navLink}
-        >
+        <Link href={selectedOriginalHref} className={styles.navLink}>
           Original Diff
         </Link>
-        <Link href={`${prBase}/rounds/${currentHeadSha}/compare`} className={styles.navLink}>
-          Changes <CounterLabel>3</CounterLabel>
+        <Link href={`${prBase}/rounds/${selectedRound.headSha}/compare`} className={styles.navLink}>
+          Changes <CounterLabel>{selectedChangedUnits}</CounterLabel>
         </Link>
-        <Link href={`${prBase}/rounds/${currentHeadSha}/directions`} className={styles.navLink}>
-          Directions <CounterLabel>{pullRequest.openDirectionsCount || 2}</CounterLabel>
+        <Link href={`${prBase}/rounds/${selectedRound.headSha}/directions`} className={styles.navLink}>
+          Directions <CounterLabel>{selectedRound.openDirectionsCount}</CounterLabel>
         </Link>
-        <Link href={`${prBase}/rounds/${currentHeadSha}/prototype`} className={styles.navLink}>
+        <Link href={`${prBase}/rounds/${selectedRound.headSha}/prototype`} className={styles.navLink}>
           Staged PRs
         </Link>
       </nav>
@@ -226,12 +268,14 @@ export function PullRequestOverview({
       {/* Spec 02 Section 8: Summary Row */}
       <section className={styles.summaryRow} aria-label="Review history summary">
         <div className={styles.summaryMetric}>
-          <span className={styles.metricLabel}>Current Head SHA</span>
+          <span className={styles.metricLabel}>Selected Head SHA</span>
           <div className={styles.metricValueSha}>
             <GitCommitIcon size={16} className={styles.commitIcon} />
-            <code>{currentHeadSha}</code>
+            <code>{selectedRound.headSha}</code>
           </div>
-          <span className={styles.metricSub}>{`Base SHA: ${baseSha}`}</span>
+          <span className={styles.metricSub}>
+            {selectedRound.headSha === currentHeadSha ? 'Current PR head' : `Current PR head: ${currentHeadSha}`}
+          </span>
         </div>
 
         <div className={styles.summaryMetric}>
@@ -243,10 +287,10 @@ export function PullRequestOverview({
         <div className={styles.summaryMetric}>
           <span className={styles.metricLabel}>Active Generator</span>
           <span className={styles.metricGenerator}>
-            {activeRound?.activeStackGenerator ?? 'None'}
+            {selectedRound.activeStackGenerator ?? 'None'}
           </span>
           <span className={styles.metricSub}>
-            {activeRound?.activeStackTitle ?? 'No stack revision'}
+            {selectedRound.activeStackTitle ?? 'No Active Stack for this Head SHA'}
           </span>
         </div>
 
@@ -257,13 +301,13 @@ export function PullRequestOverview({
               <div className={styles.progressBarLabel}>
                 <span>Senior review</span>
                 <strong>
-                  {`${pullRequest.seniorApproved}/${pullRequest.seniorTotal}`}
+                  {`${selectedRound.seniorApproved}/${selectedRound.seniorTotal}`}
                 </strong>
               </div>
               <ProgressBar
                 progress={
-                  pullRequest.seniorTotal > 0
-                    ? (pullRequest.seniorApproved / pullRequest.seniorTotal) * 100
+                  selectedRound.seniorTotal > 0
+                    ? (selectedRound.seniorApproved / selectedRound.seniorTotal) * 100
                     : 0
                 }
                 variant="success"
@@ -273,13 +317,13 @@ export function PullRequestOverview({
               <div className={styles.progressBarLabel}>
                 <span>Agent checks</span>
                 <strong>
-                  {`${pullRequest.agentChecked}/${pullRequest.agentTotal}`}
+                  {`${selectedRound.agentChecked}/${selectedRound.agentTotal}`}
                 </strong>
               </div>
               <ProgressBar
                 progress={
-                  pullRequest.agentTotal > 0
-                    ? (pullRequest.agentChecked / pullRequest.agentTotal) * 100
+                  selectedRound.agentTotal > 0
+                    ? (selectedRound.agentChecked / selectedRound.agentTotal) * 100
                     : 0
                 }
                 variant="accent"
@@ -292,139 +336,28 @@ export function PullRequestOverview({
       <div className={styles.overviewGrid}>
         {/* Main Column: Review Round Timeline */}
         <div className={styles.timelineColumn}>
-          {/* Interactive Head SHA Switcher with Tab Buttons */}
-          <section className={styles.headShaSwitcherCard} aria-label="Review round head sha switcher">
-            <div className={styles.switcherHeader}>
-              <Heading as="h2" className={styles.switcherTitle}>
-                Round &amp; Head SHA Switcher
-              </Heading>
-              <Text className={styles.switcherSubtitle}>
-                Switch between Head SHAs to inspect round progress, base SHA, and launch review workspaces.
-              </Text>
-            </div>
-
-            <div className={styles.roundTabBar} role="tablist" aria-label="Review round head sha tabs">
-              {rounds.map((round) => {
-                const isSelected = round.headSha === selectedRound.headSha
-                const isCurrent = round.state === 'current'
-                const isStale = round.state === 'stale'
-                return (
-                  <button
-                    key={round.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    className={`${styles.roundTabButton} ${isSelected ? styles.activeRoundTab : ''}`}
-                    onClick={() => setSelectedRoundHeadSha(round.headSha)}
-                  >
-                    <GitCommitIcon size={14} className={styles.tabCommitIcon} />
-                    <span className={styles.tabRoundLabel}>{`Round ${round.roundNumber}`}</span>
-                    <code className={styles.tabShaCode}>{round.headSha.slice(0, 7)}</code>
-                    {isCurrent ? (
-                      <span className={styles.currentTabBadge}>Current</span>
-                    ) : isStale ? (
-                      <span className={styles.staleTabBadge}>Stale</span>
-                    ) : null}
-                  </button>
-                )
-              })}
-            </div>
-
-            {/* Selected Head SHA Detail & Review Progress */}
-            <div className={styles.selectedRoundPanel}>
-              <div className={styles.selectedHeadBar}>
-                <div className={styles.selectedHeadMeta}>
-                  <div className={styles.selectedTitleRow}>
-                    <strong className={styles.selectedRoundTitle}>Round {selectedRound.roundNumber}</strong>
-                    <span className={styles.selectedShaDisplay}>
-                      Head: <code>{selectedRound.headSha}</code>
-                    </span>
-                    <span className={styles.selectedBaseDisplay}>
-                      Base: <code>{selectedRound.baseSha}</code>
-                    </span>
-                    {selectedRound.state === 'current' ? (
-                      <Label variant="success">Current</Label>
-                    ) : selectedRound.state === 'stale' ? (
-                      <Label variant="attention">Stale</Label>
-                    ) : (
-                      <Label variant="neutral">Historical</Label>
-                    )}
-                  </div>
-                  <p className={styles.selectedMessage}>{selectedRound.commitMessage}</p>
-                </div>
-
-                <div className={styles.selectedActions}>
-                  <Link
-                    href={
-                      selectedRound.activeStackId
-                        ? `${prBase}/rounds/${selectedRound.headSha}/stack/${selectedRound.activeStackId}`
-                        : `${prBase}/rounds/${selectedRound.headSha}/original`
-                    }
-                  >
-                    <Button size="small" variant="primary" trailingVisual={ArrowRightIcon}>
-                      Review Stack
-                    </Button>
-                  </Link>
-                  <Link href={`${prBase}/rounds/${selectedRound.headSha}/original`}>
-                    <Button size="small">Original Diff</Button>
-                  </Link>
-                  <Link href={`${prBase}/rounds/${selectedRound.headSha}/compare`}>
-                    <Button size="small">Compare</Button>
-                  </Link>
-                </div>
+          {!selectedRound.activeStackId ? (
+            <section id="active-stack" className={styles.noActiveStackCard} aria-labelledby="no-active-stack-title">
+              <div>
+                <Heading as="h2" id="no-active-stack-title" className={styles.noActiveStackTitle}>
+                  {`No Active Stack for ${selectedRound.headSha.slice(0, 7)}`}
+                </Heading>
+                <Text className={styles.noActiveStackDescription}>
+                  This Review Round has no verified Active Stack. Review Stack content and Directions from other Head SHAs are intentionally not shown.
+                </Text>
               </div>
-
-              {selectedRound.staleReason ? (
-                <div className={styles.staleNoticeBox} role="alert">
-                  <AlertFillIcon size={16} className={styles.warningIcon} />
-                  <div>
-                    <strong>Review Stack stale:</strong> {selectedRound.staleReason}
-                  </div>
-                </div>
-              ) : null}
-
-              <div className={styles.selectedProgressGrid}>
-                <div className={styles.selectedProgressItem}>
-                  <div className={styles.progressBarLabel}>
-                    <span>Senior Review</span>
-                    <strong>{`${selectedRound.seniorApproved}/${selectedRound.seniorTotal}`}</strong>
-                  </div>
-                  <ProgressBar
-                    progress={
-                      selectedRound.seniorTotal > 0
-                        ? (selectedRound.seniorApproved / selectedRound.seniorTotal) * 100
-                        : 0
-                    }
-                    variant="success"
-                    aria-label={`Senior review: ${selectedRound.seniorApproved} of ${selectedRound.seniorTotal} approved`}
-                  />
-                </div>
-
-                <div className={styles.selectedProgressItem}>
-                  <div className={styles.progressBarLabel}>
-                    <span>Agent Checks</span>
-                    <strong>{`${selectedRound.agentChecked}/${selectedRound.agentTotal}`}</strong>
-                  </div>
-                  <ProgressBar
-                    progress={
-                      selectedRound.agentTotal > 0
-                        ? (selectedRound.agentChecked / selectedRound.agentTotal) * 100
-                        : 0
-                    }
-                    variant="accent"
-                    aria-label={`Agent checks: ${selectedRound.agentChecked} of ${selectedRound.agentTotal} passed`}
-                  />
-                </div>
-
-                {selectedRound.openDirectionsCount > 0 ? (
-                  <div className={styles.selectedDirectionsBox}>
-                    <CommentDiscussionIcon size={14} />
-                    <span>{selectedRound.openDirectionsCount} {selectedRound.openDirectionsCount === 1 ? 'direction' : 'directions'} open</span>
-                  </div>
-                ) : null}
+              <div className={styles.noActiveStackActions}>
+                <Link href={`${prBase}/rounds/${selectedRound.headSha}/original`}>
+                  <Button size="small">Open Original Diff</Button>
+                </Link>
+                <Link href="/tasks/task_fixture_waiting">
+                  <Button size="small" variant="primary" trailingVisual={ArrowRightIcon}>
+                    Generate Review Stack
+                  </Button>
+                </Link>
               </div>
-            </div>
-          </section>
+            </section>
+          ) : null}
 
           <div className={styles.sectionHeader}>
             <div>
@@ -435,17 +368,13 @@ export function PullRequestOverview({
                 Every push creates an immutable round bound to its exact Base and Head SHA. Older rounds are never rewritten.
               </Text>
             </div>
-            <Link
-              href={
-                activeRound?.activeStackId
-                  ? `${prBase}/rounds/${activeRound.headSha}/stack/${activeRound.activeStackId}`
-                  : `${prBase}/rounds/${currentHeadSha}/original`
-              }
-            >
-              <Button size="small" variant="primary" trailingVisual={ArrowRightIcon}>
-                Enter Active Stack
-              </Button>
-            </Link>
+            {selectedRound.activeStackId ? (
+              <Link href={selectedStackHref}>
+                <Button size="small" variant="primary" trailingVisual={ArrowRightIcon}>
+                  Enter Selected Stack
+                </Button>
+              </Link>
+            ) : null}
           </div>
 
           <div className={styles.timelineList} role="feed" aria-label="Review rounds list">
@@ -494,9 +423,15 @@ export function PullRequestOverview({
                     </div>
 
                     <div className={styles.roundCardActions}>
-                      <Link href={roundStackHref} className={styles.linkNoUnderline}>
-                        <Button size="small" variant={isCurrent ? 'primary' : 'default'}>
-                          Open round
+                      <Link
+                        href={`${prBase}/overview?head=${encodeURIComponent(round.headSha)}`}
+                        className={styles.linkNoUnderline}
+                      >
+                        <Button
+                          size="small"
+                          variant={round.headSha === selectedRound.headSha ? 'primary' : 'default'}
+                        >
+                          {round.headSha === selectedRound.headSha ? 'Selected version' : 'View this version'}
                         </Button>
                       </Link>
                     </div>
@@ -565,10 +500,10 @@ export function PullRequestOverview({
 
                   <div className={styles.roundFooterLinks}>
                     <Link
-                      href={`${prBase}/rounds/${round.headSha}/original`}
+                      href={roundStackHref}
                       className={styles.roundSubLink}
                     >
-                      {`Original diff at ${round.headSha.slice(0, 7)}`}
+                      {round.activeStackId ? 'Open Review Stack' : 'Open Original Diff'}
                     </Link>
                     <span className={styles.footerDivider}>·</span>
                     <Link
@@ -583,17 +518,6 @@ export function PullRequestOverview({
             })}
           </div>
 
-          <StackRevisionSwitcher
-            revisions={[...fixtureStackRevisions]}
-            selectedRevisionId={selectedRevisionId}
-            activeRevisionId={activeRevisionId}
-            canActivate
-            onPreview={setSelectedRevisionId}
-            onMakeActive={(revisionId) => {
-              setSelectedRevisionId(revisionId)
-              setActiveRevisionId(revisionId)
-            }}
-          />
         </div>
 
         {/* Side Column: Attention Panel & Actions */}
@@ -675,7 +599,7 @@ export function PullRequestOverview({
                 </Button>
               </Link>
               <Link
-                href={`${prBase}/rounds/${currentHeadSha}/compare`}
+                href={`${prBase}/rounds/${selectedRound.headSha}/compare`}
                 className={styles.linkNoUnderline}
               >
                 <Button block leadingVisual={GitCompareIcon}>

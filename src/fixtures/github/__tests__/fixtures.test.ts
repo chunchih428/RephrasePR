@@ -102,11 +102,16 @@ describe('GitHub typed fixtures', () => {
     expect(qnnPr42?.rounds[0].baseSha).toBe('8a11b02')
     expect(qnnPr42?.attentionItems.length).toBe(2)
 
-    // onnxruntime-qnn PR 29 (Stale round)
+    // onnxruntime-qnn PR 29 (current round has no Active Stack; prior stack is historical)
     const qnnPr29 = getPullRequestOverviewData('onnxruntime', 'onnxruntime-qnn', 29)
     expect(qnnPr29).toBeDefined()
-    expect(qnnPr29?.pullRequest.freshness).toBe('stale')
-    expect(qnnPr29?.rounds[0].state).toBe('stale')
+    expect(qnnPr29?.pullRequest.freshness).toBe('current')
+    expect(qnnPr29?.pullRequest.activeRoundId).toBe('round-e931a04')
+    expect(qnnPr29?.pullRequest.activeStackStatus).toBe('none')
+    expect(qnnPr29?.rounds[0].state).toBe('current')
+    expect(qnnPr29?.rounds[0].activeStackId).toBeUndefined()
+    expect(qnnPr29?.rounds[1].state).toBe('historical')
+    expect(qnnPr29?.rounds[1].activeStackId).toBe('stack-sdk-r1')
 
     // checkout-platform PR 184
     const coPr184 = getPullRequestOverviewData('octo-labs', 'checkout-platform', 184)

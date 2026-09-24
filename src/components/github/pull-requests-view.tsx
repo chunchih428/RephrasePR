@@ -79,9 +79,11 @@ export function PullRequestsView({
         // Priority 1: Assigned to current user
         if (a.assignedToUser && !b.assignedToUser) return -1
         if (!a.assignedToUser && b.assignedToUser) return 1
-        // Priority 2: Stale review rounds (need attention)
-        if (a.freshness === 'stale' && b.freshness !== 'stale') return -1
-        if (a.freshness !== 'stale' && b.freshness === 'stale') return 1
+        // Priority 2: PRs whose current round needs Review Stack attention.
+        const aNeedsStackAttention = a.activeStackStatus === 'none' || a.freshness === 'stale'
+        const bNeedsStackAttention = b.activeStackStatus === 'none' || b.freshness === 'stale'
+        if (aNeedsStackAttention && !bNeedsStackAttention) return -1
+        if (!aNeedsStackAttention && bNeedsStackAttention) return 1
         // Priority 3: Recently updated
         return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
       })
@@ -246,7 +248,11 @@ export function PullRequestsView({
                           ) : (
                             <Label variant="neutral">Closed</Label>
                           )}
-                          {pr.freshness === 'stale' ? (
+                          {pr.activeStackStatus === 'none' ? (
+                            <Label variant="attention" className={styles.staleBadge}>
+                              <AlertFillIcon size={12} /> Needs Review Stack
+                            </Label>
+                          ) : pr.freshness === 'stale' ? (
                             <Label variant="attention" className={styles.staleBadge}>
                               <AlertFillIcon size={12} /> Stale
                             </Label>

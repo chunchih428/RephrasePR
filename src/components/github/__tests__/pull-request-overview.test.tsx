@@ -36,7 +36,11 @@ vi.mock('@primer/react', () => {
 })
 
 import {PullRequestOverview} from '../pull-request-overview'
-import {pr184Overview, staleRoundOverviewFixture} from '@/fixtures/github/fixtures'
+import {
+  getPullRequestOverviewData,
+  pr184Overview,
+  staleRoundOverviewFixture,
+} from '@/fixtures/github/fixtures'
 
 describe('PullRequestOverview component', () => {
   it('renders summary row and context bar with Base/Head SHA identity', () => {
@@ -76,10 +80,7 @@ describe('PullRequestOverview component', () => {
     expect(html).toContain('Directions')
     expect(html).toContain('Staged PRs')
 
-    // Slice 3 agent-neutral revision selection
-    expect(html).toContain('Stack revisions')
-    expect(html).toContain('Fixture producer A')
-    expect(html).toContain('Fixture producer B')
+    // Agent entry points stay read-only and separate from the SHA selector.
     expect(html).toContain('Generate stack with local agent')
     expect(html).toContain('href="/tasks/task_fixture_waiting"')
     expect(html).toContain('href="/agents"')
@@ -119,34 +120,66 @@ describe('PullRequestOverview component', () => {
     expect(html).toContain('historicalRoundCard')
   })
 
-  it('renders interactive Round and Head SHA tab switcher with progress inside PR', () => {
+  it('renders the selected Head SHA as the URL-backed PR version context', () => {
     const html = renderToString(
       <PullRequestOverview
         owner="octo-labs"
         repo="checkout-platform"
         number="184"
         data={pr184Overview}
+        selectedHeadSha="b27c910"
       />,
     )
 
-    // Switcher header and tablist
-    expect(html).toContain('Round &amp; Head SHA Switcher')
-    expect(html).toContain('role="tablist"')
-    expect(html).toContain('aria-label="Review round head sha tabs"')
-
-    // Tab buttons for each round
-    expect(html).toContain('Round 3')
+    expect(html).toContain('aria-label="Selected review version"')
+    expect(html).toContain('Review version')
     expect(html).toContain('c31d4a7')
-    expect(html).toContain('Round 2')
     expect(html).toContain('b27c910')
-    expect(html).toContain('Round 1')
     expect(html).toContain('a91f202')
+    expect(html).toContain('aria-current="page"')
+    expect(html).toContain('/overview?head=b27c910')
 
-    // Selected round progress and actions inside PR
-    expect(html).toContain('Senior Review')
-    expect(html).toContain('Agent Checks')
-    expect(html).toContain('Review Stack')
-    expect(html).toContain('Original Diff')
+    // Every selected-version workspace route uses the selected SHA.
+    expect(html).toContain('/rounds/b27c910/stack/stack-r2')
+    expect(html).toContain('/rounds/b27c910/original?stack=stack-r2')
+    expect(html).toContain('/rounds/b27c910/compare')
+    expect(html).toContain('/rounds/b27c910/directions')
+    expect(html).not.toContain('Round &amp; Head SHA Switcher')
+    expect(html).not.toContain('role="tablist"')
+  })
+
+  it('keeps PR 29 stack state and progress isolated by selected Head SHA', () => {
+    const data = getPullRequestOverviewData('onnxruntime', 'onnxruntime-qnn', 29)
+    expect(data).not.toBeNull()
+
+    const currentHtml = renderToString(
+      <PullRequestOverview
+        owner="onnxruntime"
+        repo="onnxruntime-qnn"
+        number="29"
+        data={data!}
+        selectedHeadSha="e931a04"
+      />,
+    )
+    expect(currentHtml).toContain('No Active Stack for e931a04')
+    expect(currentHtml).toContain('0/2')
+    expect(currentHtml).toContain('/rounds/e931a04/directions')
+    expect(currentHtml).toContain('Previous Review Stack is stale')
+    expect(currentHtml).not.toContain('/rounds/e931a04/stack/stack-sdk-r1')
+
+    const historicalHtml = renderToString(
+      <PullRequestOverview
+        owner="onnxruntime"
+        repo="onnxruntime-qnn"
+        number="29"
+        data={data!}
+        selectedHeadSha="c4190fa"
+      />,
+    )
+    expect(historicalHtml).toContain('/rounds/c4190fa/stack/stack-sdk-r1')
+    expect(historicalHtml).toContain('/rounds/c4190fa/original?stack=stack-sdk-r1')
+    expect(historicalHtml).toContain('/rounds/c4190fa/directions')
+    expect(historicalHtml).not.toContain('No Active Stack for c4190fa')
   })
 
   it('renders stale round notice when PR head has moved', () => {

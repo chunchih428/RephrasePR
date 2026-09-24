@@ -103,9 +103,9 @@ describe('PullRequestsView component', () => {
     expect(html).not.toContain('d79f2c1') // Head SHA moved inside PR
     expect(html).not.toContain('HTP FP16 &amp; binary cache · revision 4') // Stack moved inside PR
 
-    // Stale PR #29
+    // PR #29 truthfully reports that the current Head SHA has no Active Stack.
     expect(html).toContain('#29')
     expect(html).toContain('Upgrade Qualcomm AI Engine Direct SDK to v2.24')
-    expect(html).toContain('Stale')
+    expect(html).toContain('Needs Review Stack')
   })
 })

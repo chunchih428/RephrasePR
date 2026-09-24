@@ -13,7 +13,7 @@ export default async function OverviewPage({
   searchParams,
 }: {
   params: Promise<{owner: string; repo: string; number: string}>
-  searchParams?: Promise<{state?: string}>
+  searchParams?: Promise<{state?: string; head?: string}>
 }) {
   const {owner, repo, number} = await params
   const resolvedSearchParams = searchParams ? await searchParams : {}
@@ -68,6 +68,9 @@ export default async function OverviewPage({
       number={number}
       initialState={initialState}
       data={prData}
+      selectedHeadSha={prData.rounds.some((round) => round.headSha === resolvedSearchParams.head)
+        ? resolvedSearchParams.head
+        : undefined}
     />
   )
 }
