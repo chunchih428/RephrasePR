@@ -1,6 +1,7 @@
 .page {
-  width: min(1280px, calc(100% - 48px));
-  margin: 32px auto 64px;
+  width: min(1320px, calc(100% - 48px));
+  margin: 32px auto 72px;
+  color: var(--fgColor-default, #1f2328);
 }
 
 .stackSummary {
@@ -100,168 +101,253 @@
   color: var(--fgColor-default, #1f2328);
 }
 
-.filterBar {
+.reviewWorkspaceLayout {
+  display: grid;
+  grid-template-columns: 268px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  margin-top: 22px;
+}
+
+.commitRail {
   position: sticky;
-  z-index: 5;
-  top: 0;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 24px 0 16px;
-  padding: 8px;
+  top: 12px;
+  overflow: hidden;
+  max-height: calc(100vh - 24px);
   border: 1px solid var(--borderColor-default, #d0d7de);
   border-radius: 8px;
   background: var(--bgColor-default, #ffffff);
 }
 
-.filterBar button {
-  display: inline-flex;
+.railHeader {
+  display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 12px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--fgColor-muted, #59636e);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.filterBar button:hover {
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 13px;
+  border-bottom: 1px solid var(--borderColor-default, #d0d7de);
   background: var(--bgColor-muted, #f6f8fa);
-  color: var(--fgColor-default, #1f2328);
 }
 
-.filterBar button.activeFilter {
-  background: var(--bgColor-neutral-muted, #afb8c133);
-  color: var(--fgColor-default, #1f2328);
+.railHeader h2 {
+  margin: 0;
+  font-size: 13px;
 }
 
-.filterBar button span {
+.railHeader > span {
   min-width: 20px;
-  padding: 0 6px;
+  padding: 1px 6px;
   border-radius: 999px;
   background: var(--bgColor-neutral-muted, #afb8c133);
-  text-align: center;
-  font-size: 12px;
-}
-
-.visibleCount {
-  margin-left: auto;
-  padding-right: 8px;
   color: var(--fgColor-muted, #59636e);
-  font-size: 12px;
+  text-align: center;
+  font-size: 11px;
 }
 
-.commitStream {
+.commitList {
+  overflow-y: auto;
+  max-height: calc(100vh - 74px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.commitList li + li {
+  border-top: 1px solid var(--borderColor-muted, #d8dee4);
+}
+
+.commitRailRow {
   display: grid;
-  gap: 28px;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 8px;
+  padding: 11px 10px;
+  color: inherit;
+  text-decoration: none;
 }
 
-.commitSection {
-  overflow: hidden;
-  border: 1px solid var(--borderColor-default, #d0d7de);
-  border-radius: 8px;
-  background: var(--bgColor-default, #ffffff);
-}
-
-.commitHeader {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 24px;
-  padding: 18px 20px;
-  border-bottom: 1px solid var(--borderColor-muted, #d8dee4);
+.commitRailRow:hover {
   background: var(--bgColor-muted, #f6f8fa);
 }
 
-.commitHeading {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  min-width: 0;
+.commitRailRow:focus-visible {
+  outline: 2px solid var(--focus-outlineColor, #0969da);
+  outline-offset: -2px;
 }
 
-.sequence {
+.selectedCommit {
+  box-shadow: inset 3px 0 0 var(--borderColor-accent-emphasis, #0969da);
+  background: var(--bgColor-accent-muted, #ddf4ff);
+}
+
+.railSequence {
   display: grid;
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
+  width: 22px;
+  height: 22px;
   place-items: center;
   border: 1px solid var(--borderColor-default, #d0d7de);
   border-radius: 50%;
   background: var(--bgColor-default, #ffffff);
   color: var(--fgColor-muted, #59636e);
-  font-size: 12px;
+  font-size: 10px;
   font-weight: 700;
 }
 
-.commitHeading h2 {
-  margin: 1px 0 8px;
-  font-size: 16px;
-  line-height: 1.5;
-}
-
-.commitMeta {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  color: var(--fgColor-muted, #59636e);
-  font-size: 12px;
-}
-
-.directionMeta {
-  display: inline-flex;
-  align-items: center;
+.railCommitContent {
+  display: grid;
   gap: 4px;
-  color: var(--fgColor-accent, #0969da);
+  min-width: 0;
 }
 
-.reviewState {
+.railCommitContent > strong {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.railCommitContent > span:not(.railLanes) {
+  color: var(--fgColor-muted, #59636e);
+  font-size: 10px;
+}
+
+.railLanes,
+.detailLanes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.railLanes {
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.railLanes .reviewLane {
+  padding: 5px;
+}
+
+.railLanes .reviewLaneLabel {
+  gap: 3px;
+  font-size: 9px;
+}
+
+.railLanes .reviewLane > strong {
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 9px;
+}
+
+.railLanes .reviewLane > strong > span {
+  width: 5px;
+  height: 5px;
+}
+
+.reviewLane {
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 6px;
+  background: var(--bgColor-default, #ffffff);
+}
+
+.reviewLaneLabel {
   display: flex;
   align-items: center;
-  gap: 12px;
-  flex-shrink: 0;
+  gap: 5px;
+  color: var(--fgColor-muted, #59636e);
+  font-size: 11px;
+  white-space: nowrap;
 }
 
-.reviewState > span {
-  display: inline-flex;
+.reviewLane > strong {
+  display: flex;
   align-items: center;
   gap: 6px;
-  color: var(--fgColor-muted, #59636e);
+  margin-top: 4px;
   font-size: 12px;
   white-space: nowrap;
 }
 
-.pendingDot {
-  width: 8px;
-  height: 8px;
+.reviewLane > strong > span {
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--fgColor-attention, #9a6700);
+  background: currentColor;
 }
 
-.successIcon {
+.lane_complete {
   color: var(--fgColor-success, #1a7f37);
 }
 
-.warningIcon {
+.lane_pending {
   color: var(--fgColor-attention, #9a6700);
 }
 
-.purpose {
+.lane_attention {
+  color: var(--fgColor-danger, #cf222e);
+}
+
+.lane_muted {
+  color: var(--fgColor-muted, #59636e);
+  font-weight: 500;
+}
+
+.commitReviewHeader {
+  margin-bottom: 18px;
+}
+
+.commitReviewPane {
+  min-width: 0;
+}
+
+.commitReviewTitleRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 32px;
+}
+
+.commitEyebrow {
+  color: var(--fgColor-muted, #59636e);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.commitReviewTitleRow h1 {
+  margin: 4px 0 6px;
+  font-size: 24px;
+  line-height: 1.35;
+}
+
+.commitReviewTitleRow p {
+  max-width: 780px;
   margin: 0;
-  padding: 18px 20px;
-  color: var(--fgColor-default, #1f2328);
+  color: var(--fgColor-muted, #59636e);
   font-size: 14px;
-  line-height: 1.6;
+  line-height: 1.55;
+}
+
+.commitTitleMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  color: var(--fgColor-muted, #59636e);
+  font-size: 12px;
+}
+
+.detailLanes {
+  flex: 0 0 390px;
 }
 
 .reviewContext {
-  margin: 0 20px 20px;
-  border: 1px solid var(--borderColor-muted, #d8dee4);
+  margin-top: 18px;
+  border: 1px solid var(--borderColor-default, #d0d7de);
   border-radius: 6px;
   color: var(--fgColor-muted, #59636e);
   font-size: 13px;
@@ -285,11 +371,7 @@
   padding: 16px;
 }
 
-.contextGrid section {
-  min-width: 0;
-}
-
-.contextGrid h3 {
+.contextGrid h2 {
   margin: 0 0 6px;
   color: var(--fgColor-default, #1f2328);
   font-size: 13px;
@@ -305,68 +387,445 @@
   padding-left: 18px;
 }
 
-.confidence {
-  display: inline-block;
-  margin-top: 8px;
+.filesToolbar {
+  position: sticky;
+  z-index: 5;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 6px;
+  background: var(--bgColor-default, #ffffff);
+}
+
+.filesToolbar > div,
+.filesToolbarActions,
+.filesToolbarActions > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.filesToolbar {
+  font-size: 13px;
+}
+
+.filesToolbarActions > span {
+  padding-right: 14px;
+  border-right: 1px solid var(--borderColor-muted, #d8dee4);
+  color: var(--fgColor-muted, #59636e);
+}
+
+.fileDiffStream {
+  display: grid;
+  gap: 24px;
+}
+
+.fileReviewColumn {
+  min-width: 0;
+}
+
+.diffCard {
+  overflow: hidden;
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 6px;
+}
+
+.diffHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 48px;
+  padding: 8px 10px 8px 14px;
+  border-bottom: 1px solid var(--borderColor-default, #d0d7de);
+  background: var(--bgColor-muted, #f6f8fa);
+}
+
+.diffFileName,
+.diffToolbar,
+.viewedControl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.diffFileName {
+  min-width: 0;
+  font-size: 13px;
+}
+
+.diffFileName strong {
+  overflow-wrap: anywhere;
+}
+
+.diffToolbar {
+  color: var(--fgColor-muted, #59636e);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.layoutToggle {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 6px;
+}
+
+.layoutToggle button {
+  padding: 5px 9px;
+  border: 0;
+  background: var(--bgColor-default, #ffffff);
+  color: var(--fgColor-muted, #59636e);
+  cursor: pointer;
+}
+
+.layoutToggle button + button {
+  border-left: 1px solid var(--borderColor-default, #d0d7de);
+}
+
+.layoutToggle button[aria-pressed='true'] {
+  background: var(--bgColor-neutral-muted, #afb8c133);
+  color: var(--fgColor-default, #1f2328);
+  font-weight: 600;
+}
+
+.viewedControl {
+  padding: 5px 8px;
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 6px;
+  background: var(--bgColor-default, #ffffff);
+  color: var(--fgColor-default, #1f2328);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.codeTable {
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
 }
 
-.fileDiffs {
-  display: grid;
-  gap: 20px;
-  padding: 0 20px 20px;
+.hunkHeader {
+  padding: 7px 14px 7px 132px;
+  background: var(--bgColor-accent-muted, #ddf4ff);
+  color: var(--fgColor-muted, #59636e);
 }
 
-.unavailableHunk {
-  padding: 28px 20px;
+.codeLine {
+  display: grid;
+  grid-template-columns: 34px 44px 44px 20px minmax(max-content, 1fr);
+  min-height: 22px;
+  line-height: 22px;
+}
+
+.codeLine code {
+  padding: 0 12px 0 4px;
+  white-space: pre;
+}
+
+.line_addition {
+  background: var(--bgColor-success-muted, #dafbe1);
+}
+
+.line_deletion {
+  background: var(--bgColor-danger-muted, #ffebe9);
+}
+
+.lineNumber {
+  padding: 0 6px;
+  border-right: 1px solid color-mix(in srgb, var(--borderColor-muted, #d8dee4) 65%, transparent);
+  color: var(--fgColor-muted, #59636e);
+  text-align: right;
+  user-select: none;
+}
+
+.lineSign {
+  text-align: center;
+  user-select: none;
+}
+
+.addLineComment {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  margin-left: 6px;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: transparent;
+  cursor: pointer;
+}
+
+.codeLine:hover .addLineComment,
+.addLineComment:focus-visible {
+  background: var(--button-primary-bgColor-rest, #1f883d);
+  color: var(--button-primary-fgColor-rest, #ffffff);
+}
+
+.inlineComposer {
+  padding: 12px 16px 12px 122px;
+  border-top: 1px solid var(--borderColor-muted, #d8dee4);
+  border-bottom: 1px solid var(--borderColor-muted, #d8dee4);
+  background: var(--bgColor-default, #ffffff);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.commentComposer {
+  overflow: hidden;
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 6px;
+  background: var(--bgColor-default, #ffffff);
+}
+
+.composerTabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 38px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--borderColor-default, #d0d7de);
+  background: var(--bgColor-muted, #f6f8fa);
+}
+
+.composerTabs button {
+  align-self: stretch;
+  padding: 0 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--fgColor-muted, #59636e);
+  cursor: pointer;
+}
+
+.composerTabs button[aria-selected='true'] {
+  border-bottom-color: var(--fgColor-accent, #0969da);
+  color: var(--fgColor-default, #1f2328);
+  font-weight: 600;
+}
+
+.commentTextarea,
+.commitTextarea {
+  display: block;
+  width: calc(100% - 20px) !important;
+  margin: 10px;
+}
+
+.commentPreview {
+  min-height: 100px;
+  padding: 14px;
+  white-space: pre-wrap;
+}
+
+.composerFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 10px 10px;
+}
+
+.composerFooter > span {
+  color: var(--fgColor-muted, #59636e);
+  font-size: 11px;
+}
+
+.pendingComment {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--borderColor-attention-emphasis, #bf8700);
+  background: var(--bgColor-attention-muted, #fff8c5);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+.pendingComment > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pendingComment p {
+  margin: 7px 0 0;
+  white-space: pre-wrap;
+}
+
+.fileCommentSection,
+.commitReviewComposer {
+  margin-top: 22px;
+  padding: 18px;
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 6px;
+  background: var(--bgColor-default, #ffffff);
+}
+
+.commentSectionHeading {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.commentSectionHeading h2,
+.commentSectionHeading h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.commentSectionHeading span {
+  color: var(--fgColor-muted, #59636e);
+  font-size: 12px;
+}
+
+.unavailableHunk,
+.splitNotice {
+  padding: 32px 20px;
   color: var(--fgColor-muted, #59636e);
   text-align: center;
   font-size: 13px;
 }
 
-.fixtureNote {
-  margin: 20px 0 0;
+.commitReviewComposer {
+  margin-left: 0;
+}
+
+.commitCommentBox {
+  overflow: hidden;
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 6px;
+}
+
+.commitCommentBox .composerTabs {
+  justify-content: space-between;
+  padding: 0 12px;
+}
+
+.commitCommentBox .composerTabs span {
   color: var(--fgColor-muted, #59636e);
-  text-align: center;
+  font-size: 11px;
+}
+
+.reviewChoices {
+  display: grid;
+  gap: 0;
+  margin: 16px 0 0;
+  padding: 0;
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 6px;
+}
+
+.reviewChoices legend {
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.reviewChoices label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  cursor: pointer;
+}
+
+.reviewChoices label + label {
+  border-top: 1px solid var(--borderColor-muted, #d8dee4);
+}
+
+.reviewChoices input {
+  margin-top: 3px;
+}
+
+.reviewChoices label > span {
+  display: grid;
+  gap: 2px;
+}
+
+.reviewChoices small {
+  color: var(--fgColor-muted, #59636e);
+}
+
+.disabledChoice {
+  background: var(--bgColor-muted, #f6f8fa);
+  color: var(--fgColor-muted, #59636e);
+  cursor: not-allowed !important;
+}
+
+.submitReviewRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 16px;
+}
+
+.submitReviewRow > span {
+  color: var(--fgColor-muted, #59636e);
   font-size: 12px;
 }
 
-@media (max-width: 900px) {
+.submissionNotice {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border: 1px solid var(--borderColor-attention-muted, #d4a72c66);
+  border-radius: 6px;
+  background: var(--bgColor-attention-muted, #fff8c5);
+  font-size: 13px;
+}
+
+@media (max-width: 1050px) {
+  .reviewWorkspaceLayout {
+    grid-template-columns: 230px minmax(0, 1fr);
+  }
+
+  .commitReviewTitleRow {
+    flex-direction: column;
+  }
+
+  .detailLanes {
+    width: 100%;
+    flex-basis: auto;
+  }
+
+}
+
+@media (max-width: 780px) {
   .page {
-    width: min(100% - 24px, 1280px);
+    width: min(100% - 24px, 1320px);
     margin-top: 20px;
   }
 
-  .stackSummary {
+  .stackSummary,
+  .contextGrid {
     grid-template-columns: 1fr;
-    gap: 24px;
   }
 
-  .commitHeader,
-  .reviewState {
+  .reviewWorkspaceLayout {
+    grid-template-columns: 1fr;
+  }
+
+  .commitRail {
+    position: static;
+    max-height: none;
+  }
+
+  .commitList {
+    max-height: 300px;
+  }
+
+  .filesToolbar,
+  .diffHeader,
+  .submitReviewRow {
     align-items: flex-start;
     flex-direction: column;
   }
 
-  .contextGrid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 600px) {
-  .visibleCount {
-    display: none;
-  }
-
-  .commitHeader,
-  .purpose,
-  .fileDiffs {
-    padding-left: 14px;
-    padding-right: 14px;
-  }
-
-  .reviewContext {
-    margin-left: 14px;
-    margin-right: 14px;
+  .inlineComposer {
+    padding-left: 16px;
   }
 }

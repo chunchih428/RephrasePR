@@ -8,10 +8,14 @@ export const dynamic = 'force-dynamic'
 
 export default async function StackPage({
   params,
+  searchParams,
 }: {
   params: Promise<{owner: string; repo: string; number: string; headSha: string; stackId: string}>
+  searchParams?: Promise<{commit?: string}>
 }) {
   const {owner, repo, number, headSha, stackId} = await params
+  const resolvedSearchParams: {commit?: string} = searchParams ? await searchParams : {}
+  const {commit} = resolvedSearchParams
   if (
     stackId === fixtureWorkspace.activeStack.id &&
     owner === fixtureWorkspace.repository.owner &&
@@ -19,7 +23,7 @@ export default async function StackPage({
     number === String(fixtureWorkspace.pullRequest.number) &&
     headSha === fixtureWorkspace.rounds[0]?.headSha
   ) {
-    return <ReviewWorkspace workspace={fixtureWorkspace} />
+    return <ReviewWorkspace workspace={fixtureWorkspace} initialCommitId={commit} />
   }
   if (
     owner === 'onnxruntime' &&
@@ -28,7 +32,7 @@ export default async function StackPage({
     headSha === qnnWorkspace.rounds[0]?.headSha &&
     stackId === qnnWorkspace.activeStack.id
   ) {
-    return <ReviewWorkspace workspace={qnnWorkspace} />
+    return <ReviewWorkspace workspace={qnnWorkspace} initialCommitId={commit} />
   }
   if (
     owner === qnnPr29Workspace.repository.owner &&
@@ -37,7 +41,7 @@ export default async function StackPage({
     headSha === qnnPr29Workspace.rounds[0]?.headSha &&
     stackId === qnnPr29Workspace.activeStack.id
   ) {
-    return <ReviewWorkspace workspace={qnnPr29Workspace} />
+    return <ReviewWorkspace workspace={qnnPr29Workspace} initialCommitId={commit} />
   }
   if (!/^[a-f0-9]{32}$/.test(stackId)) notFound()
   const workspace = await readVerifiedWorkspace(stackId)
@@ -50,5 +54,5 @@ export default async function StackPage({
   ) {
     notFound()
   }
-  return <ReviewWorkspace workspace={workspace} />
+  return <ReviewWorkspace workspace={workspace} initialCommitId={commit} />
 }

@@ -90,16 +90,16 @@ flowchart TD
 ## 6. Review an Active Stack
 
 1. User opens the current Review Round.
-2. Product opens Active Stack and selects the first incomplete unit relevant to the user's role.
-3. Senior Review Mode defaults to high-level, uncertain, high-risk, and escalated commits.
-4. User reads purpose, classification reason, dependencies, focused questions, and diff.
+2. Product opens the Active Stack with a narrow ordered Reframed Commit rail on the left and the first relevant commit's Files-changed workspace on the right. Each row shows Agent review and Senior review as separate states; it does not imply that reading or viewing is approval.
+3. User selects Reframed Commits from the left rail without leaving the review workspace. The selected commit is URL-addressable.
+4. User reads purpose, classification reason, dependencies, focused questions, and the files owned by that commit. File Viewed state is personal reading progress only.
 5. For a high-level or uncertain unit, authorized senior chooses:
    - Approve unit.
    - Request direction change.
    - Leave evidence/comment without deciding.
 6. For a low-level unit, product shows the selected agent check and evidence.
 7. Agent warnings, failures, or escalations enter the human review queue.
-8. Product advances to the next incomplete unit after an explicit action.
+8. Product returns to the ordered commit index or offers the next incomplete unit after an explicit action.
 
 ### Original-diff escape hatch
 

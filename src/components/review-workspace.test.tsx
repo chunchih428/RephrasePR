@@ -1,21 +1,28 @@
-import React from 'react'
+import React, {type ComponentProps} from 'react'
 import {renderToString} from 'react-dom/server'
 import {describe, expect, it, vi} from 'vitest'
 
 vi.mock('@primer/react', async () => {
   const {createElement} = await import('react')
   return {
-    Button: ({children, disabled}: {children?: React.ReactNode; disabled?: boolean}) =>
-      createElement('button', {disabled}, children),
-    CounterLabel: ({children}: {children?: React.ReactNode}) =>
-      createElement('span', null, children),
-    Heading: ({as = 'h2', children}: {as?: string; children?: React.ReactNode}) =>
-      createElement(as, null, children),
+    Button: ({children, disabled, type}: {children?: React.ReactNode; disabled?: boolean; type?: 'button' | 'submit'}) =>
+      createElement('button', {disabled, type}, children),
     IconButton: ({'aria-label': label}: {'aria-label': string}) =>
       createElement('button', {'aria-label': label}),
     Label: ({children}: {children?: React.ReactNode}) => createElement('span', null, children),
-    ProgressBar: ({progress}: {progress: number}) =>
-      createElement('div', {'aria-valuenow': progress}),
+    ProgressBar: ({progress}: {progress: number}) => createElement('div', {'aria-valuenow': progress}),
+    Textarea: (props: ComponentProps<'textarea'> & {block?: boolean; resize?: string}) => {
+      const domProps = {...props}
+      delete domProps.block
+      delete domProps.resize
+      return createElement('textarea', domProps)
+    },
+    TextInput: (props: ComponentProps<'input'> & {block?: boolean; leadingVisual?: unknown}) => {
+      const domProps = {...props}
+      delete domProps.block
+      delete domProps.leadingVisual
+      return createElement('input', domProps)
+    },
   }
 })
 
@@ -32,15 +39,45 @@ function withCommits(
   }
 }
 
-describe('ReviewWorkspace review routing', () => {
-  it('defaults to Senior mode and includes high-risk and escalated low-level units', () => {
+describe('ReviewWorkspace', () => {
+  it('keeps a compact Rephrased Commit rail beside the selected commit review', () => {
     const html = renderToString(<ReviewWorkspace workspace={fixtureWorkspace} />)
-      .replaceAll('<!-- -->', '')
 
-    expect(html).toContain('aria-pressed="true">Senior')
+    expect(html).toContain('Rephrased Commits')
     expect(html).toContain('Define the payment provider boundary')
-    expect(html).toContain('Migrate remaining checkout call sites')
-    expect(html).not.toContain('Regenerate payment API client')
+    expect(html).toContain('Regenerate payment API client')
+    expect(html).toContain('Agent review')
+    expect(html).toContain('Senior review')
+    expect(html).toContain('?commit=commit-boundary')
+    expect(html).toContain('aria-current="page"')
+    expect(html).toContain('src/payments/provider.ts')
+    expect(html).not.toContain('All commits')
+  })
+
+  it('renders one focused commit review with file, line, and commit comment affordances', () => {
+    const html = renderToString(
+      <ReviewWorkspace workspace={fixtureWorkspace} initialCommitId="commit-boundary" />,
+    ).replaceAll('<!-- -->', '')
+
+    expect(html).toContain('Rephrased Commit 1')
+    expect(html).toContain('src/payments/provider.ts')
+    expect(html).toContain('aria-label="Add comment on line 1"')
+    expect(html).toContain('Comment on this file')
+    expect(html).toContain('Submit review for this Rephrased Commit')
+    expect(html).toContain('Approve commit')
+    expect(html).toContain('Viewed')
+    expect(html).toContain('authenticated submission is not wired')
+  })
+
+  it('does not present Senior approval as completion for a low-level Agent-routed unit', () => {
+    const html = renderToString(
+      <ReviewWorkspace workspace={fixtureWorkspace} initialCommitId="commit-generated-client" />,
+    )
+
+    expect(html).toContain('Low-level commits are completed by Agent review, not Senior approval.')
+    expect(html).toContain('disabled=""')
+    expect(html).toContain('Agent review')
+    expect(html).toContain('Senior review')
   })
 
   it('reports Senior completion separately from overall readiness', () => {
@@ -54,22 +91,6 @@ describe('ReviewWorkspace review routing', () => {
     expect(html).not.toContain('PR approved')
   })
 
-  it('routes a low-level pending unit to an Agent Check rather than Senior approval', () => {
-    const low = fixtureWorkspace.activeStack.commits.find(
-      (commit) => commit.id === 'commit-generated-client',
-    )!
-    const html = renderToString(
-      <ReviewWorkspace
-        workspace={withCommits([{...low, risk: 'high', status: 'needs-agent-check'}])}
-      />,
-    )
-
-    expect(html).toContain('Run agent check')
-    expect(html).not.toContain('Senior approve')
-    expect(html).toContain('Local fixture preview: authenticated browser actions are not wired yet.')
-    expect(html).toContain('disabled=""')
-  })
-
   it('derives stack totals and generation date from workspace data', () => {
     const files = fixtureWorkspace.activeStack.commits.flatMap((commit) => commit.files)
     const uniqueFiles = new Set(files.map((file) => file.path)).size
@@ -78,12 +99,10 @@ describe('ReviewWorkspace review routing', () => {
     const html = renderToString(<ReviewWorkspace workspace={fixtureWorkspace} />)
       .replaceAll('<!-- -->', '')
 
-    expect(html).toContain(`${fixtureWorkspace.activeStack.commits.length} review units`)
+    expect(html).toContain(`${fixtureWorkspace.activeStack.commits.length} Rephrased Commits`)
     expect(html).toContain(`${uniqueFiles} changed files`)
     expect(html).toContain(`+${additions}`)
     expect(html).toContain(`−${deletions}`)
     expect(html).toContain(fixtureWorkspace.activeStack.createdAt.slice(0, 10))
-    expect(html).not.toContain('Revision 4')
-    expect(html).not.toContain('18 minutes ago')
   })
 })

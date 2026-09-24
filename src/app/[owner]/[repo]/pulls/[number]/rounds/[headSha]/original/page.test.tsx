@@ -26,6 +26,12 @@ vi.mock('@primer/react', () => ({
   IconButton: ({'aria-label': label}: {'aria-label': string}) => <button aria-label={label} />,
   Label: ({children}: {children?: ReactNode}) => <span>{children}</span>,
   ProgressBar: ({progress}: {progress: number}) => <div aria-valuenow={progress} />,
+  Textarea: (props: ComponentProps<'textarea'> & {block?: boolean; resize?: string}) => {
+    const domProps = {...props}
+    delete domProps.block
+    delete domProps.resize
+    return <textarea {...domProps} />
+  },
 }))
 
 import ReviewVersionLayout from '../layout'
@@ -70,6 +76,15 @@ describe('PR Diff route identity', () => {
     const html = renderToString(valid)
     expect(html).toContain('Update QNN C API bindings for SDK 2.24')
     expect(html).not.toContain('Configure HTP backend runtime options')
+
+    const selectedCommit = await StackPage({
+      params: Promise.resolve({...await params, headSha: 'c4190fa', stackId: 'stack-sdk-r1'}),
+      searchParams: Promise.resolve({commit: 'commit-sdk-provider-compatibility'}),
+    })
+    const selectedHtml = renderToString(selectedCommit)
+    expect(selectedHtml).toContain('Reject incompatible SDK runtimes before initializing')
+    expect(selectedHtml).toContain('qnn_provider_factory.cc')
+    expect(selectedHtml).toContain('aria-current="page"')
 
     await expect(StackPage({
       params: Promise.resolve({...await params, headSha: 'c4190fa', stackId: 'stack-qnn-r4'}),

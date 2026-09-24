@@ -319,15 +319,14 @@ The reviewer can begin raw review without waiting for stack generation.
 
 ### Desktop structure
 
-Use three resizable areas:
+The Active Stack uses two persistent areas:
 
 | Area | Default width | Content |
 | --- | ---: | --- |
-| Stack panel | 280 px | Ordered Reframed Commits and filters |
-| Diff workspace | Flexible | File tree and code diff |
-| Context panel | 340 px | Purpose, classification, evidence, actions |
+| Rephrased Commit rail | 260 px | Compact ordered commit navigation with Agent and Senior states |
+| Commit review workspace | Flexible | The selected commit's GitHub Files-changed-style stream and review composer |
 
-The file tree may be a collapsible subpanel inside the diff workspace to preserve horizontal room.
+Do not render every commit's diff at once. Do not provide an `All commits` diff mode. The selected commit is URL-addressable and changing it updates the right-hand workspace.
 
 ### Stack panel header
 
@@ -335,22 +334,23 @@ The file tree may be a collapsible subpanel inside the diff workspace to preserv
 - Generator identity.
 - Verified final-tree badge.
 - Progress segmented by Senior, Agent, and Human escalation.
-- Mode selector: `My queue`, `Senior`, `All`.
 
 ### Reframed Commit row
 
-Each row includes:
+Each compact row in the left rail is one keyboard-accessible navigation target and includes:
 
 - Sequence number.
 - Title.
 - `High`, `Low`, or `Uncertain` label.
 - Risk icon and textual tooltip.
-- Status icon/text.
+- Two separate status cells: `Agent review` and `Senior review`. Use `Not required` where a route does not apply.
 - Changed file count.
 - Cross-round state: new, changed, dependency-affected, unchanged.
 - Direction indicator.
 
 Group rows visually by hierarchy without hiding linear order.
+
+Do not put a completion checkbox at the left of a commit row. Reading, Agent review, and Senior review are distinct states.
 
 ### Filters
 
@@ -361,29 +361,22 @@ Group rows visually by hierarchy without hiding linear order.
 - Has open direction.
 - Completed.
 
-### Diff workspace
+### Commit review workspace
 
-- File breadcrumb and symbol when known.
-- File tree for selected commit.
+- Back navigation to the Reframed Commit index and the selected commit's title/context.
+- Search/filter controls and a vertical file-diff stream scoped to the selected commit.
 - Unified/split toggle.
 - Ignore whitespace.
 - Collapse unchanged lines.
 - Previous/next file and hunk.
-- Original Diff deep link.
-- Line selection creates **Add evidence** or inline note.
+- A per-file `Viewed` control. Viewed is personal reading progress and never changes Agent or Senior review state.
+- Line selection creates a pending inline comment/evidence item bound to the exact file, side, line, commit, Stack, and Head SHA.
+- A file-level comment composer after each selected file's diff.
+- A commit-level review composer after the files. It supports comment, Senior approve where authorized, and request changes.
 
-### Context panel
+Commit context is shown in the main reading flow in this order: purpose, ordering reason, classification, risk/dependencies, focused questions, evidence, and Directions.
 
-Sections in order:
-
-1. Purpose.
-2. Why this commit is ordered here.
-3. Review classification and reason.
-4. Risk and dependencies.
-5. Focused review questions, maximum three.
-6. Review evidence and agent check.
-7. Review Directions.
-8. Primary action.
+Pending inline, file, and commit comments are submitted together with the commit review. Drafts must not be presented as persisted until the server acknowledges them.
 
 ### Primary actions by state
 
