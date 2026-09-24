@@ -143,11 +143,9 @@ Canonical routes:
 Persistent below the header on all PR routes:
 
 - PR number and title.
-- Open/draft/merged/closed state.
-- Base branch and selected Head SHA.
-- `Current`, `Historical`, or `Stale` badge.
-- Review Round selector.
-- GitHub deep link.
+- An unlabeled selected-Head-SHA dropdown aligned at the far right of the title row.
+
+Do not repeat PR open/current badges, owner, base branch, feature branch, or Head metadata in the persistent bar. These details belong to Overview so the review workspace header remains compact.
 
 ### Primary PR navigation
 
@@ -227,7 +225,7 @@ Explain the PR's review history before the user enters a specific stack.
 
 #### Summary row
 
-- Current Head SHA.
+- Owner, merge-target branch, feature branch, and selected Head SHA.
 - Number of Review Rounds.
 - Active Stack generator.
 - Senior review progress.
@@ -254,6 +252,7 @@ Each round card displays:
 
 #### Actions
 
+- Open GitHub PR.
 - Generate or update stack.
 - Upload stack.
 - Compare rounds.

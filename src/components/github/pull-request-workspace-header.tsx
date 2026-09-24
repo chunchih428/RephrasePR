@@ -6,15 +6,11 @@ import {useEffect, useRef, useState} from 'react'
 
 import type {PullRequestOverviewData} from '@/fixtures/github/types'
 import {
-  AlertFillIcon,
   AlertIcon,
-  Button,
   CheckCircleFillIcon,
   DiffIcon,
   GitCommitIcon,
   GitPullRequestIcon,
-  Label,
-  LinkExternalIcon,
 } from './ui'
 import styles from './pull-request-overview.module.css'
 
@@ -36,7 +32,7 @@ export function PullRequestWorkspaceHeader({
   const pathname = usePathname() ?? ''
   const versionMenuRef = useRef<HTMLDetailsElement>(null)
   const [isVersionMenuOpen, setIsVersionMenuOpen] = useState(false)
-  const {pullRequest, rounds, currentHeadSha} = data
+  const {pullRequest, rounds} = data
   const prBase = `/${owner}/${repo}/pulls/${number}`
   const currentRound = rounds.find((round) => round.state === 'current') ?? rounds[0]
   const selectedRound =
@@ -88,48 +84,12 @@ export function PullRequestWorkspaceHeader({
               <GitPullRequestIcon className={styles.openIcon} size={20} />
             )}
           </div>
-          <div>
-            <div className={styles.titleLine}>
-              <h1 className={styles.prTitle}>{pullRequest.title}</h1>
-              <span className={styles.prNumber}>{`#${number}`}</span>
-              {pullRequest.state === 'open' ? (
-                <Label variant="success">Open</Label>
-              ) : pullRequest.state === 'merged' ? (
-                <Label variant="accent">Merged</Label>
-              ) : (
-                <Label variant="neutral">Closed</Label>
-              )}
-              {pullRequest.freshness === 'stale' ? (
-                <Label variant="attention" className={styles.staleLabel}>
-                  <AlertFillIcon size={12} /> Stale
-                </Label>
-              ) : (
-                <Label variant="success">Current</Label>
-              )}
-            </div>
-            <div className={styles.branchLine}>
-              <span>
-                <strong>{pullRequest.author}</strong> wants to merge into
-              </span>
-              <code>{pullRequest.baseBranch}</code>
-              <span>from</span>
-              <code>{pullRequest.headBranch}</code>
-              <span className={styles.shaTag}>
-                <GitCommitIcon size={14} /> Head <code>{currentHeadSha.slice(0, 7)}</code>
-              </span>
-            </div>
+          <div className={styles.titleLine}>
+            <h1 className={styles.prTitle}>{pullRequest.title}</h1>
+            <span className={styles.prNumber}>{`#${number}`}</span>
           </div>
         </div>
         <div className={styles.contextActions}>
-          <Button leadingVisual={LinkExternalIcon} disabled title="External links disabled in fixture mode">
-            View on GitHub (Read-only)
-          </Button>
-        </div>
-      </section>
-
-      <section className={styles.versionContextBar} aria-label="Selected review version">
-        <div className={styles.versionSelectorGroup}>
-          <span className={styles.versionContextLabel}>Review version</span>
           <details ref={versionMenuRef} className={styles.versionMenu} open={isVersionMenuOpen}>
             <summary
               className={styles.versionMenuTrigger}
@@ -169,18 +129,6 @@ export function PullRequestWorkspaceHeader({
               })}
             </div>
           </details>
-          {selectedRound.state === 'current' || selectedRound.state === 'stale' ? (
-            <Label variant={selectedRound.state === 'current' ? 'success' : 'attention'}>
-              {selectedRound.state === 'current' ? 'Current' : 'Stale'}
-            </Label>
-          ) : null}
-        </div>
-        <div className={styles.versionContextMeta}>
-          <span>
-            Review Stack <strong>{selectedRound.activeStackTitle ?? 'None'}</strong>
-          </span>
-          <span className={styles.versionContextDivider} aria-hidden="true">·</span>
-          <span>{`${selectedRound.openDirectionsCount} open directions`}</span>
         </div>
       </section>
 

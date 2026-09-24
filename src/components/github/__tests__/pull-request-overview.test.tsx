@@ -53,20 +53,27 @@ describe('PullRequestOverview component', () => {
       />,
     )
 
-    // Context bar
+    // Compact context bar
     expect(html).toContain('Extract payment authorization from checkout orchestration')
     expect(html).toContain('#184')
-    expect(html).toContain('maya-chen')
-    expect(html).toContain('feature/payment-provider-boundary')
+    expect(html).not.toContain('wants to merge into')
+    expect(html).not.toMatch(/data-label[^>]*>Open<\/span>/)
+    expect(html).not.toMatch(/data-label[^>]*>Current<\/span>/)
 
-    // The current Head remains visible without repeating Base SHA details.
-    expect(html).toContain('Head')
+    // Owner and branch context is consolidated in Overview.
+    expect(html).toContain('aria-label="Pull request details"')
+    expect(html).toContain('Owner')
+    expect(html).toContain('maya-chen')
+    expect(html).toContain('Merge into')
+    expect(html).toContain('Feature branch')
+    expect(html).toContain('feature/payment-provider-boundary')
+    expect(html).toContain('Head SHA')
     expect(html).toContain('c31d4a7')
     expect(html).not.toContain('Base <code>')
     expect(html).not.toContain('ad982e1')
 
     // Summary is scoped to the selected SHA's single Review Stack.
-    expect(html).toContain('Review Stack summary')
+    expect(html).toContain('Pull request overview summary')
     expect(html).toContain('Local Codex · gpt-5.6')
     expect(html).toContain('Senior review')
     expect(html).toContain('Agent checks')
@@ -118,8 +125,8 @@ describe('PullRequestOverview component', () => {
       />,
     )
 
-    expect(html).toContain('aria-label="Selected review version"')
-    expect(html).toContain('Review version')
+    expect(html).toContain('aria-label="Select review version. Selected b27c910"')
+    expect(html).not.toContain('>Review version</')
     expect(html).toContain('aria-expanded="false"')
     expect(html).toContain('c31d4a7')
     expect(html).toContain('b27c910')

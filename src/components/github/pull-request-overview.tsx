@@ -25,6 +25,7 @@ import {
   GitCompareIcon,
   Heading,
   Label,
+  LinkExternalIcon,
   ProgressBar,
   ShieldCheckIcon,
   SyncIcon,
@@ -131,7 +132,29 @@ export function PullRequestOverview({
         selectedHeadSha={selectedRound.headSha}
       />
 
-      <section className={styles.summaryRow} aria-label="Review Stack summary">
+      <section className={styles.summaryRow} aria-label="Pull request overview summary">
+        <div className={styles.pullRequestDetails} aria-label="Pull request details">
+          <span className={styles.metricLabel}>Pull request</span>
+          <dl className={styles.pullRequestFacts}>
+            <div>
+              <dt>Owner</dt>
+              <dd>{activeData.pullRequest.author}</dd>
+            </div>
+            <div>
+              <dt>Merge into</dt>
+              <dd><code>{activeData.pullRequest.baseBranch}</code></dd>
+            </div>
+            <div>
+              <dt>Feature branch</dt>
+              <dd><code>{activeData.pullRequest.headBranch}</code></dd>
+            </div>
+            <div>
+              <dt>Head SHA</dt>
+              <dd><code title={selectedRound.headSha}>{selectedRound.headSha.slice(0, 7)}</code></dd>
+            </div>
+          </dl>
+        </div>
+
         <div className={styles.summaryMetric}>
           <span className={styles.metricLabel}>Review Stack</span>
           <span className={styles.metricGenerator}>
@@ -310,6 +333,9 @@ export function PullRequestOverview({
             </div>
 
             <div className={styles.actionList}>
+              <Button block leadingVisual={LinkExternalIcon} disabled title="External links disabled in fixture mode">
+                View on GitHub (Read-only)
+              </Button>
               <Link href="/tasks/task_fixture_waiting" className={styles.linkNoUnderline}>
                 <Button block leadingVisual={SyncIcon}>
                   Generate stack with local agent

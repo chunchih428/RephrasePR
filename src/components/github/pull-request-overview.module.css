@@ -39,13 +39,15 @@
 }
 
 .contextBar {
+  position: relative;
+  z-index: 30;
   background-color: var(--bgColor-default, #ffffff);
   border: 1px solid var(--borderColor-default, #d0d7de);
   border-radius: 14px 14px 0 0;
   padding: 24px 28px;
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: 20px;
   flex-wrap: wrap;
 }
@@ -53,12 +55,13 @@
 .contextLeading {
   display: flex;
   gap: 16px;
-  align-items: flex-start;
+  align-items: center;
   min-width: 0;
 }
 
 .prIconBubble {
-  margin-top: 4px;
+  display: grid;
+  place-items: center;
 }
 
 .openIcon {
@@ -78,7 +81,7 @@
   align-items: center;
   gap: 10px;
   flex-wrap: wrap;
-  margin-bottom: 8px;
+  margin-bottom: 0;
 }
 
 .prTitle {
@@ -95,40 +98,11 @@
   color: var(--fgColor-muted, #59636e);
 }
 
-.staleLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.branchLine {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  color: var(--fgColor-muted, #59636e);
-  flex-wrap: wrap;
-}
-
-.branchLine code {
-  background-color: var(--bgColor-muted, #f6f8fa);
-  border: 1px solid var(--borderColor-muted, #d8dee4);
-  padding: 2px 8px;
-  border-radius: 9999px;
-  font-size: 12px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-
-.shaTag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
 .contextActions {
   display: flex;
   align-items: center;
   gap: 10px;
+  margin-left: auto;
 }
 
 /* X (Twitter) style sleek underline navigation */
@@ -266,6 +240,45 @@
   text-decoration: none;
 }
 
+.pullRequestDetails {
+  display: flex;
+  min-width: 280px;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pullRequestFacts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+  margin: 0;
+}
+
+.pullRequestFacts div {
+  min-width: 0;
+}
+
+.pullRequestFacts dt {
+  margin-bottom: 2px;
+  color: var(--fgColor-muted, #59636e);
+  font-size: 11px;
+}
+
+.pullRequestFacts dd {
+  overflow: hidden;
+  margin: 0;
+  color: var(--fgColor-default, #1f2328);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pullRequestFacts code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+}
+
 .sideColumn {
   display: flex;
   flex-direction: column;
@@ -396,37 +409,6 @@
   }
 }
 
-.versionContextBar {
-  position: relative;
-  z-index: 30;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  padding: 14px 28px;
-  background-color: var(--bgColor-muted, #f6f8fa);
-  border-right: 1px solid var(--borderColor-default, #d0d7de);
-  border-bottom: 1px solid var(--borderColor-default, #d0d7de);
-  border-left: 1px solid var(--borderColor-default, #d0d7de);
-}
-
-.versionSelectorGroup,
-.versionContextMeta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-
-.versionContextLabel {
-  color: var(--fgColor-muted, #59636e);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
 .versionMenu {
   position: relative;
 }
@@ -457,7 +439,6 @@
 }
 
 .versionMenuTrigger code,
-.versionContextMeta code,
 .versionMenuItem code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
@@ -471,7 +452,7 @@
   position: absolute;
   z-index: 40;
   top: calc(100% + 6px);
-  left: 0;
+  right: 0;
   width: min(460px, calc(100vw - 48px));
   max-height: 320px;
   overflow-y: auto;
@@ -518,21 +499,6 @@
   color: var(--fgColor-muted, #59636e);
   font-size: 11px;
   font-weight: 600;
-}
-
-.versionContextMeta {
-  justify-content: flex-end;
-  color: var(--fgColor-muted, #59636e);
-  font-size: 12px;
-  text-align: right;
-}
-
-.versionContextMeta strong {
-  color: var(--fgColor-default, #1f2328);
-}
-
-.versionContextDivider {
-  color: var(--borderColor-emphasis, #858c96);
 }
 
 .noActiveStackCard {
@@ -602,26 +568,11 @@
 }
 
 @media (max-width: 760px) {
-  .versionContextBar,
-  .versionContextMeta,
   .noActiveStackCard,
   .reviewStackCard,
   .headUpdateCard {
     align-items: flex-start;
     flex-direction: column;
-  }
-
-  .versionContextBar {
-    padding: 14px 18px;
-  }
-
-  .versionContextMeta {
-    gap: 6px;
-    text-align: left;
-  }
-
-  .versionContextDivider {
-    display: none;
   }
 
   .noActiveStackActions {
