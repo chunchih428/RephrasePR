@@ -319,14 +319,9 @@ The reviewer can begin raw review without waiting for stack generation.
 
 ### Desktop structure
 
-The Active Stack uses two persistent areas:
+The Active Stack uses a compact Rephrased Commit dropdown above one full-width GitHub Files-changed-style workspace. Do not reserve a permanent side rail for commit navigation.
 
-| Area | Default width | Content |
-| --- | ---: | --- |
-| Rephrased Commit rail | 260 px | Compact ordered commit navigation with Agent and Senior states |
-| Commit review workspace | Flexible | The selected commit's GitHub Files-changed-style stream and review composer |
-
-Do not render every commit's diff at once. Do not provide an `All commits` diff mode. The selected commit is URL-addressable and changing it updates the right-hand workspace.
+Do not render every commit's diff at once. Do not provide an `All commits` diff mode. The selected commit is URL-addressable and changing it updates the workspace below the selector.
 
 ### Stack panel header
 
@@ -337,20 +332,20 @@ Do not render every commit's diff at once. Do not provide an `All commits` diff 
 
 ### Reframed Commit row
 
-Each compact row in the left rail is one keyboard-accessible navigation target and includes:
+Each dropdown option is one keyboard-accessible navigation target and includes:
 
 - Sequence number.
 - Title.
 - `High`, `Low`, or `Uncertain` label.
 - Risk icon and textual tooltip.
 - Two separate status cells: `Agent review` and `Senior review`. Use `Not required` where a route does not apply.
-- Changed file count.
+- High-, Medium-, or Low-level presentation. Domain `uncertain` remains explicit in accessible text and follows its Senior-review routing; it is not silently reclassified.
 - Cross-round state: new, changed, dependency-affected, unchanged.
 - Direction indicator.
 
 Group rows visually by hierarchy without hiding linear order.
 
-Do not put a completion checkbox at the left of a commit row. Reading, Agent review, and Senior review are distinct states.
+Do not put one aggregate completion checkbox at the left of a commit option. Agent review and Senior review use separate compact checkbox-style status marks. Reading, Agent review, and Senior review are distinct states. Commit options do not show file or changed-line counts and do not gain text underlines on hover.
 
 ### Filters
 

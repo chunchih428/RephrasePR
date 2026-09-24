@@ -40,8 +40,9 @@ function withCommits(
 }
 
 describe('ReviewWorkspace', () => {
-  it('keeps a compact Rephrased Commit rail beside the selected commit review', () => {
+  it('uses a compact Rephrased Commit selector above the full-width review', () => {
     const html = renderToString(<ReviewWorkspace workspace={fixtureWorkspace} />)
+      .replaceAll('<!-- -->', '')
 
     expect(html).toContain('Rephrased Commits')
     expect(html).toContain('Define the payment provider boundary')
@@ -51,7 +52,17 @@ describe('ReviewWorkspace', () => {
     expect(html).toContain('?commit=commit-boundary')
     expect(html).toContain('aria-current="page"')
     expect(html).toContain('src/payments/provider.ts')
+    expect(html).not.toContain('1 file · 10 lines')
     expect(html).not.toContain('All commits')
+  })
+
+  it('presents uncertain routing as Medium-level without hiding the uncertainty', () => {
+    const html = renderToString(
+      <ReviewWorkspace workspace={fixtureWorkspace} initialCommitId="commit-retry-config" />,
+    )
+
+    expect(html).toContain('Medium-level')
+    expect(html).toContain('classification is uncertain and requires Senior review')
   })
 
   it('renders one focused commit review with file, line, and commit comment affordances', () => {
@@ -62,6 +73,7 @@ describe('ReviewWorkspace', () => {
     expect(html).toContain('Rephrased Commit 1')
     expect(html).toContain('src/payments/provider.ts')
     expect(html).toContain('aria-label="Add comment on line 1"')
+    expect(html.indexOf('role="cell">1</span>')).toBeLessThan(html.indexOf('aria-label="Add comment on line 1"'))
     expect(html).toContain('Comment on this file')
     expect(html).toContain('Submit review for this Rephrased Commit')
     expect(html).toContain('Approve commit')

@@ -4,6 +4,18 @@
   color: var(--fgColor-default, #1f2328);
 }
 
+.srOnly {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  margin: -1px;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
 .stackSummary {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
@@ -101,86 +113,73 @@
   color: var(--fgColor-default, #1f2328);
 }
 
-.reviewWorkspaceLayout {
-  display: grid;
-  grid-template-columns: 268px minmax(0, 1fr);
-  gap: 18px;
-  align-items: start;
-  margin-top: 22px;
-}
-
-.commitRail {
-  position: sticky;
-  top: 12px;
-  overflow: hidden;
-  max-height: calc(100vh - 24px);
+.commitSelectorBar {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 20px;
+  padding: 10px 12px;
   border: 1px solid var(--borderColor-default, #d0d7de);
   border-radius: 8px;
   background: var(--bgColor-default, #ffffff);
 }
 
-.railHeader {
+.selectorLabel {
+  color: var(--fgColor-muted, #59636e);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.commitSelector {
+  position: relative;
+  min-width: 0;
+}
+
+.commitSelector > summary {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
-  padding: 12px 13px;
-  border-bottom: 1px solid var(--borderColor-default, #d0d7de);
-  background: var(--bgColor-muted, #f6f8fa);
-}
-
-.railHeader h2 {
-  margin: 0;
-  font-size: 13px;
-}
-
-.railHeader > span {
-  min-width: 20px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--bgColor-neutral-muted, #afb8c133);
-  color: var(--fgColor-muted, #59636e);
-  text-align: center;
-  font-size: 11px;
-}
-
-.commitList {
-  overflow-y: auto;
-  max-height: calc(100vh - 74px);
-  margin: 0;
-  padding: 0;
+  min-width: min(560px, 55vw);
+  max-width: 720px;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 6px;
+  background: var(--bgColor-default, #ffffff);
+  cursor: pointer;
   list-style: none;
 }
 
-.commitList li + li {
-  border-top: 1px solid var(--borderColor-muted, #d8dee4);
+.commitSelector > summary::-webkit-details-marker {
+  display: none;
 }
 
-.commitRailRow {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
-  gap: 8px;
-  padding: 11px 10px;
-  color: inherit;
-  text-decoration: none;
-}
-
-.commitRailRow:hover {
+.commitSelector > summary:hover {
   background: var(--bgColor-muted, #f6f8fa);
 }
 
-.commitRailRow:focus-visible {
+.commitSelector > summary:focus-visible {
   outline: 2px solid var(--focus-outlineColor, #0969da);
-  outline-offset: -2px;
+  outline-offset: 1px;
 }
 
-.selectedCommit {
-  box-shadow: inset 3px 0 0 var(--borderColor-accent-emphasis, #0969da);
-  background: var(--bgColor-accent-muted, #ddf4ff);
+.commitSelector > summary > strong {
+  overflow: hidden;
+  flex: 1;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.railSequence {
+.selectorSequence,
+.menuSequence {
   display: grid;
+  flex: 0 0 22px;
   width: 22px;
   height: 22px;
   place-items: center;
@@ -192,89 +191,101 @@
   font-weight: 700;
 }
 
-.railCommitContent {
+.commitMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 20;
+  overflow-y: auto;
+  width: min(680px, calc(100vw - 64px));
+  max-height: min(520px, calc(100vh - 180px));
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 8px;
+  background: var(--bgColor-overlay, #ffffff);
+  box-shadow: var(--shadow-floating-small, 0 8px 24px #140f331f);
+}
+
+.commitMenuItem {
   display: grid;
-  gap: 4px;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 10px;
+  padding: 11px 12px;
+  color: var(--fgColor-default, #1f2328);
+  text-decoration: none;
+}
+
+.commitMenuItem + .commitMenuItem {
+  border-top: 1px solid var(--borderColor-muted, #d8dee4);
+}
+
+.commitMenuItem:hover {
+  background: var(--bgColor-muted, #f6f8fa);
+  color: var(--fgColor-default, #1f2328);
+  text-decoration: none;
+}
+
+.commitMenuItem:focus-visible {
+  outline: 2px solid var(--focus-outlineColor, #0969da);
+  outline-offset: -2px;
+  text-decoration: none;
+}
+
+.selectedCommit {
+  box-shadow: inset 3px 0 0 var(--borderColor-accent-emphasis, #0969da);
+  background: var(--bgColor-accent-muted, #ddf4ff);
+}
+
+.menuCommitContent {
+  display: grid;
+  gap: 8px;
   min-width: 0;
 }
 
-.railCommitContent > strong {
-  display: -webkit-box;
+.menuCommitTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.menuCommitTitle strong {
   overflow: hidden;
-  font-size: 12px;
-  line-height: 1.35;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  flex: 1;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.railCommitContent > span:not(.railLanes) {
-  color: var(--fgColor-muted, #59636e);
-  font-size: 10px;
+.menuReviewStates,
+.selectorReviewStates {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
 }
 
-.railLanes,
-.detailLanes {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.railLanes {
-  gap: 4px;
-  margin-top: 3px;
-}
-
-.railLanes .reviewLane {
-  padding: 5px;
-}
-
-.railLanes .reviewLaneLabel {
-  gap: 3px;
-  font-size: 9px;
-}
-
-.railLanes .reviewLane > strong {
-  gap: 4px;
-  margin-top: 2px;
-  font-size: 9px;
-}
-
-.railLanes .reviewLane > strong > span {
-  width: 5px;
-  height: 5px;
+.selectorReviewStates {
+  margin-left: auto;
 }
 
 .reviewLane {
-  min-width: 0;
-  padding: 9px 11px;
-  border: 1px solid var(--borderColor-default, #d0d7de);
-  border-radius: 6px;
-  background: var(--bgColor-default, #ffffff);
-}
-
-.reviewLaneLabel {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--fgColor-muted, #59636e);
   font-size: 11px;
+  font-weight: 600;
   white-space: nowrap;
 }
 
-.reviewLane > strong {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 4px;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.reviewLane > strong > span {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
+.reviewLaneMark {
+  display: grid;
+  width: 15px;
+  height: 15px;
+  place-items: center;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  font-size: 11px;
+  line-height: 1;
 }
 
 .lane_complete {
@@ -300,6 +311,7 @@
 
 .commitReviewPane {
   min-width: 0;
+  margin-top: 22px;
 }
 
 .commitReviewTitleRow {
@@ -339,10 +351,6 @@
   margin-top: 10px;
   color: var(--fgColor-muted, #59636e);
   font-size: 12px;
-}
-
-.detailLanes {
-  flex: 0 0 390px;
 }
 
 .reviewContext {
@@ -519,7 +527,7 @@
 
 .codeLine {
   display: grid;
-  grid-template-columns: 34px 44px 44px 20px minmax(max-content, 1fr);
+  grid-template-columns: 44px 44px 34px 20px minmax(max-content, 1fr);
   min-height: 22px;
   line-height: 22px;
 }
@@ -779,19 +787,13 @@
 }
 
 @media (max-width: 1050px) {
-  .reviewWorkspaceLayout {
-    grid-template-columns: 230px minmax(0, 1fr);
-  }
-
   .commitReviewTitleRow {
     flex-direction: column;
   }
 
-  .detailLanes {
-    width: 100%;
-    flex-basis: auto;
+  .commitSelector > summary {
+    min-width: min(520px, 60vw);
   }
-
 }
 
 @media (max-width: 780px) {
@@ -805,17 +807,18 @@
     grid-template-columns: 1fr;
   }
 
-  .reviewWorkspaceLayout {
-    grid-template-columns: 1fr;
+  .commitSelectorBar {
+    align-items: stretch;
+    flex-direction: column;
   }
 
-  .commitRail {
-    position: static;
-    max-height: none;
+  .commitSelector > summary {
+    min-width: 0;
+    max-width: none;
   }
 
-  .commitList {
-    max-height: 300px;
+  .selectorReviewStates {
+    margin-left: 0;
   }
 
   .filesToolbar,

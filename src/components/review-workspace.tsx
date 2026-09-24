@@ -1,19 +1,20 @@
 'use client'
 
 import {
-  AgentIcon,
+  AlertIcon,
+  CheckIcon,
+  ChevronDownIcon,
   CodeReviewIcon,
   CommentIcon,
   EyeIcon,
   FileDiffIcon,
   KebabHorizontalIcon,
-  PersonIcon,
   PlusIcon,
   ShieldCheckIcon,
 } from '@primer/octicons-react'
 import {Button, IconButton, Label, ProgressBar, Textarea} from '@primer/react'
 import Link from 'next/link'
-import {Fragment, useState, type FormEvent} from 'react'
+import {Fragment, useEffect, useRef, useState, type FormEvent} from 'react'
 
 import {Octicon} from '@/components/octicon'
 import type {
@@ -50,13 +51,30 @@ type ReviewDecision = 'comment' | 'approve' | 'changes_requested'
 const levelCopy: Record<ReviewLevel, string> = {
   high: 'High-level',
   low: 'Low-level',
-  uncertain: 'Uncertain',
+  uncertain: 'Medium-level',
+}
+
+function levelDescription(level: ReviewLevel) {
+  return level === 'uncertain'
+    ? 'Medium-level presentation; classification is uncertain and requires Senior review.'
+    : levelCopy[level]
 }
 
 function levelVariant(level: ReviewLevel): 'danger' | 'accent' | 'attention' {
   if (level === 'high') return 'danger'
   if (level === 'uncertain') return 'attention'
   return 'accent'
+}
+
+function ReviewLevelLabel({level}: {level: ReviewLevel}) {
+  return (
+    <Label variant={levelVariant(level)} title={levelDescription(level)}>
+      {levelCopy[level]}
+      {level === 'uncertain' ? (
+        <span className={styles.srOnly}> — classification is uncertain and requires Senior review.</span>
+      ) : null}
+    </Label>
+  )
 }
 
 function getAgentReviewState(commit: ReframedCommit): ReviewLaneState {
@@ -74,17 +92,20 @@ function getSeniorReviewState(commit: ReframedCommit): ReviewLaneState {
 }
 
 function ReviewLane({kind, state}: {kind: 'agent' | 'senior'; state: ReviewLaneState}) {
+  const label = kind === 'agent' ? 'Agent review' : 'Senior review'
   return (
-    <div className={styles.reviewLane}>
-      <span className={styles.reviewLaneLabel}>
-        <Octicon icon={kind === 'agent' ? AgentIcon : PersonIcon} />
-        {kind === 'agent' ? 'Agent review' : 'Senior review'}
+    <span
+      className={`${styles.reviewLane} ${styles[`lane_${state.tone}`]}`}
+      aria-label={`${label}: ${state.label}`}
+      title={`${label}: ${state.label}`}
+    >
+      <span className={styles.reviewLaneMark} aria-hidden="true">
+        {state.tone === 'complete' ? <CheckIcon size={12} /> : null}
+        {state.tone === 'attention' ? <AlertIcon size={12} /> : null}
+        {state.tone === 'muted' ? '–' : null}
       </span>
-      <strong className={styles[`lane_${state.tone}`]}>
-        <span aria-hidden="true" />
-        {state.label}
-      </strong>
-    </div>
+      {label}
+    </span>
   )
 }
 
@@ -133,38 +154,73 @@ function StackSummary({workspace}: {workspace: PullRequestWorkspace}) {
   )
 }
 
-function CommitRail({commits, selectedCommitId}: {commits: ReframedCommit[]; selectedCommitId: string}) {
+function CommitSelector({commits, selectedCommit}: {commits: ReframedCommit[]; selectedCommit: ReframedCommit}) {
+  const menuRef = useRef<HTMLDetailsElement>(null)
+
+  useEffect(() => {
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      const target = event.target
+      if (target instanceof Node && !menuRef.current?.contains(target)) {
+        menuRef.current?.removeAttribute('open')
+      }
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && menuRef.current?.open) {
+        menuRef.current.removeAttribute('open')
+        menuRef.current.querySelector('summary')?.focus()
+      }
+    }
+
+    document.addEventListener('pointerdown', closeOnOutsidePointer)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [])
+
   return (
-    <aside className={styles.commitRail} aria-labelledby="rephrased-commits-heading">
-      <header className={styles.railHeader}>
-        <h2 id="rephrased-commits-heading">Rephrased Commits</h2>
-        <span>{commits.length}</span>
-      </header>
-      <ol className={styles.commitList}>
-        {commits.map((commit) => {
-          const isSelected = commit.id === selectedCommitId
-          return (
-            <li key={commit.id}>
+    <section className={styles.commitSelectorBar} aria-label="Rephrased Commit selector">
+      <span className={styles.selectorLabel}>Rephrased Commit</span>
+      <details className={styles.commitSelector} ref={menuRef}>
+        <summary aria-label={`Select Rephrased Commit. Selected ${selectedCommit.title}`}>
+          <span className={styles.selectorSequence}>{selectedCommit.sequence}</span>
+          <strong>{selectedCommit.title}</strong>
+          <ReviewLevelLabel level={selectedCommit.level} />
+          <ChevronDownIcon size={14} />
+        </summary>
+        <div className={styles.commitMenu}>
+          {commits.map((commit) => {
+            const isSelected = commit.id === selectedCommit.id
+            return (
               <Link
-                className={`${styles.commitRailRow} ${isSelected ? styles.selectedCommit : ''}`}
+                className={`${styles.commitMenuItem} ${isSelected ? styles.selectedCommit : ''}`}
                 href={`?commit=${encodeURIComponent(commit.id)}`}
                 aria-current={isSelected ? 'page' : undefined}
+                key={commit.id}
+                onClick={() => menuRef.current?.removeAttribute('open')}
               >
-                <span className={styles.railSequence} aria-hidden="true">{commit.sequence}</span>
-                <span className={styles.railCommitContent}>
-                  <strong>{commit.title}</strong>
-                  <span>{commit.files.length} {commit.files.length === 1 ? 'file' : 'files'} · {getChangedLineCount(commit)} lines</span>
-                  <span className={styles.railLanes}>
+                <span className={styles.menuSequence} aria-hidden="true">{commit.sequence}</span>
+                <span className={styles.menuCommitContent}>
+                  <span className={styles.menuCommitTitle}>
+                    <strong>{commit.title}</strong>
+                    <ReviewLevelLabel level={commit.level} />
+                  </span>
+                  <span className={styles.menuReviewStates}>
                     <ReviewLane kind="agent" state={getAgentReviewState(commit)} />
                     <ReviewLane kind="senior" state={getSeniorReviewState(commit)} />
                   </span>
                 </span>
               </Link>
-            </li>
-          )
-        })}
-      </ol>
-    </aside>
+            )
+          })}
+        </div>
+      </details>
+      <span className={styles.selectorReviewStates}>
+        <ReviewLane kind="agent" state={getAgentReviewState(selectedCommit)} />
+        <ReviewLane kind="senior" state={getSeniorReviewState(selectedCommit)} />
+      </span>
+    </section>
   )
 }
 
@@ -288,6 +344,8 @@ function FileDiffReview({
               return (
                 <Fragment key={`${index}-${line.content}`}>
                   <div className={`${styles.codeLine} ${styles[`line_${line.kind}`]}`} role="row">
+                    <span className={styles.lineNumber} role="cell">{line.oldLine ?? ''}</span>
+                    <span className={styles.lineNumber} role="cell">{line.newLine ?? ''}</span>
                     <button
                       type="button"
                       className={styles.addLineComment}
@@ -296,8 +354,6 @@ function FileDiffReview({
                     >
                       <PlusIcon size={14} />
                     </button>
-                    <span className={styles.lineNumber} role="cell">{line.oldLine ?? ''}</span>
-                    <span className={styles.lineNumber} role="cell">{line.newLine ?? ''}</span>
                     <span className={styles.lineSign} aria-hidden="true">
                       {line.kind === 'addition' ? '+' : line.kind === 'deletion' ? '−' : ' '}
                     </span>
@@ -308,7 +364,7 @@ function FileDiffReview({
                     <div className={styles.inlineComposer}>
                       <CommentComposer
                         ariaLabel={`Comment on ${file.path} line ${lineLabel}`}
-                        buttonLabel="Add to review"
+                        buttonLabel="Add review comment"
                         placeholder={`Leave a comment on line ${lineLabel}`}
                         rows={3}
                         onAdd={(body) => {
@@ -457,14 +513,10 @@ function CommitReview({commit}: {commit: ReframedCommit}) {
             <h1>{commit.title}</h1>
             <p>{commit.purpose}</p>
             <div className={styles.commitTitleMeta}>
-              <Label variant={levelVariant(commit.level)}>{levelCopy[commit.level]}</Label>
+              <ReviewLevelLabel level={commit.level} />
               <span>{commit.risk} risk</span>
               <span>{getChangedLineCount(commit)} changed lines</span>
             </div>
-          </div>
-          <div className={styles.detailLanes}>
-            <ReviewLane kind="agent" state={getAgentReviewState(commit)} />
-            <ReviewLane kind="senior" state={getSeniorReviewState(commit)} />
           </div>
         </div>
         <details className={styles.reviewContext}>
@@ -541,12 +593,10 @@ export function ReviewWorkspace({workspace, initialCommitId}: ReviewWorkspacePro
         </div>
       ) : null}
       {selectedCommit ? (
-        <div className={styles.reviewWorkspaceLayout}>
-          <CommitRail commits={commits} selectedCommitId={selectedCommit.id} />
-          <section className={styles.commitReviewPane} aria-label={`Review ${selectedCommit.title}`}>
-            <CommitReview commit={selectedCommit} key={selectedCommit.id} />
-          </section>
-        </div>
+        <section className={styles.commitReviewPane} aria-label={`Review ${selectedCommit.title}`}>
+          <CommitSelector commits={commits} selectedCommit={selectedCommit} />
+          <CommitReview commit={selectedCommit} key={selectedCommit.id} />
+        </section>
       ) : null}
     </main>
   )
