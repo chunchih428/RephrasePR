@@ -1,32 +1,26 @@
 'use client'
 
 import {
-  ChevronDownIcon,
-  DiffIcon,
   FileCodeIcon,
   FileDiffIcon,
-  GitCommitIcon,
-  GitPullRequestIcon,
   KebabHorizontalIcon,
-  LinkExternalIcon,
 } from '@primer/octicons-react'
 import {
   Button,
   CounterLabel,
-  Heading,
   IconButton,
   Label,
 } from '@primer/react'
 import Link from 'next/link'
 import {useState} from 'react'
 
-import type {ChangedFile, PullRequestWorkspace} from '@/domain/review-stack'
+import type {ChangedFile} from '@/domain/review-stack'
 import {summarizeDiffStats} from '@/domain/diff-parser'
 import {Octicon} from '@/components/octicon'
 
 interface OriginalDiffWorkspaceProps {
-  workspace: PullRequestWorkspace
   files: ChangedFile[]
+  reviewStackHref?: string
 }
 
 function DiffViewer({file}: {file: ChangedFile}) {
@@ -80,70 +74,18 @@ function DiffViewer({file}: {file: ChangedFile}) {
   )
 }
 
-export function OriginalDiffWorkspace({workspace, files}: OriginalDiffWorkspaceProps) {
+export function OriginalDiffWorkspace({files, reviewStackHref}: OriginalDiffWorkspaceProps) {
   const [activeFilePath, setActiveFilePath] = useState(files[0]?.path ?? '')
   const stats = summarizeDiffStats(files)
 
   const activeFile = files.find((f) => f.path === activeFilePath) ?? files[0]
-  const prBase = `/${workspace.repository.owner}/${workspace.repository.name}/pulls/${workspace.pullRequest.number}`
-  const roundBase = `${prBase}/rounds/${workspace.rounds[0].headSha}`
-
   return (
     <div className="workspace-page">
-      <section className="pr-context-bar">
-        <div className="pr-title-block">
-          <div className="pr-state-icon">
-            <Octicon icon={GitPullRequestIcon} size={18} />
-          </div>
-          <div>
-            <div className="pr-heading-line">
-              <Heading as="h1" className="pr-title-heading">
-                {workspace.pullRequest.title}
-              </Heading>
-              <span className="pr-number">#{workspace.pullRequest.number}</span>
-              <Label variant="success">Open</Label>
-            </div>
-            <div className="branch-line">
-              <span><strong>{workspace.pullRequest.author}</strong> wants to merge into</span>
-              <code>{workspace.pullRequest.baseBranch}</code>
-              <span>from</span>
-              <code>{workspace.pullRequest.headBranch}</code>
-            </div>
-          </div>
-        </div>
-        <div className="pr-context-actions">
-          <Label variant="success">Current</Label>
-          <span className="sha-copy">
-            <Octicon icon={GitCommitIcon} /> {workspace.rounds[0].headSha}
-          </span>
-          <Button trailingVisual={ChevronDownIcon}>Round</Button>
-          <Button leadingVisual={LinkExternalIcon}>Open in GitHub</Button>
-        </div>
-      </section>
-
-      <nav className="workspace-nav" aria-label="Pull request workspace">
-        <Link href={`${prBase}/overview`}>Overview</Link>
-        <Link href={`${roundBase}/stack/${workspace.activeStack.id}`}>
-          <Octicon icon={DiffIcon} /> Review Stack{' '}
-          <CounterLabel>{workspace.activeStack.commits.length}</CounterLabel>
-        </Link>
-        <Link href={`${roundBase}/original?stack=${workspace.activeStack.id}`} className="active">
-          Original Diff
-        </Link>
-        <Link href={`${roundBase}/compare`}>
-          Changes <CounterLabel>3</CounterLabel>
-        </Link>
-        <Link href={`${roundBase}/directions`}>
-          Directions <CounterLabel>2</CounterLabel>
-        </Link>
-        <Link href={`${roundBase}/prototype`}>Staged PRs</Link>
-      </nav>
-
       <section className="stack-summary-bar">
         <div className="stack-summary-leading">
           <div>
             <div className="stack-title-line">
-              <strong>Original Git Diff</strong>
+              <strong>PR Diff</strong>
               <Label variant="accent">Source of Truth</Label>
             </div>
             <span className="stack-meta">
@@ -151,11 +93,13 @@ export function OriginalDiffWorkspace({workspace, files}: OriginalDiffWorkspaceP
             </span>
           </div>
         </div>
-        <div className="summary-actions">
-          <Link href={`${roundBase}/stack/${workspace.activeStack.id}`}>
-            <Button variant="primary">Back to Review Stack</Button>
-          </Link>
-        </div>
+        {reviewStackHref ? (
+          <div className="summary-actions">
+            <Link href={reviewStackHref}>
+              <Button variant="primary">Back to Review Stack</Button>
+            </Link>
+          </div>
+        ) : null}
       </section>
 
       <div className="review-layout stack-collapsed">

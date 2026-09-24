@@ -278,3 +278,99 @@ export const qnnOriginalDiffFiles: ChangedFile[] = [
     {oldLine: null, newLine: 3, kind: 'addition', content: 'TEST(QnnEPTest, HtpFp16PrecisionExecution) {}'},
   ]),
 ]
+
+export const qnnPr29OriginalDiffFiles: ChangedFile[] = [
+  file('include/QNN/QnnTypes.h', 6, 4, [
+    {oldLine: 18, newLine: 18, kind: 'context', content: '#pragma once'},
+    {oldLine: 19, newLine: null, kind: 'deletion', content: '#define QNN_SDK_VERSION "2.23"'},
+    {oldLine: null, newLine: 19, kind: 'addition', content: '#define QNN_SDK_VERSION "2.24"'},
+    {oldLine: null, newLine: 20, kind: 'addition', content: '#define QNN_API_VERSION_MINOR 24'},
+  ]),
+  file('onnxruntime/core/providers/qnn/qnn_provider_factory.cc', 8, 3, [
+    {oldLine: 72, newLine: 72, kind: 'context', content: 'Status ValidateQnnSdkVersion() {'},
+    {oldLine: 73, newLine: null, kind: 'deletion', content: '  return RequireMinorVersion(23);'},
+    {oldLine: null, newLine: 73, kind: 'addition', content: '  return RequireMinorVersion(24);'},
+    {oldLine: 74, newLine: 74, kind: 'context', content: '}'},
+  ]),
+]
+
+export const qnnPr38OriginalDiffFiles: ChangedFile[] = [
+  file('onnxruntime/core/providers/qnn/qnn_execution_provider.cc', 7, 2, [
+    {oldLine: 318, newLine: 318, kind: 'context', content: 'void QnnExecutionProvider::ReleaseSession() {'},
+    {oldLine: null, newLine: 319, kind: 'addition', content: '  shared_memory_handle_.reset();'},
+    {oldLine: 319, newLine: 320, kind: 'context', content: '  backend_manager_.reset();'},
+    {oldLine: 320, newLine: 321, kind: 'context', content: '}'},
+  ]),
+]
+
+export const qnnPr29Workspace: PullRequestWorkspace = {
+  repository: {
+    owner: 'onnxruntime',
+    name: 'onnxruntime-qnn',
+    visibility: 'public',
+  },
+  pullRequest: {
+    number: 29,
+    title: 'Upgrade Qualcomm AI Engine Direct SDK to v2.24',
+    author: 'sdk-builder',
+    state: 'open',
+    baseBranch: 'main',
+    headBranch: 'chore/qnn-sdk-2.24',
+  },
+  activeRoundId: 'round-c4190fa',
+  rounds: [
+    {
+      id: 'round-c4190fa',
+      headSha: 'c4190fa',
+      baseSha: '8a11b02',
+      label: 'Prior SHA',
+      state: 'historical',
+      changedUnits: 2,
+      reviewed: false,
+    },
+  ],
+  activeStack: {
+    id: 'stack-sdk-r1',
+    title: 'SDK 2.24 migration · revision 1',
+    generator: 'Local Codex · gpt-5.6',
+    createdAt: '2026-09-18T10:15:00.000Z',
+    verifiedTree: true,
+    lifecycle: 'active',
+    commits: [
+      {
+        id: 'commit-sdk-header-bindings',
+        sequence: 1,
+        title: 'Update QNN C API bindings for SDK 2.24',
+        purpose: 'Align the checked-in QNN API version declarations with SDK 2.24.',
+        orderingReason: 'The provider compatibility change depends on the updated SDK declarations.',
+        level: 'high',
+        classificationReason: 'Changes the native SDK compatibility boundary used by the execution provider.',
+        risk: 'high',
+        status: 'needs-senior-review',
+        crossRoundState: 'changed',
+        dependencies: [],
+        reviewQuestions: ['Are all SDK 2.24 ABI changes represented by the updated bindings?'],
+        hasDirection: false,
+        confidence: 0.94,
+        files: [qnnPr29OriginalDiffFiles[0]],
+      },
+      {
+        id: 'commit-sdk-provider-compatibility',
+        sequence: 2,
+        title: 'Require QNN SDK 2.24 during provider initialization',
+        purpose: 'Reject incompatible SDK runtimes before initializing the QNN execution provider.',
+        orderingReason: 'Validation consumes the version declaration introduced by the first commit.',
+        level: 'low',
+        classificationReason: 'A localized compatibility guard with no new public behavior.',
+        risk: 'low',
+        status: 'agent-checked',
+        crossRoundState: 'changed',
+        dependencies: ['commit-sdk-header-bindings'],
+        reviewQuestions: ['Does the compatibility error explain the required SDK version?'],
+        hasDirection: false,
+        confidence: 0.96,
+        files: [qnnPr29OriginalDiffFiles[1]],
+      },
+    ],
+  },
+}

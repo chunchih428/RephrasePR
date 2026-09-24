@@ -7,13 +7,10 @@ import {
   ChevronDownIcon,
   CodeIcon,
   CommentDiscussionIcon,
-  DiffIcon,
   FileCodeIcon,
   FileDiffIcon,
   GitCommitIcon,
-  GitPullRequestIcon,
   KebabHorizontalIcon,
-  LinkExternalIcon,
   PersonIcon,
   ShieldCheckIcon,
   SidebarCollapseIcon,
@@ -27,7 +24,6 @@ import {
   Label,
   ProgressBar,
 } from '@primer/react'
-import Link from 'next/link'
 import {useEffect, useMemo, useState} from 'react'
 
 import type {
@@ -389,58 +385,8 @@ export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [selectedCommit.id, visibleCommits])
 
-  const prBase = `/${workspace.repository.owner}/${workspace.repository.name}/pulls/${workspace.pullRequest.number}`
-  const roundBase = `${prBase}/rounds/${workspace.rounds[0].headSha}`
-
   return (
     <div className="workspace-page">
-      <section className="pr-context-bar">
-        <div className="pr-title-block">
-          <div className="pr-state-icon"><Octicon icon={GitPullRequestIcon} size={18} /></div>
-          <div>
-            <div className="pr-heading-line">
-              <Heading as="h1" className="pr-title-heading">{workspace.pullRequest.title}</Heading>
-              <span className="pr-number">#{workspace.pullRequest.number}</span>
-              <Label variant="success">Open</Label>
-            </div>
-            <div className="branch-line">
-              <span><strong>{workspace.pullRequest.author}</strong> wants to merge into</span>
-              <code>{workspace.pullRequest.baseBranch}</code>
-              <span>from</span>
-              <code>{workspace.pullRequest.headBranch}</code>
-            </div>
-          </div>
-        </div>
-        <div className="pr-context-actions">
-          <Label variant="success">Current</Label>
-          <span className="sha-copy"><Octicon icon={GitCommitIcon} /> {workspace.rounds[0].headSha}</span>
-          <Button trailingVisual={ChevronDownIcon}>Round</Button>
-          <Button leadingVisual={LinkExternalIcon}>Open in GitHub</Button>
-        </div>
-      </section>
-
-      <nav className="workspace-nav" aria-label="Pull request workspace">
-        <Link href={`${prBase}/overview`}>Overview</Link>
-        <Link href={`${roundBase}/stack/${workspace.activeStack.id}`} className="active">
-          <Octicon icon={DiffIcon} /> Review Stack <CounterLabel>{workspace.activeStack.commits.length}</CounterLabel>
-        </Link>
-        <Link href={`${roundBase}/original?stack=${workspace.activeStack.id}`}>Original Diff</Link>
-        <Link href={`${roundBase}/compare`}>Changes <CounterLabel>3</CounterLabel></Link>
-        <Link href={`${roundBase}/directions`}>Directions <CounterLabel>2</CounterLabel></Link>
-        <Link href={`${roundBase}/prototype`}>Staged PRs</Link>
-      </nav>
-
-      <section className="round-strip" aria-label="Review rounds">
-        <span className="round-label">Round</span>
-        {workspace.rounds.map((round) => (
-          <button type="button" className={`round-tab${round.id === workspace.activeRoundId ? ' active' : ''}`} key={round.id}>
-            <code>{round.headSha}</code>
-            <span>{round.label}</span>
-            {round.changedUnits > 0 ? <CounterLabel>{round.changedUnits} changed</CounterLabel> : null}
-          </button>
-        ))}
-      </section>
-
       <section className="stack-summary-bar">
         <div className="stack-summary-leading">
           <IconButton

@@ -1,6 +1,11 @@
 import {OriginalDiffWorkspace} from '@/components/original-diff-workspace'
 import {fixtureOriginalDiffFiles} from '@/fixtures/original-diff'
-import {qnnOriginalDiffFiles, qnnWorkspace} from '@/fixtures/qnn-workspace'
+import {
+  qnnOriginalDiffFiles,
+  qnnPr29OriginalDiffFiles,
+  qnnPr38OriginalDiffFiles,
+} from '@/fixtures/qnn-workspace'
+import {getPullRequestOverviewData} from '@/fixtures/github'
 import {fixtureWorkspace} from '@/fixtures/workspace'
 import {readVerifiedOriginalDiff, readVerifiedWorkspace} from '@/server/reviewstack/attempt-store'
 import {notFound} from 'next/navigation'
@@ -16,23 +21,39 @@ export default async function OriginalDiffPage({
 }) {
   const route = await params
   const {stack} = await searchParams
+  const overview = getPullRequestOverviewData(route.owner, route.repo, route.number)
+  const selectedRound = overview?.rounds.find((round) => round.headSha === route.headSha)
+
   if (route.owner === 'onnxruntime' && route.repo === 'onnxruntime-qnn') {
+    if (!overview || !selectedRound) notFound()
+    const files = route.number === '29'
+      ? qnnPr29OriginalDiffFiles
+      : route.number === '38'
+        ? qnnPr38OriginalDiffFiles
+        : route.number === '42'
+          ? qnnOriginalDiffFiles
+          : null
+    if (!files) notFound()
     return (
       <OriginalDiffWorkspace
-        workspace={qnnWorkspace}
-        files={qnnOriginalDiffFiles}
+        files={files}
+        reviewStackHref={selectedRound.activeStackId
+          ? `/${route.owner}/${route.repo}/pulls/${route.number}/rounds/${route.headSha}/stack/${selectedRound.activeStackId}`
+          : undefined}
       />
     )
   }
-  if (!stack || stack === fixtureWorkspace.activeStack.id) {
+  if ((!stack || stack === fixtureWorkspace.activeStack.id) && overview && selectedRound) {
     return (
       <OriginalDiffWorkspace
-        workspace={fixtureWorkspace}
         files={fixtureOriginalDiffFiles}
+        reviewStackHref={selectedRound.activeStackId
+          ? `/${route.owner}/${route.repo}/pulls/${route.number}/rounds/${route.headSha}/stack/${selectedRound.activeStackId}`
+          : undefined}
       />
     )
   }
-  if (!/^[a-f0-9]{32}$/.test(stack)) notFound()
+  if (!stack || !/^[a-f0-9]{32}$/.test(stack)) notFound()
   const [workspace, files] = await Promise.all([
     readVerifiedWorkspace(stack),
     readVerifiedOriginalDiff(stack),
@@ -49,8 +70,8 @@ export default async function OriginalDiffPage({
   }
   return (
     <OriginalDiffWorkspace
-      workspace={workspace}
       files={files}
+      reviewStackHref={`/${route.owner}/${route.repo}/pulls/${route.number}/rounds/${route.headSha}/stack/${workspace.activeStack.id}`}
     />
   )
 }

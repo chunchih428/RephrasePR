@@ -2,6 +2,14 @@
   padding: 32px 0 64px 0;
 }
 
+.roundWorkspacePage {
+  min-height: 100%;
+}
+
+.roundWorkspaceHeader {
+  padding-top: 32px;
+}
+
 .breadcrumbs {
   display: flex;
   align-items: center;
