@@ -323,6 +323,8 @@ The Active Stack uses a compact Rephrased Commit dropdown above one full-width G
 
 Do not render every commit's diff at once. Do not provide an `All commits` diff mode. The selected commit is URL-addressable and changing it updates the workspace below the selector.
 
+Selecting a different commit navigates to the selected `Rephrased Commit N` heading rather than resetting the viewport to the top of the Stack page.
+
 ### Stack panel header
 
 - Stack name and Active status.
@@ -370,6 +372,8 @@ Do not put one aggregate completion checkbox at the left of a commit option. Age
 - A commit-level review composer after the files. It supports comment, Senior approve where authorized, and request changes.
 
 Commit context is shown in the main reading flow in this order: purpose, ordering reason, classification, risk/dependencies, focused questions, evidence, and Directions.
+
+Immediately below the selected commit title, show prominent recorded-state cards for Agent review, Senior review, approval, risk, and changed lines. Agent and Senior completion use separate checkbox-style marks derived from review evidence; they are not personal `Viewed` controls. Approval remains an explicit separate state, and an Agent Check never implies approval. Risk comes from the immutable Reframed Commit record. Changed lines are computed from the selected commit's file addition/deletion evidence rather than presentation constants.
 
 Pending inline, file, and commit comments are submitted together with the commit review. Drafts must not be presented as persisted until the server acknowledges them.
 

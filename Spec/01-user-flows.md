@@ -91,8 +91,8 @@ flowchart TD
 
 1. User opens the current Review Round.
 2. Product opens the Active Stack with a compact Reframed Commit selector above the first relevant commit's full-width Files-changed workspace. Each option shows Agent review and Senior review as separate states; it does not imply that reading or viewing is approval.
-3. User selects Reframed Commits from the dropdown without leaving the review workspace. The selected commit is URL-addressable.
-4. User reads purpose, classification reason, dependencies, focused questions, and the files owned by that commit. File Viewed state is personal reading progress only.
+3. User selects Reframed Commits from the dropdown without leaving the review workspace. The selected commit is URL-addressable, and navigation lands at its `Rephrased Commit N` heading instead of the Stack-page top.
+4. User sees recorded Agent review, Senior review, approval, risk, and evidence-derived changed-line status before reading purpose, classification reason, dependencies, focused questions, and the files owned by that commit. File Viewed state is personal reading progress only and never changes these recorded review states.
 5. For a high-level or uncertain unit, authorized senior chooses:
    - Approve unit.
    - Request direction change.

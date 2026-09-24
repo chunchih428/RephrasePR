@@ -121,8 +121,12 @@ export function getReviewProgress(commits: ReframedCommit[]): ReviewProgress {
 }
 
 export function getChangedLineCount(commit: ReframedCommit): number {
-  return commit.files.reduce(
-    (total, file) => total + file.additions + file.deletions,
-    0,
-  )
+  return getChangedLineStats(commit).total
+}
+
+export function getChangedLineStats(commit: ReframedCommit) {
+  const additions = commit.files.reduce((total, file) => total + file.additions, 0)
+  const deletions = commit.files.reduce((total, file) => total + file.deletions, 0)
+
+  return {additions, deletions, total: additions + deletions}
 }

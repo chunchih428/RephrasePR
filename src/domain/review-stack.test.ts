@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest'
 
 import {fixtureWorkspace} from '@/fixtures/workspace'
-import {getChangedLineCount, getReviewProgress} from './review-stack'
+import {getChangedLineCount, getChangedLineStats, getReviewProgress} from './review-stack'
 
 describe('review stack fixture', () => {
   it('keeps commit order contiguous', () => {
@@ -38,6 +38,15 @@ describe('review stack fixture', () => {
   })
 
   it('derives changed lines from file evidence', () => {
-    expect(getChangedLineCount(fixtureWorkspace.activeStack.commits[0])).toBe(76)
+    const commit = fixtureWorkspace.activeStack.commits[0]
+    const additions = commit.files.reduce((total, file) => total + file.additions, 0)
+    const deletions = commit.files.reduce((total, file) => total + file.deletions, 0)
+
+    expect(getChangedLineStats(commit)).toEqual({
+      additions,
+      deletions,
+      total: additions + deletions,
+    })
+    expect(getChangedLineCount(commit)).toBe(additions + deletions)
   })
 })

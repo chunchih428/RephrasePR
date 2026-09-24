@@ -23,7 +23,7 @@ import type {
   ReframedCommit,
   ReviewLevel,
 } from '@/domain/review-stack'
-import {getChangedLineCount, getReviewProgress} from '@/domain/review-stack'
+import {getChangedLineStats, getReviewProgress} from '@/domain/review-stack'
 
 import styles from './review-workspace.module.css'
 
@@ -106,6 +106,85 @@ function ReviewLane({kind, state}: {kind: 'agent' | 'senior'; state: ReviewLaneS
       </span>
       {label}
     </span>
+  )
+}
+
+function RecordedReviewCard({kind, state}: {kind: 'agent' | 'senior'; state: ReviewLaneState}) {
+  const label = kind === 'agent' ? 'Agent review' : 'Senior review'
+  const checked = state.tone === 'complete'
+  const supportingCopy = state.tone === 'muted'
+    ? 'Not required for this review level'
+    : state.tone === 'attention'
+      ? 'Recorded evidence needs attention'
+      : checked
+        ? 'Completion is recorded'
+        : 'No completion is recorded'
+
+  return (
+    <article className={`${styles.commitFactCard} ${styles[`fact_${state.tone}`]}`}>
+      <input
+        aria-label={`${label}: ${state.label}`}
+        checked={checked}
+        className={styles.recordedCheckbox}
+        disabled
+        readOnly
+        type="checkbox"
+      />
+      <div>
+        <span className={styles.commitFactLabel}>{label}</span>
+        <strong>{state.label}</strong>
+        <small>{supportingCopy}</small>
+      </div>
+    </article>
+  )
+}
+
+function CommitFacts({commit}: {commit: ReframedCommit}) {
+  const changedLines = getChangedLineStats(commit)
+  const isApproved = commit.status === 'senior-approved'
+  const riskLabel = `${commit.risk[0].toUpperCase()}${commit.risk.slice(1)} risk`
+
+  return (
+    <section className={styles.commitFactsGrid} aria-label="Recorded Rephrased Commit status">
+      <RecordedReviewCard kind="agent" state={getAgentReviewState(commit)} />
+      <RecordedReviewCard kind="senior" state={getSeniorReviewState(commit)} />
+      <article className={`${styles.commitFactCard} ${isApproved ? styles.fact_complete : styles.fact_pending}`}>
+        <span className={styles.factIcon} aria-hidden="true">
+          {isApproved ? <CheckIcon size={16} /> : <CodeReviewIcon size={16} />}
+        </span>
+        <div>
+          <span className={styles.commitFactLabel}>Approval</span>
+          <strong>{isApproved ? 'Approved' : 'Not approved'}</strong>
+          <small>
+            {isApproved
+              ? 'Senior approval is recorded'
+              : commit.level === 'low'
+                ? 'Agent checks do not grant approval'
+                : 'No Senior approval is recorded'}
+          </small>
+        </div>
+      </article>
+      <article className={`${styles.commitFactCard} ${styles[`risk_${commit.risk}`]}`}>
+        <span className={styles.factIcon} aria-hidden="true"><ShieldCheckIcon size={16} /></span>
+        <div>
+          <span className={styles.commitFactLabel}>Risk</span>
+          <strong>{riskLabel}</strong>
+          <small>Recorded by this Stack Revision</small>
+        </div>
+      </article>
+      <article className={styles.commitFactCard}>
+        <span className={styles.factIcon} aria-hidden="true"><FileDiffIcon size={16} /></span>
+        <div>
+          <span className={styles.commitFactLabel}>Changed lines</span>
+          <strong>{changedLines.total}</strong>
+          <small>
+            <span className={styles.additions}>+{changedLines.additions}</span>{' '}
+            <span className={styles.deletions}>−{changedLines.deletions}</span>
+            {` across ${commit.files.length} ${commit.files.length === 1 ? 'file' : 'files'}`}
+          </small>
+        </div>
+      </article>
+    </section>
   )
 }
 
@@ -195,7 +274,7 @@ function CommitSelector({commits, selectedCommit}: {commits: ReframedCommit[]; s
             return (
               <Link
                 className={`${styles.commitMenuItem} ${isSelected ? styles.selectedCommit : ''}`}
-                href={`?commit=${encodeURIComponent(commit.id)}`}
+                href={`?commit=${encodeURIComponent(commit.id)}#rephrased-commit`}
                 aria-current={isSelected ? 'page' : undefined}
                 key={commit.id}
                 onClick={() => menuRef.current?.removeAttribute('open')}
@@ -216,10 +295,6 @@ function CommitSelector({commits, selectedCommit}: {commits: ReframedCommit[]; s
           })}
         </div>
       </details>
-      <span className={styles.selectorReviewStates}>
-        <ReviewLane kind="agent" state={getAgentReviewState(selectedCommit)} />
-        <ReviewLane kind="senior" state={getSeniorReviewState(selectedCommit)} />
-      </span>
     </section>
   )
 }
@@ -506,19 +581,16 @@ function CommitReview({commit}: {commit: ReframedCommit}) {
 
   return (
     <>
-      <header className={styles.commitReviewHeader}>
+      <header className={styles.commitReviewHeader} id="rephrased-commit" tabIndex={-1}>
         <div className={styles.commitReviewTitleRow}>
           <div>
             <span className={styles.commitEyebrow}>Rephrased Commit {commit.sequence}</span>
             <h1>{commit.title}</h1>
             <p>{commit.purpose}</p>
-            <div className={styles.commitTitleMeta}>
-              <ReviewLevelLabel level={commit.level} />
-              <span>{commit.risk} risk</span>
-              <span>{getChangedLineCount(commit)} changed lines</span>
-            </div>
+            <div className={styles.commitTitleMeta}><ReviewLevelLabel level={commit.level} /></div>
           </div>
         </div>
+        <CommitFacts commit={commit} />
         <details className={styles.reviewContext}>
           <summary>Review context and focused questions</summary>
           <div className={styles.contextGrid}>

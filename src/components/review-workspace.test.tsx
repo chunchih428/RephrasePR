@@ -71,6 +71,13 @@ describe('ReviewWorkspace', () => {
     ).replaceAll('<!-- -->', '')
 
     expect(html).toContain('Rephrased Commit 1')
+    expect(html).toContain('id="rephrased-commit"')
+    expect(html).toContain('aria-label="Agent review: Not required"')
+    expect(html).toContain('aria-label="Senior review: Approved"')
+    expect(html).toContain('Approval')
+    expect(html).toContain('Approved')
+    expect(html).toContain('High risk')
+    expect(html).toContain('Changed lines')
     expect(html).toContain('src/payments/provider.ts')
     expect(html).toContain('aria-label="Add comment on line 1"')
     expect(html.indexOf('role="cell">1</span>')).toBeLessThan(html.indexOf('aria-label="Add comment on line 1"'))
@@ -79,6 +86,14 @@ describe('ReviewWorkspace', () => {
     expect(html).toContain('Approve commit')
     expect(html).toContain('Viewed')
     expect(html).toContain('authenticated submission is not wired')
+  })
+
+  it('anchors every commit navigation target to the selected Rephrased Commit heading', () => {
+    const html = renderToString(<ReviewWorkspace workspace={fixtureWorkspace} />)
+
+    for (const commit of fixtureWorkspace.activeStack.commits) {
+      expect(html).toContain(`?commit=${commit.id}#rephrased-commit`)
+    }
   })
 
   it('does not present Senior approval as completion for a low-level Agent-routed unit', () => {

@@ -307,6 +307,7 @@
 
 .commitReviewHeader {
   margin-bottom: 18px;
+  scroll-margin-top: 16px;
 }
 
 .commitReviewPane {
@@ -351,6 +352,98 @@
   margin-top: 10px;
   color: var(--fgColor-muted, #59636e);
   font-size: 12px;
+}
+
+.commitFactsGrid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.commitFactCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  min-height: 88px;
+  padding: 13px;
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-left-width: 3px;
+  border-radius: 7px;
+  background: var(--bgColor-default, #ffffff);
+}
+
+.commitFactCard > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.commitFactCard strong {
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+.commitFactCard small {
+  color: var(--fgColor-muted, #59636e);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.commitFactLabel {
+  color: var(--fgColor-muted, #59636e);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.recordedCheckbox {
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  margin: 1px 0 0;
+  accent-color: var(--control-checked-bgColor-rest, #1f883d);
+  opacity: 1;
+}
+
+.factIcon {
+  display: grid;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--bgColor-muted, #f6f8fa);
+  color: var(--fgColor-muted, #59636e);
+}
+
+.fact_complete {
+  border-left-color: var(--borderColor-success-emphasis, #1f883d);
+}
+
+.fact_complete .factIcon {
+  background: var(--bgColor-success-muted, #dafbe1);
+  color: var(--fgColor-success, #1a7f37);
+}
+
+.fact_pending {
+  border-left-color: var(--borderColor-attention-emphasis, #bf8700);
+}
+
+.fact_attention,
+.risk_high {
+  border-left-color: var(--borderColor-danger-emphasis, #cf222e);
+}
+
+.fact_muted,
+.risk_low {
+  border-left-color: var(--borderColor-muted, #d8dee4);
+}
+
+.risk_medium {
+  border-left-color: var(--borderColor-attention-emphasis, #bf8700);
 }
 
 .reviewContext {
@@ -794,6 +887,10 @@
   .commitSelector > summary {
     min-width: min(520px, 60vw);
   }
+
+  .commitFactsGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 780px) {
@@ -803,7 +900,8 @@
   }
 
   .stackSummary,
-  .contextGrid {
+  .contextGrid,
+  .commitFactsGrid {
     grid-template-columns: 1fr;
   }
 
