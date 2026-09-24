@@ -3,12 +3,17 @@
 import Link from 'next/link'
 import {useMemo, useState, useSyncExternalStore} from 'react'
 
-import {defaultPullRequests, defaultRepositories} from '@/fixtures/github/fixtures'
+import {
+  defaultPullRequests,
+  defaultRepositories,
+  getPullRequestOverviewData,
+} from '@/fixtures/github/fixtures'
 import type {
   GitHubConnectionState,
   GitHubPullRequestSummary,
   GitHubRepository,
 } from '@/fixtures/github/types'
+import {AddPrModal} from './add-pr-modal'
 import {
   EmptyRepositoryView,
   LoadingSkeletonView,
@@ -62,6 +67,15 @@ function getCustomReposServerSnapshot(): string {
   return '[]'
 }
 
+function getClearedPrsSnapshot(): string {
+  if (typeof window === 'undefined' || !window.sessionStorage) return '{}'
+  return window.sessionStorage.getItem('review-stack:cleared-pull-requests') ?? '{}'
+}
+
+function getClearedPrsServerSnapshot(): string {
+  return '{}'
+}
+
 interface PullRequestsViewProps {
   owner: string
   repo: string
@@ -81,6 +95,7 @@ export function PullRequestsView({
   const [searchQuery, setSearchQuery] = useState('')
   const [stateFilter, setStateFilter] = useState<'all' | 'open' | 'closed'>('all')
   const [isDisconnectModalOpen, setIsDisconnectModalOpen] = useState(false)
+  const [isAddPrModalOpen, setIsAddPrModalOpen] = useState(false)
 
   const repositoryFullName = `${owner}/${repo}`
 
@@ -135,6 +150,46 @@ export function PullRequestsView({
     getCustomReposSnapshot,
     getCustomReposServerSnapshot,
   )
+  const clearedPrsJson = useSyncExternalStore(
+    subscribeStorage,
+    getClearedPrsSnapshot,
+    getClearedPrsServerSnapshot,
+  )
+
+  const clearedPrNumbers = useMemo<number[]>(() => {
+    try {
+      const map = JSON.parse(clearedPrsJson)
+      return map[repositoryFullName] ?? []
+    } catch {
+      return []
+    }
+  }, [clearedPrsJson, repositoryFullName])
+
+  const handleClearPr = (prNumber: number) => {
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        // 1. Add to cleared-pull-requests
+        const storedCleared = window.sessionStorage.getItem('review-stack:cleared-pull-requests')
+        const clearedMap = storedCleared ? JSON.parse(storedCleared) : {}
+        const currentCleared = clearedMap[repositoryFullName] ?? []
+        clearedMap[repositoryFullName] = Array.from(new Set([...currentCleared, prNumber]))
+        window.sessionStorage.setItem('review-stack:cleared-pull-requests', JSON.stringify(clearedMap))
+
+        // 2. Also remove from custom-pull-requests if present
+        const currentCustomJson = window.sessionStorage.getItem('review-stack:custom-pull-requests')
+        if (currentCustomJson) {
+          const prsMap = JSON.parse(currentCustomJson)
+          const list = (prsMap[repositoryFullName] ?? []) as GitHubPullRequestSummary[]
+          prsMap[repositoryFullName] = list.filter((p) => p.number !== prNumber)
+          window.sessionStorage.setItem('review-stack:custom-pull-requests', JSON.stringify(prsMap))
+        }
+
+        window.dispatchEvent(new Event('review-stack:storage-change'))
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
 
   const customPrList = useMemo<GitHubPullRequestSummary[]>(() => {
     try {
@@ -171,12 +226,13 @@ export function PullRequestsView({
     )
   }, [repositories, customRepoMeta, repositoryFullName])
   const rawPullRequests = useMemo(() => {
-    if (pullRequests) return pullRequests
+    const clearedSet = new Set(clearedPrNumbers)
+    if (pullRequests) return pullRequests.filter((p) => !clearedSet.has(p.number))
     const baseList = defaultPullRequests[repositoryFullName] ?? []
     const customNumbers = new Set(customPrList.map((p) => p.number))
     const remainingBase = baseList.filter((p) => !customNumbers.has(p.number))
-    return [...customPrList, ...remainingBase]
-  }, [pullRequests, repositoryFullName, customPrList])
+    return [...customPrList, ...remainingBase].filter((p) => !clearedSet.has(p.number))
+  }, [pullRequests, repositoryFullName, customPrList, clearedPrNumbers])
 
   const sortedAndFilteredPRs = useMemo(() => {
     return rawPullRequests
@@ -256,7 +312,17 @@ export function PullRequestsView({
                 <span className={styles.mirrorStatusPill}>
                   <CheckCircleFillIcon size={12} /> Up to date · Read-only
                 </span>
-                <div style={{marginLeft: 'auto'}}>
+                <div style={{marginLeft: 'auto', display: 'flex', gap: '8px', alignItems: 'center'}}>
+                  {repoMeta.referencedPrNumber && !clearedPrNumbers.includes(repoMeta.referencedPrNumber) && (
+                    <Button
+                      size="small"
+                      variant="invisible"
+                      className={styles.clearMirroredPrHeaderButton}
+                      onClick={() => handleClearPr(repoMeta.referencedPrNumber!)}
+                    >
+                      {`Clear mirrored PR #${repoMeta.referencedPrNumber}`}
+                    </Button>
+                  )}
                   <Button
                     size="small"
                     variant="danger"
@@ -278,6 +344,15 @@ export function PullRequestsView({
               <Text className={styles.subtitle}>
                 Inspect immutable Review Rounds and launch Review Stack workspaces.
               </Text>
+            </div>
+            <div className={styles.headerActions}>
+              <Button
+                variant="primary"
+                leadingVisual={GitPullRequestIcon}
+                onClick={() => setIsAddPrModalOpen(true)}
+              >
+                Add PR
+              </Button>
             </div>
           </section>
 
@@ -328,6 +403,13 @@ export function PullRequestsView({
 
             {sortedAndFilteredPRs.map((pr) => {
               const overviewHref = `/${owner}/${repo}/pulls/${pr.number}/overview`
+              const overview = getPullRequestOverviewData(owner, repo, pr.number)
+              const currentShaRounds = overview?.rounds?.filter((r) => r.headSha === pr.headSha) ?? []
+              const calculatedRoundCount = currentShaRounds.length > 0 ? currentShaRounds.length : (pr.roundCount ?? 1)
+              const calculatedDirectionsCount = currentShaRounds.reduce(
+                (sum, r) => sum + (r.openDirectionsCount ?? 0),
+                0,
+              )
 
               return (
                 <div
@@ -371,19 +453,30 @@ export function PullRequestsView({
                             into <code>{pr.baseBranch}</code> from <code>{pr.headBranch}</code>
                           </span>
                           <span>·</span>
-                          <span>{pr.roundCount} {pr.roundCount === 1 ? 'round' : 'rounds'}</span>
-                          {pr.openDirectionsCount > 0 ? (
+                          <span>{calculatedRoundCount} {calculatedRoundCount === 1 ? 'round' : 'rounds'}</span>
+                          {calculatedDirectionsCount > 0 ? (
                             <>
                               <span>·</span>
                               <span className={styles.directionsMeta}>
                                 <CommentDiscussionIcon size={14} />
-                                {`${pr.openDirectionsCount} ${pr.openDirectionsCount === 1 ? 'direction' : 'directions'}`}
+                                {`${calculatedDirectionsCount} ${calculatedDirectionsCount === 1 ? 'direction' : 'directions'}`}
                               </span>
                             </>
                           ) : null}
                         </div>
                       </div>
                     </div>
+                  </div>
+                  <div className={styles.prRowActions}>
+                    <Button
+                      size="small"
+                      variant="invisible"
+                      className={styles.clearPrButton}
+                      onClick={() => handleClearPr(pr.number)}
+                      aria-label={`Clear pull request #${pr.number}`}
+                    >
+                      {repoMeta?.isMirror ? 'Clear mirrored PR' : 'Clear PR'}
+                    </Button>
                   </div>
                 </div>
               )
@@ -397,6 +490,13 @@ export function PullRequestsView({
         repoFullName={repositoryFullName}
         onClose={() => setIsDisconnectModalOpen(false)}
         onConfirm={handleConfirmDisconnect}
+      />
+
+      <AddPrModal
+        owner={owner}
+        repo={repo}
+        isOpen={isAddPrModalOpen}
+        onClose={() => setIsAddPrModalOpen(false)}
       />
     </div>
   )

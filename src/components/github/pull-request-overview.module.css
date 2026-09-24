@@ -721,6 +721,226 @@
   margin: 0;
 }
 
+.stepperContainer {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.stepperGroup {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 6px;
+  background-color: var(--bgColor-default, #ffffff);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.stepperBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  background-color: var(--bgColor-default, #ffffff);
+  border: none;
+  border-right: 1px solid var(--borderColor-default, #d0d7de);
+  color: var(--fgColor-default, #1f2328);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.stepperBtn:last-child {
+  border-right: none;
+  border-left: 1px solid var(--borderColor-default, #d0d7de);
+}
+
+.stepperBtn:hover:not(:disabled) {
+  background-color: var(--bgColor-muted, #f6f8fa);
+}
+
+.stepperBtn:disabled {
+  color: var(--fgColor-disabled, #8c959f);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.dropdownTriggerBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  background-color: var(--bgColor-default, #ffffff);
+  border: none;
+  color: var(--fgColor-default, #1f2328);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.dropdownTriggerBtn:hover,
+.dropdownTriggerActive {
+  background-color: var(--bgColor-muted, #f6f8fa);
+}
+
+.triggerIcon {
+  color: var(--fgColor-muted, #59636e);
+}
+
+.triggerMainText {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.triggerMainText code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  background-color: var(--bgColor-muted, #f6f8fa);
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--borderColor-muted, #d8dee4);
+}
+
+.dropdownChevron {
+  color: var(--fgColor-muted, #59636e);
+  transition: transform 0.15s ease;
+}
+
+.dropdownChevronOpen {
+  transform: rotate(180deg);
+}
+
+/* Floating Dropdown Menu (Fixed Height & Scrollable for 10+ rounds) */
+.dropdownMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 480px;
+  max-width: calc(100vw - 32px);
+  max-height: 360px;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bgColor-default, #ffffff);
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(140, 149, 159, 0.2);
+  z-index: 100;
+  overflow: hidden;
+}
+
+.dropdownMenuClosed {
+  display: none;
+}
+
+.dropdownMenuOpen {
+  display: flex;
+}
+
+.dropdownHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  background-color: var(--bgColor-muted, #f6f8fa);
+  border-bottom: 1px solid var(--borderColor-default, #d0d7de);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fgColor-default, #1f2328);
+}
+
+.dropdownHeaderTitle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dropdownHeaderHint {
+  font-size: 11px;
+  color: var(--fgColor-muted, #59636e);
+}
+
+.dropdownScrollList {
+  flex: 1;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dropdownItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  width: 100%;
+}
+
+.dropdownItem:hover {
+  background-color: var(--bgColor-muted, #f6f8fa);
+}
+
+.dropdownItemSelected {
+  background-color: #f0f6fc !important;
+  border-color: #388bfd !important;
+}
+
+.dropdownItemTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.selectedCheckIcon {
+  color: var(--fgColor-accent, #0969da);
+}
+
+.dropdownRoundTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fgColor-default, #1f2328);
+}
+
+.dropdownItemShaLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--fgColor-muted, #59636e);
+  margin-left: 20px;
+}
+
+.dropdownItemMessage {
+  font-size: 12px;
+  color: var(--fgColor-default, #1f2328);
+  margin: 2px 0 0 20px;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.dropdownItemMetrics {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  margin-left: 20px;
+  margin-top: 2px;
+}
+
 .roundTabBar {
   display: flex;
   align-items: center;
@@ -932,4 +1152,398 @@
   border-top: 1px solid var(--borderColor-default, #d0d7de);
 }
 
+/* Tree-indented Original SHA Child Views */
+.treeSection {
+  border-left: 2px solid var(--borderColor-default, #d0d7de);
+  margin-left: 6px;
+  padding-left: 16px;
+  margin-top: 14px;
+}
 
+.treeSectionSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  user-select: none;
+  padding: 6px 0;
+  border-radius: 6px;
+}
+
+.treeSectionHeader {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.treeSymbol {
+  color: var(--fgColor-accent, #0969da);
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.treeSectionIcon {
+  color: var(--fgColor-muted, #59636e);
+}
+
+.treeSectionTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--fgColor-default, #1f2328);
+}
+
+.treeFoldHint {
+  font-size: 11px;
+  color: var(--fgColor-muted, #59636e);
+}
+
+.treeContent {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Direction Cards */
+.directionsList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.directionCard {
+  background-color: var(--bgColor-default, #ffffff);
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 8px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dir-open {
+  border-left: 4px solid var(--fgColor-attention, #9a6700);
+  background-color: #fffdf5;
+}
+
+.dir-resolved {
+  border-left: 4px solid var(--fgColor-success, #1a7f37);
+  background-color: #f6fbf7;
+}
+
+.directionCardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.directionReviewer {
+  font-size: 12px;
+  color: var(--fgColor-muted, #59636e);
+}
+
+.directionCardTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fgColor-default, #1f2328);
+}
+
+.directionCardDesc {
+  font-size: 12px;
+  color: var(--fgColor-muted, #59636e);
+  margin: 0;
+  line-height: 1.45;
+}
+
+/* Rephrased Commit Cards */
+.rephrasedCommitsList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rephrasedCommitCard {
+  background-color: var(--bgColor-default, #ffffff);
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 8px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.rephrasedCommitCard:hover {
+  border-color: var(--fgColor-accent, #0969da);
+  box-shadow: 0 2px 8px rgba(9, 105, 218, 0.08);
+}
+
+.rephrasedCommitHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.commitBadgeRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.commitSequenceBadge {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--fgColor-muted, #59636e);
+  background-color: var(--bgColor-muted, #f6f8fa);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.commitLinesBadge {
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 600;
+}
+
+.linesAdded {
+  color: var(--fgColor-success, #1a7f37);
+}
+
+.linesDeleted {
+  color: var(--fgColor-danger, #cf222e);
+}
+
+.rephrasedCommitTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fgColor-default, #1f2328);
+}
+
+.rephrasedCommitPurpose {
+  font-size: 12px;
+  color: var(--fgColor-muted, #59636e);
+  margin: 0;
+  line-height: 1.45;
+}
+
+.emptyTreeNote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--fgColor-muted, #59636e);
+  padding: 10px 14px;
+  background-color: var(--bgColor-muted, #f6f8fa);
+  border-radius: 6px;
+}
+
+.resolvedIcon {
+  color: var(--fgColor-success, #1a7f37);
+}
+
+/* Richer Tab Items */
+.tabTopRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tabShaLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--fgColor-muted, #59636e);
+}
+
+.tabMetricsLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.tabDirectionsBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--fgColor-attention, #9a6700);
+  background-color: #fff8c5;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.tabCommitsBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--fgColor-accent, #0969da);
+  background-color: #ddf4ff;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+.selectedAuthorTime {
+  font-size: 12px;
+  color: var(--fgColor-muted, #59636e);
+}
+
+.allRoundsCollapsible {
+  margin-top: 18px;
+  background-color: var(--bgColor-default, #ffffff);
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+}
+
+.allRoundsSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 18px;
+  cursor: pointer;
+  background-color: var(--bgColor-muted, #f6f8fa);
+  user-select: none;
+  transition: background-color 0.15s ease;
+}
+
+.allRoundsSummary:hover {
+  background-color: #eaeef2;
+}
+
+.allRoundsBody {
+  padding: 18px;
+  border-top: 1px solid var(--borderColor-default, #d0d7de);
+}
+
+/* GitHub-Style Review Directions Callout */
+.directionsCallout {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px;
+  background-color: #fffdf5;
+  border: 1px solid #d4a72c;
+  border-left: 4px solid var(--fgColor-attention, #9a6700);
+  border-radius: 8px;
+}
+
+.directionsCalloutHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.directionsIcon {
+  color: var(--fgColor-attention, #9a6700);
+}
+
+.directionsCalloutTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fgColor-default, #1f2328);
+}
+
+/* GitHub Commit Timeline: Review Stack */
+.reviewStackContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background-color: var(--bgColor-default, #ffffff);
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 8px;
+  padding: 16px 20px;
+}
+
+.reviewStackHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--borderColor-muted, #d8dee4);
+}
+
+.timelineStepper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding-left: 28px;
+  margin-top: 6px;
+}
+
+.timelineStepper::before {
+  content: '';
+  position: absolute;
+  top: 18px;
+  bottom: 24px;
+  left: 10px;
+  width: 2px;
+  background-color: var(--borderColor-muted, #d8dee4);
+}
+
+.timelineStepRow {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 16px;
+  background-color: var(--bgColor-default, #ffffff);
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 8px;
+  margin-bottom: 12px;
+  transition: all 0.15s ease;
+}
+
+.timelineStepRow:last-child {
+  margin-bottom: 0;
+}
+
+.timelineStepRow:hover {
+  border-color: var(--fgColor-accent, #0969da);
+  box-shadow: 0 2px 8px rgba(9, 105, 218, 0.06);
+}
+
+.timelineStepNode {
+  position: absolute;
+  left: -28px;
+  top: 14px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: var(--bgColor-default, #ffffff);
+  border: 2px solid var(--borderColor-default, #d0d7de);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--fgColor-muted, #59636e);
+  z-index: 1;
+}
+
+.nodeApproved {
+  border-color: var(--fgColor-success, #1a7f37);
+  color: var(--fgColor-success, #1a7f37);
+  background-color: #dafbe1;
+}
+
+.nodeChecked {
+  border-color: var(--fgColor-accent, #0969da);
+  color: var(--fgColor-accent, #0969da);
+  background-color: #ddf4ff;
+}
+
+.nodePending {
+  border-color: var(--fgColor-attention, #9a6700);
+  color: var(--fgColor-attention, #9a6700);
+  background-color: #fff8c5;
+}

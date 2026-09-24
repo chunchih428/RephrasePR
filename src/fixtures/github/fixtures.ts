@@ -157,6 +157,59 @@ export const pr29PullRequestSummary: GitHubPullRequestSummary = {
   openDirectionsCount: 1,
   updatedAt: '2026-09-21T06:00:00.000Z',
   createdAt: '2026-09-18T10:00:00.000Z',
+}
+
+export const pr850PullRequestSummary: GitHubPullRequestSummary = {
+  number: 850,
+  title: '[CI] Fix CI failure.',
+  author: 'minfhong-qti',
+  authorAvatarUrl: 'https://avatars.githubusercontent.com/u/223589041?v=4',
+  state: 'merged',
+  isDraft: false,
+  baseBranch: 'main',
+  headBranch: 'dev/minfhong/fix-ci-onnx',
+  baseSha: '5eaa321e9922b98eaf5430f47cd74b70a6112411',
+  headSha: '02477063ed2eaf0fd281c6425f5d14ea26478163',
+  roundCount: 1,
+  activeRoundId: 'round-0247706',
+  activeStackId: 'stack-ci-r1',
+  activeStackTitle: 'CI fix · revision 1',
+  activeStackStatus: 'verified',
+  freshness: 'current',
+  seniorApproved: 1,
+  seniorTotal: 1,
+  agentChecked: 1,
+  agentTotal: 1,
+  openDirectionsCount: 0,
+  updatedAt: '2026-09-21T03:03:15Z',
+  createdAt: '2026-09-21T01:16:36Z',
+  assignedToUser: false,
+}
+
+export const pr700PullRequestSummary: GitHubPullRequestSummary = {
+  number: 700,
+  title: 'Return ORT_DEVICE_RESET on SSR failures in QNN EP',
+  author: 'kuanyul-qti',
+  authorAvatarUrl: 'https://avatars.githubusercontent.com/u/212653526?v=4',
+  state: 'merged',
+  isDraft: false,
+  baseBranch: 'main',
+  headBranch: 'dev/kuanyul/ssr-phase2-ort-device-reset',
+  baseSha: '615391aea32fba7444179b96524a47601fffe7cc',
+  headSha: '0098523a46e048f96e96a2885849e7c4077d4e7a',
+  roundCount: 1,
+  activeRoundId: 'round-0098523',
+  activeStackId: 'stack-ssr-r1',
+  activeStackTitle: 'SSR error handling · revision 1',
+  activeStackStatus: 'verified',
+  freshness: 'current',
+  seniorApproved: 1,
+  seniorTotal: 1,
+  agentChecked: 1,
+  agentTotal: 1,
+  openDirectionsCount: 0,
+  updatedAt: '2026-08-05T06:15:00Z',
+  createdAt: '2026-08-05T06:12:59Z',
   assignedToUser: false,
 }
 
@@ -326,6 +379,56 @@ export const pr184Rounds: ReviewRoundHistoryItem[] = [
     agentChecked: 1,
     agentTotal: 2,
     openDirectionsCount: 2,
+    directions: [
+      {
+        id: 'dir-184-c31d-1',
+        title: 'Review provider token storage encryption and audit log masking',
+        status: 'open',
+        severity: 'high',
+        reviewer: 'security-lead',
+        description: 'Ensure payment token exchanges do not write raw credentials to local telemetry.',
+      },
+      {
+        id: 'dir-184-c31d-2',
+        title: 'Handle idempotency retry on gateway timeouts',
+        status: 'open',
+        severity: 'medium',
+        reviewer: 'infra-team',
+        description: 'Verify retry headers include deterministic transaction UUID.',
+      },
+    ],
+    rephrasedCommits: [
+      {
+        id: 'commit-184-1',
+        sequence: 1,
+        title: 'Extract payment authorization boundary',
+        level: 'high',
+        status: 'senior-approved',
+        linesAdded: 142,
+        linesDeleted: 85,
+        purpose: 'Isolate direct third-party gateway interactions behind generic provider facade.',
+      },
+      {
+        id: 'commit-184-2',
+        sequence: 2,
+        title: 'Define ProviderTokenContract interface and serialization',
+        level: 'low',
+        status: 'agent-checked',
+        linesAdded: 68,
+        linesDeleted: 12,
+        purpose: 'Establish standard DTO schema for provider authentication tokens.',
+      },
+      {
+        id: 'commit-184-3',
+        sequence: 3,
+        title: 'Migrate remaining checkout call sites to new provider client',
+        level: 'low',
+        status: 'pending',
+        linesAdded: 95,
+        linesDeleted: 40,
+        purpose: 'Rewire checkout orchestration routes to use new provider client.',
+      },
+    ],
   },
   {
     id: 'round-b27c910',
@@ -349,6 +452,38 @@ export const pr184Rounds: ReviewRoundHistoryItem[] = [
     agentChecked: 2,
     agentTotal: 2,
     openDirectionsCount: 0,
+    directions: [
+      {
+        id: 'dir-184-b27c-1',
+        title: 'Validate checkout orchestrator timeout configuration',
+        status: 'resolved',
+        severity: 'low',
+        reviewer: 'maya-chen',
+        description: 'Confirmed orchestrator timeouts default to 5000ms across clusters.',
+      },
+    ],
+    rephrasedCommits: [
+      {
+        id: 'commit-184-b-1',
+        sequence: 1,
+        title: 'Introduce provider token contract and mock stubs',
+        level: 'low',
+        status: 'senior-approved',
+        linesAdded: 88,
+        linesDeleted: 10,
+        purpose: 'Add contract interfaces and mock implementations for sandbox testing.',
+      },
+      {
+        id: 'commit-184-b-2',
+        sequence: 2,
+        title: 'Update checkout orchestrator routing logic',
+        level: 'low',
+        status: 'senior-approved',
+        linesAdded: 76,
+        linesDeleted: 35,
+        purpose: 'Route payment calls through contract interface.',
+      },
+    ],
   },
   {
     id: 'round-a91f202',
@@ -372,6 +507,18 @@ export const pr184Rounds: ReviewRoundHistoryItem[] = [
     agentChecked: 1,
     agentTotal: 1,
     openDirectionsCount: 0,
+    rephrasedCommits: [
+      {
+        id: 'commit-184-a-1',
+        sequence: 1,
+        title: 'Initial boundary draft and scaffolding',
+        level: 'low',
+        status: 'senior-approved',
+        linesAdded: 210,
+        linesDeleted: 0,
+        purpose: 'Draft initial boundary package layout and dependencies.',
+      },
+    ],
   },
 ]
 
@@ -625,6 +772,154 @@ export const pr42AttentionItems: AttentionItem[] = [
   },
 ]
 
+export const pr38Rounds: ReviewRoundHistoryItem[] = [
+  {
+    id: 'round-b529e14',
+    roundNumber: 1,
+    headSha: 'b529e14',
+    baseSha: '8a11b02',
+    label: 'Current',
+    state: 'current',
+    committedAt: '2026-09-20T16:00:00.000Z',
+    author: 'tensor-dev',
+    commitMessage: 'Release QNN shared memory handle during session termination',
+    changedUnits: 2,
+    addedUnits: 1,
+    removedUnits: 0,
+    unchangedUnits: 0,
+    activeStackId: 'stack-shm-r1',
+    activeStackTitle: 'SHM deallocator fix · revision 1',
+    activeStackGenerator: 'Local Codex · gpt-5.6',
+    seniorApproved: 1,
+    seniorTotal: 1,
+    agentChecked: 1,
+    agentTotal: 1,
+    openDirectionsCount: 0,
+  },
+]
+
+export const pr29Rounds: ReviewRoundHistoryItem[] = [
+  {
+    id: 'round-e931a04',
+    roundNumber: 2,
+    headSha: 'e931a04',
+    baseSha: '8a11b02',
+    label: 'Stale',
+    state: 'stale',
+    committedAt: '2026-09-21T06:00:00.000Z',
+    author: 'sdk-builder',
+    commitMessage: 'Rebase on upstream main and update QNN C-API header bindings',
+    changedUnits: 0,
+    addedUnits: 0,
+    removedUnits: 0,
+    unchangedUnits: 0,
+    activeStackStatus: 'draft',
+    staleReason: 'Upstream PR head commit moved to e931a04. Active Review Stack was verified against prior head c4190fa.',
+    seniorApproved: 0,
+    seniorTotal: 2,
+    agentChecked: 0,
+    agentTotal: 2,
+    openDirectionsCount: 1,
+    directions: [
+      {
+        id: 'dir-qnn-abi',
+        title: '驗證 QNN C-API 二進位向前相容性 (HTP backend v2.24 ABI)',
+        status: 'open',
+        severity: 'high',
+        reviewer: 'qnn-npu-lead',
+        description: '確認既有編譯出的 QNN context binary 在升級至 SDK v2.24 後是否能正確 warm-start，或應有安全的 fallback 機制。',
+      },
+    ],
+    rephrasedCommits: [
+      {
+        id: 'commit-29-e931-1',
+        sequence: 1,
+        title: 'sdk: Bump QnnInterface header to v2.24.1',
+        level: 'low',
+        status: 'agent-checked',
+        linesAdded: 24,
+        linesDeleted: 2,
+        purpose: '更新 QNN C-API interface 與標頭檔巨集定義至 SDK v2.24.1。',
+      },
+      {
+        id: 'commit-29-e931-2',
+        sequence: 2,
+        title: 'api: Adapt EP context callback function pointers',
+        level: 'high',
+        status: 'pending',
+        linesAdded: 45,
+        linesDeleted: 12,
+        purpose: '重構 QnnEpContext 回調函式指標以匹配 v2.24 簽章，並維護 backward compatibility。',
+      },
+    ],
+  },
+  {
+    id: 'round-c4190fa',
+    roundNumber: 1,
+    headSha: 'c4190fa',
+    baseSha: '8a11b02',
+    label: 'Historical',
+    state: 'historical',
+    committedAt: '2026-09-18T10:00:00.000Z',
+    author: 'sdk-builder',
+    commitMessage: 'Initial QNN SDK 2.24 headers bump',
+    changedUnits: 0,
+    addedUnits: 3,
+    removedUnits: 0,
+    unchangedUnits: 0,
+    activeStackId: 'stack-sdk-r1',
+    activeStackTitle: 'SDK 2.24 migration · revision 1',
+    activeStackGenerator: 'Local Codex · gpt-5.6',
+    seniorApproved: 0,
+    seniorTotal: 2,
+    agentChecked: 2,
+    agentTotal: 2,
+    openDirectionsCount: 0,
+    directions: [
+      {
+        id: 'dir-qnn-hex',
+        title: '確認 Qualcomm Hexagon NPU SDK 依賴版本',
+        status: 'resolved',
+        severity: 'medium',
+        reviewer: 'maya-chen',
+        description: '在 CI 與建置文件中明確標記所要求的 Qualcomm AI Engine Direct SDK v2.24 最低版本。',
+      },
+    ],
+    rephrasedCommits: [
+      {
+        id: 'commit-29-c419-1',
+        sequence: 1,
+        title: 'config: Add QNN SDK 2.24 CMake discovery flags',
+        level: 'low',
+        status: 'agent-checked',
+        linesAdded: 18,
+        linesDeleted: 3,
+        purpose: '加入 CMake 搜尋路徑支援 Qualcomm AI Engine Direct SDK v2.24。',
+      },
+      {
+        id: 'commit-29-c419-2',
+        sequence: 2,
+        title: 'headers: Synchronize QnnHtpDevice.h structures',
+        level: 'low',
+        status: 'senior-approved',
+        linesAdded: 52,
+        linesDeleted: 8,
+        purpose: '同步 Hexagon NPU HTP device 結構體與 FP16 精確度定義。',
+      },
+      {
+        id: 'commit-29-c419-3',
+        sequence: 3,
+        title: 'test: Update model loader test harness with dummy context',
+        level: 'low',
+        status: 'agent-checked',
+        linesAdded: 36,
+        linesDeleted: 0,
+        purpose: '更新 model loader 單元測試案例以支援 SDK 2.24 驅動初始化模擬。',
+      },
+    ],
+  },
+]
+
 export const pr42Overview: PullRequestOverviewData = {
   repository: {
     owner: 'onnxruntime',
@@ -642,6 +937,133 @@ export const pr42Overview: PullRequestOverviewData = {
   accessState: 'granted',
 }
 
+export const pr850Rounds: ReviewRoundHistoryItem[] = [
+  {
+    id: 'round-0247706',
+    roundNumber: 1,
+    headSha: '02477063ed2eaf0fd281c6425f5d14ea26478163',
+    baseSha: '5eaa321e9922b98eaf5430f47cd74b70a6112411',
+    label: 'Current',
+    state: 'current',
+    committedAt: '2026-09-21T01:15:42Z',
+    author: 'minfhong-qti',
+    commitMessage: '[CI] Fix CI failure: Remove <onnx/onnx_pb.h> include to resolve CI failure from PR #830',
+    changedUnits: 1,
+    addedUnits: 0,
+    removedUnits: 1,
+    unchangedUnits: 0,
+    activeStackId: 'stack-ci-r1',
+    activeStackTitle: 'CI fix · revision 1',
+    activeStackGenerator: 'Local Codex · gpt-5.6',
+    activeStackStatus: 'verified',
+    seniorApproved: 1,
+    seniorTotal: 1,
+    agentChecked: 1,
+    agentTotal: 1,
+    openDirectionsCount: 0,
+    rephrasedCommits: [
+      {
+        id: 'commit-ci-1',
+        sequence: 1,
+        title: 'Remove unused <onnx/onnx_pb.h> include to resolve build error',
+        level: 'high',
+        status: 'senior-approved',
+        linesAdded: 0,
+        linesDeleted: 1,
+        purpose: 'PR #830 introduced a CI build failure when including <onnx/onnx_pb.h>. Removing the include resolves the pipeline failure.',
+        orderingReason: 'Direct standalone header cleanup',
+      },
+    ],
+    directions: [],
+  },
+]
+
+export const pr850Overview: PullRequestOverviewData = {
+  repository: {
+    owner: 'onnxruntime',
+    name: 'onnxruntime-qnn',
+    visibility: 'public',
+    defaultBranch: 'main',
+    isMirror: true,
+    mirrorTargetUrl: 'https://github.com/onnxruntime/onnxruntime-qnn',
+  },
+  pullRequest: pr850PullRequestSummary,
+  currentHeadSha: '02477063ed2eaf0fd281c6425f5d14ea26478163',
+  baseSha: '5eaa321e9922b98eaf5430f47cd74b70a6112411',
+  rounds: pr850Rounds,
+  attentionItems: [],
+  accessState: 'granted',
+}
+
+export const pr700Rounds: ReviewRoundHistoryItem[] = [
+  {
+    id: 'round-0098523',
+    roundNumber: 1,
+    headSha: '0098523a46e048f96e96a2885849e7c4077d4e7a',
+    baseSha: '615391aea32fba7444179b96524a47601fffe7cc',
+    label: 'Current',
+    state: 'current',
+    committedAt: '2026-08-05T06:12:59Z',
+    author: 'kuanyul-qti',
+    commitMessage: 'Return ORT_DEVICE_RESET on SSR failures in QNN EP and Add E2E test',
+    changedUnits: 7,
+    addedUnits: 152,
+    removedUnits: 22,
+    unchangedUnits: 0,
+    activeStackId: 'stack-ssr-r1',
+    activeStackTitle: 'SSR error handling · revision 1',
+    activeStackGenerator: 'Local Codex · gpt-5.6',
+    activeStackStatus: 'verified',
+    seniorApproved: 1,
+    seniorTotal: 1,
+    agentChecked: 1,
+    agentTotal: 1,
+    openDirectionsCount: 0,
+    rephrasedCommits: [
+      {
+        id: 'commit-ssr-1',
+        sequence: 1,
+        title: 'Replace ORT_ENGINE_ERROR with ORT_DEVICE_RESET on SSR failure paths in QNN EP',
+        level: 'high',
+        status: 'senior-approved',
+        linesAdded: 152,
+        linesDeleted: 22,
+        purpose: 'Replace ORT_ENGINE_ERROR with ORT_DEVICE_RESET at two sites in qnn_model.cc and add E2E test with real HTP context binary.',
+        orderingReason: 'Core device recovery error code propagation',
+      },
+    ],
+    directions: [],
+  },
+]
+
+export const pr700Overview: PullRequestOverviewData = {
+  repository: {
+    owner: 'onnxruntime',
+    name: 'onnxruntime-qnn',
+    visibility: 'public',
+    defaultBranch: 'main',
+    isMirror: true,
+    mirrorTargetUrl: 'https://github.com/onnxruntime/onnxruntime-qnn',
+  },
+  pullRequest: pr700PullRequestSummary,
+  currentHeadSha: '0098523a46e048f96e96a2885849e7c4077d4e7a',
+  baseSha: '615391aea32fba7444179b96524a47601fffe7cc',
+  rounds: pr700Rounds,
+  attentionItems: [],
+  accessState: 'granted',
+}
+
+export const knownUpstreamPullRequests: Record<string, GitHubPullRequestSummary[]> = {
+  'onnxruntime/onnxruntime-qnn': [
+    pr42PullRequestSummary,
+    pr38PullRequestSummary,
+    pr29PullRequestSummary,
+    pr850PullRequestSummary,
+    pr700PullRequestSummary,
+  ],
+  'octo-labs/checkout-platform': defaultPullRequests['octo-labs/checkout-platform'] ?? [],
+}
+
 export function getPullRequestOverviewData(
   owner: string,
   repo: string,
@@ -652,6 +1074,8 @@ export function getPullRequestOverviewData(
 
   if (fullName === 'onnxruntime/onnxruntime-qnn') {
     if (num === 42) return pr42Overview
+    if (num === 850) return pr850Overview
+    if (num === 700) return pr700Overview
     if (num === 38) {
       return {
         repository: {
@@ -665,31 +1089,7 @@ export function getPullRequestOverviewData(
         pullRequest: pr38PullRequestSummary,
         currentHeadSha: 'b529e14',
         baseSha: '8a11b02',
-        rounds: [
-          {
-            id: 'round-b529e14',
-            roundNumber: 1,
-            headSha: 'b529e14',
-            baseSha: '8a11b02',
-            label: 'Current',
-            state: 'current',
-            committedAt: '2026-09-20T16:00:00.000Z',
-            author: 'tensor-dev',
-            commitMessage: 'Release QNN shared memory handle during session termination',
-            changedUnits: 2,
-            addedUnits: 1,
-            removedUnits: 0,
-            unchangedUnits: 0,
-            activeStackId: 'stack-shm-r1',
-            activeStackTitle: 'SHM deallocator fix · revision 1',
-            activeStackGenerator: 'Local Codex · gpt-5.6',
-            seniorApproved: 1,
-            seniorTotal: 1,
-            agentChecked: 1,
-            agentTotal: 1,
-            openDirectionsCount: 0,
-          },
-        ],
+        rounds: pr38Rounds,
         attentionItems: [],
         accessState: 'granted',
       }
@@ -707,53 +1107,7 @@ export function getPullRequestOverviewData(
         pullRequest: pr29PullRequestSummary,
         currentHeadSha: 'e931a04',
         baseSha: '8a11b02',
-        rounds: [
-          {
-            id: 'round-e931a04',
-            roundNumber: 2,
-            headSha: 'e931a04',
-            baseSha: '8a11b02',
-            label: 'Stale',
-            state: 'stale',
-            committedAt: '2026-09-21T06:00:00.000Z',
-            author: 'sdk-builder',
-            commitMessage: 'Rebase on upstream main and update QNN C-API header bindings',
-            changedUnits: 0,
-            addedUnits: 0,
-            removedUnits: 0,
-            unchangedUnits: 0,
-            activeStackStatus: 'draft',
-            staleReason: 'Upstream PR head commit moved to e931a04. Active Review Stack was verified against prior head c4190fa.',
-            seniorApproved: 0,
-            seniorTotal: 2,
-            agentChecked: 0,
-            agentTotal: 2,
-            openDirectionsCount: 1,
-          },
-          {
-            id: 'round-c4190fa',
-            roundNumber: 1,
-            headSha: 'c4190fa',
-            baseSha: '8a11b02',
-            label: 'Historical',
-            state: 'historical',
-            committedAt: '2026-09-18T10:00:00.000Z',
-            author: 'sdk-builder',
-            commitMessage: 'Initial QNN SDK 2.24 headers bump',
-            changedUnits: 0,
-            addedUnits: 3,
-            removedUnits: 0,
-            unchangedUnits: 0,
-            activeStackId: 'stack-sdk-r1',
-            activeStackTitle: 'SDK 2.24 migration · revision 1',
-            activeStackGenerator: 'Local Codex · gpt-5.6',
-            seniorApproved: 0,
-            seniorTotal: 2,
-            agentChecked: 2,
-            agentTotal: 2,
-            openDirectionsCount: 0,
-          },
-        ],
+        rounds: pr29Rounds,
         attentionItems: [
           {
             id: 'att-sdk-stale',
@@ -816,9 +1170,21 @@ export function getPullRequestOverviewData(
     }
   }
 
-  // Fallback for any other repository PR
+  // Fallback for any other repository PR or session-imported PR
   const list = defaultPullRequests[fullName] ?? []
-  const found = list.find((p) => p.number === num)
+  let found = list.find((p) => p.number === num)
+  if (!found && typeof window !== 'undefined' && window.sessionStorage) {
+    try {
+      const stored = window.sessionStorage.getItem('review-stack:custom-pull-requests')
+      if (stored) {
+        const customMap = JSON.parse(stored)
+        const customList = (customMap[fullName] ?? []) as GitHubPullRequestSummary[]
+        found = customList.find((p) => p.number === num)
+      }
+    } catch {
+      // ignore
+    }
+  }
   if (!found) return null
 
   return {

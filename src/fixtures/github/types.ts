@@ -86,6 +86,27 @@ export interface GitHubPullRequestSummary {
   assignedToUser?: boolean
 }
 
+export interface RoundRephrasedCommit {
+  id: string
+  sequence: number
+  title: string
+  level: 'high' | 'low'
+  status: 'senior-approved' | 'agent-checked' | 'pending' | 'draft'
+  linesAdded?: number
+  linesDeleted?: number
+  purpose?: string
+  orderingReason?: string
+}
+
+export interface RoundDirectionItem {
+  id: string
+  title: string
+  status: 'open' | 'resolved'
+  severity: 'high' | 'medium' | 'low'
+  reviewer?: string
+  description?: string
+}
+
 export interface ReviewRoundHistoryItem {
   id: string
   roundNumber?: number
@@ -110,6 +131,8 @@ export interface ReviewRoundHistoryItem {
   agentTotal: number
   openDirectionsCount: number
   staleReason?: string
+  rephrasedCommits?: RoundRephrasedCommit[]
+  directions?: RoundDirectionItem[]
 }
 
 export interface AttentionItem {

@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import {useState} from 'react'
+import {useState, useRef, useEffect} from 'react'
 
 import {
   fixtureStackRevisions,
@@ -27,6 +27,10 @@ import {
   ArrowRightIcon,
   Button,
   CheckCircleFillIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   CommentDiscussionIcon,
   CounterLabel,
   DiffIcon,
@@ -63,6 +67,23 @@ export function PullRequestOverview({
   const [selectedRevisionId, setSelectedRevisionId] = useState('fixture-revision-2')
   const [activeRevisionId, setActiveRevisionId] = useState('fixture-revision-1')
   const [selectedRoundHeadSha, setSelectedRoundHeadSha] = useState<string | null>(null)
+
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false)
+  const dropdownRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setIsDropdownOpen(false)
+      }
+    }
+    if (isDropdownOpen) {
+      document.addEventListener('mousedown', handleClickOutside)
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+    }
+  }, [isDropdownOpen])
 
   // Use the appropriate fixture based on simulated state
   const activeData: PullRequestOverviewData =
@@ -110,12 +131,26 @@ export function PullRequestOverview({
   const effectiveSelectedHeadSha = selectedRoundHeadSha ?? activeRound?.headSha ?? currentHeadSha
   const selectedRound = rounds.find((r) => r.headSha === effectiveSelectedHeadSha) ?? activeRound ?? rounds[0]
 
+  const currentRoundIndex = rounds.findIndex((r) => r.headSha === selectedRound?.headSha)
+  const handlePrevRound = () => {
+    if (currentRoundIndex < rounds.length - 1) {
+      setSelectedRoundHeadSha(rounds[currentRoundIndex + 1].headSha)
+    }
+  }
+  const handleNextRound = () => {
+    if (currentRoundIndex > 0) {
+      setSelectedRoundHeadSha(rounds[currentRoundIndex - 1].headSha)
+    }
+  }
+
   return (
     <div className={`page-width ${styles.page}`}>
-      <ConnectionStatusBanner
-        activeState={connectionState}
-        onStateChange={setConnectionState}
-      />
+      {connectionState !== 'connected' && (
+        <ConnectionStatusBanner
+          activeState={connectionState}
+          onStateChange={setConnectionState}
+        />
+      )}
 
       <nav className={styles.breadcrumbs} aria-label="Breadcrumb navigation">
         <Link href="/repositories" className={styles.breadcrumbLink}>
@@ -292,45 +327,170 @@ export function PullRequestOverview({
       <div className={styles.overviewGrid}>
         {/* Main Column: Review Round Timeline */}
         <div className={styles.timelineColumn}>
-          {/* Interactive Head SHA Switcher with Tab Buttons */}
+          {/* GitHub-style Revision Stepper & Fixed-Height Dropdown Selector */}
           <section className={styles.headShaSwitcherCard} aria-label="Review round head sha switcher">
             <div className={styles.switcherHeader}>
-              <Heading as="h2" className={styles.switcherTitle}>
-                Round &amp; Head SHA Switcher
-              </Heading>
-              <Text className={styles.switcherSubtitle}>
-                Switch between Head SHAs to inspect round progress, base SHA, and launch review workspaces.
-              </Text>
+              <div>
+                <Heading as="h2" className={styles.switcherTitle}>
+                  Round &amp; Head SHA Switcher
+                </Heading>
+                <Text className={styles.switcherSubtitle}>
+                  固定高度選單與快速步進切換，檢視對應之 Review Directions 與 Rephrased Commits 審查鏈。
+                </Text>
+              </div>
             </div>
 
-            <div className={styles.roundTabBar} role="tablist" aria-label="Review round head sha tabs">
-              {rounds.map((round) => {
-                const isSelected = round.headSha === selectedRound.headSha
-                const isCurrent = round.state === 'current'
-                const isStale = round.state === 'stale'
-                return (
-                  <button
-                    key={round.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    className={`${styles.roundTabButton} ${isSelected ? styles.activeRoundTab : ''}`}
-                    onClick={() => setSelectedRoundHeadSha(round.headSha)}
+            {/* Stepper Toolbar with Fixed-Height Dropdown */}
+            <div className={styles.stepperContainer} ref={dropdownRef}>
+              <div className={styles.stepperGroup}>
+                <button
+                  type="button"
+                  className={styles.stepperBtn}
+                  onClick={handlePrevRound}
+                  disabled={currentRoundIndex >= rounds.length - 1}
+                  title="切換至前一輪 (Older Round)"
+                  aria-label="Previous round"
+                >
+                  <ChevronLeftIcon size={14} /> Prev
+                </button>
+
+                <button
+                  type="button"
+                  className={`${styles.dropdownTriggerBtn} ${isDropdownOpen ? styles.dropdownTriggerActive : ''}`}
+                  onClick={() => setIsDropdownOpen((prev) => !prev)}
+                  aria-haspopup="listbox"
+                  aria-expanded={isDropdownOpen}
+                >
+                  <GitCommitIcon size={14} className={styles.triggerIcon} />
+                  <span className={styles.triggerMainText}>
+                    {`Round ${selectedRound.roundNumber} of ${rounds.length}: `}
+                    <code>{selectedRound.headSha.slice(0, 7)}</code>
+                  </span>
+                  <Label
+                    variant={
+                      selectedRound.state === 'current'
+                        ? 'success'
+                        : selectedRound.state === 'stale'
+                          ? 'attention'
+                          : 'neutral'
+                    }
                   >
-                    <GitCommitIcon size={14} className={styles.tabCommitIcon} />
-                    <span className={styles.tabRoundLabel}>{`Round ${round.roundNumber}`}</span>
-                    <code className={styles.tabShaCode}>{round.headSha.slice(0, 7)}</code>
-                    {isCurrent ? (
-                      <span className={styles.currentTabBadge}>Current</span>
-                    ) : isStale ? (
-                      <span className={styles.staleTabBadge}>Stale</span>
-                    ) : null}
-                  </button>
-                )
-              })}
+                    {selectedRound.state === 'current' ? 'Current' : selectedRound.state === 'stale' ? 'Stale' : 'Historical'}
+                  </Label>
+                  <ChevronDownIcon
+                    size={14}
+                    className={`${styles.dropdownChevron} ${isDropdownOpen ? styles.dropdownChevronOpen : ''}`}
+                  />
+                </button>
+
+                <button
+                  type="button"
+                  className={styles.stepperBtn}
+                  onClick={handleNextRound}
+                  disabled={currentRoundIndex <= 0}
+                  title="切換至下一輪 (Newer Round)"
+                  aria-label="Next round"
+                >
+                  Next <ChevronRightIcon size={14} />
+                </button>
+              </div>
+
+              {/* Floating Dropdown Menu Panel (Fixed Height & Scrollable for 10+ rounds) */}
+              <div
+                className={`${styles.dropdownMenu} ${isDropdownOpen ? styles.dropdownMenuOpen : styles.dropdownMenuClosed}`}
+                role="tablist"
+                aria-label="Review round head sha tabs"
+              >
+                <div className={styles.dropdownHeader}>
+                  <div className={styles.dropdownHeaderTitle}>
+                    <GitCommitIcon size={14} />
+                    <span>{`Review Rounds (${rounds.length})`}</span>
+                  </div>
+                  <span className={styles.dropdownHeaderHint}>固定高度捲動選單</span>
+                </div>
+
+                <div className={styles.dropdownScrollList}>
+                  {rounds.map((round) => {
+                    const isSelected = round.headSha === selectedRound.headSha
+                    const isCurrent = round.state === 'current'
+                    const isStale = round.state === 'stale'
+                    return (
+                      <button
+                        key={round.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isSelected}
+                        className={`${styles.dropdownItem} ${
+                          isCurrent ? styles.currentRoundCard : isStale ? styles.staleRoundCard : styles.historicalRoundCard
+                        } ${isSelected ? styles.dropdownItemSelected : ''}`}
+                        onClick={() => {
+                          setSelectedRoundHeadSha(round.headSha)
+                          setIsDropdownOpen(false)
+                        }}
+                      >
+                        <div className={styles.dropdownItemTop}>
+                          <div style={{display: 'flex', alignItems: 'center', gap: '6px'}}>
+                            {isSelected ? (
+                              <CheckIcon size={14} className={styles.selectedCheckIcon} />
+                            ) : (
+                              <div style={{width: 14}} />
+                            )}
+                            <strong className={styles.dropdownRoundTitle}>{`Round ${round.roundNumber}`}</strong>
+                            <code className={styles.tabShaCode}>{round.headSha.slice(0, 7)}</code>
+                          </div>
+                          {isCurrent ? (
+                            <Label variant="success" className={styles.freshnessLabel}>
+                              <CheckCircleFillIcon size={12} /> Current
+                            </Label>
+                          ) : isStale ? (
+                            <Label variant="attention" className={styles.freshnessLabel}>
+                              <AlertFillIcon size={12} /> Stale
+                            </Label>
+                          ) : (
+                            <Label variant="neutral" className={styles.freshnessLabel}>
+                              Historical
+                            </Label>
+                          )}
+                        </div>
+
+                        <div className={styles.dropdownItemShaLine} title={`Head: ${round.headSha}\nBase: ${round.baseSha}`}>
+                          <span>Head: <code>{round.headSha.slice(0, 7)}</code></span>
+                          <span className={styles.shaDivider}>·</span>
+                          <span>Base: <code>{round.baseSha.slice(0, 7)}</code></span>
+                        </div>
+
+                        {round.commitMessage && (
+                          <p className={styles.dropdownItemMessage}>
+                            {round.commitMessage}
+                          </p>
+                        )}
+
+                        <div className={styles.dropdownItemMetrics}>
+                          {round.addedUnits > 0 ? (
+                            <span className={styles.unitAdded}>{`+${round.addedUnits} added`}</span>
+                          ) : null}
+                          {round.changedUnits > 0 ? (
+                            <span className={styles.unitChanged}>{`${round.changedUnits} changed`}</span>
+                          ) : null}
+                          {(round.directions?.length ?? round.openDirectionsCount) > 0 ? (
+                            <span className={styles.tabDirectionsBadge}>
+                              <CommentDiscussionIcon size={12} /> {round.directions?.length ?? round.openDirectionsCount} dir
+                            </span>
+                          ) : null}
+                          {(round.rephrasedCommits?.length ?? 0) > 0 ? (
+                            <span className={styles.tabCommitsBadge}>
+                              <DiffIcon size={12} /> {round.rephrasedCommits?.length} rephrased
+                            </span>
+                          ) : null}
+                        </div>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
             </div>
 
-            {/* Selected Head SHA Detail & Review Progress */}
+            {/* Selected Round Workspace Panel */}
             <div className={styles.selectedRoundPanel}>
               <div className={styles.selectedHeadBar}>
                 <div className={styles.selectedHeadMeta} title={`Head: ${selectedRound.headSha}\nBase: ${selectedRound.baseSha}`}>
@@ -350,10 +510,14 @@ export function PullRequestOverview({
                       <Label variant="neutral">Historical</Label>
                     )}
                   </div>
-                  {selectedRound.commitMessage &&
-                  selectedRound.commitMessage.trim().toLowerCase() !== pullRequest.title.trim().toLowerCase() ? (
-                    <p className={styles.selectedMessage}>{selectedRound.commitMessage}</p>
-                  ) : null}
+                  {selectedRound.commitMessage && (
+                    <p className={styles.selectedMessage}>
+                      <strong>Commit:</strong> &ldquo;{selectedRound.commitMessage}&rdquo;
+                      <span className={styles.selectedAuthorTime}>
+                        {' '}— {selectedRound.author} · {new Date(selectedRound.committedAt).toLocaleDateString()}
+                      </span>
+                    </p>
+                  )}
                 </div>
 
                 <div className={styles.selectedActions}>
@@ -418,173 +582,266 @@ export function PullRequestOverview({
                     aria-label={`Agent checks: ${selectedRound.agentChecked} of ${selectedRound.agentTotal} passed`}
                   />
                 </div>
+              </div>
 
-                {selectedRound.openDirectionsCount > 0 ? (
-                  <div className={styles.selectedDirectionsBox}>
-                    <CommentDiscussionIcon size={14} />
-                    <span>{selectedRound.openDirectionsCount} {selectedRound.openDirectionsCount === 1 ? 'direction' : 'directions'} open</span>
+              {/* GitHub-style Review Directions Callout */}
+              {selectedRound.directions && selectedRound.directions.length > 0 ? (
+                <div className={styles.directionsCallout}>
+                  <div className={styles.directionsCalloutHeader}>
+                    <div style={{display: 'flex', alignItems: 'center', gap: '8px'}}>
+                      <CommentDiscussionIcon size={16} className={styles.directionsIcon} />
+                      <strong className={styles.directionsCalloutTitle}>Review Directions</strong>
+                      <CounterLabel>{selectedRound.directions.length}</CounterLabel>
+                    </div>
                   </div>
-                ) : null}
+                  <div className={styles.directionsList}>
+                    {selectedRound.directions.map((dir) => (
+                      <div key={dir.id} className={`${styles.directionCard} ${styles[`dir-${dir.status}`]}`}>
+                        <div className={styles.directionCardHeader}>
+                          <div style={{display: 'flex', alignItems: 'center', gap: '8px'}}>
+                            <Label variant={dir.status === 'open' ? 'attention' : 'success'}>
+                              {dir.status === 'open' ? 'Open Direction' : 'Resolved'}
+                            </Label>
+                            <Label variant={dir.severity === 'high' ? 'danger' : dir.severity === 'medium' ? 'attention' : 'neutral'}>
+                              {dir.severity.toUpperCase()} Priority
+                            </Label>
+                          </div>
+                          {dir.reviewer && (
+                            <span className={styles.directionReviewer}>
+                              Reviewer: <strong>{dir.reviewer}</strong>
+                            </span>
+                          )}
+                        </div>
+                        <strong className={styles.directionCardTitle}>{dir.title}</strong>
+                        {dir.description && <p className={styles.directionCardDesc}>{dir.description}</p>}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : selectedRound.openDirectionsCount > 0 ? (
+                <div className={styles.directionsCallout}>
+                  <div className={styles.directionsCalloutHeader}>
+                    <div style={{display: 'flex', alignItems: 'center', gap: '8px'}}>
+                      <CommentDiscussionIcon size={16} className={styles.directionsIcon} />
+                      <strong className={styles.directionsCalloutTitle}>Review Directions</strong>
+                      <CounterLabel>{selectedRound.openDirectionsCount}</CounterLabel>
+                    </div>
+                  </div>
+                  <p className={styles.directionCardDesc}>
+                    {selectedRound.openDirectionsCount} review direction(s) open for this round.
+                  </p>
+                </div>
+              ) : null}
+
+              {/* GitHub Commit Timeline Style: Rephrased Commits (Review Stack) */}
+              <div className={styles.reviewStackContainer}>
+                <div className={styles.reviewStackHeader}>
+                  <div style={{display: 'flex', alignItems: 'center', gap: '8px'}}>
+                    <DiffIcon size={16} className={styles.treeSectionIcon} />
+                    <strong className={styles.treeSectionTitle}>Rephrased Commits (Review Stack)</strong>
+                    <CounterLabel>
+                      {selectedRound.rephrasedCommits?.length ?? selectedRound.changedUnits ?? 0}
+                    </CounterLabel>
+                  </div>
+                  {selectedRound.activeStackId && (
+                    <Link
+                      href={`${prBase}/rounds/${selectedRound.headSha}/stack/${selectedRound.activeStackId}`}
+                      className={styles.linkNoUnderline}
+                    >
+                      <Button size="small" variant="primary" trailingVisual={ArrowRightIcon}>
+                        開啟完整 Review Stack
+                      </Button>
+                    </Link>
+                  )}
+                </div>
+
+                {selectedRound.rephrasedCommits && selectedRound.rephrasedCommits.length > 0 ? (
+                  <div className={styles.timelineStepper}>
+                    {selectedRound.rephrasedCommits.map((c) => {
+                      const isApproved = c.status === 'senior-approved'
+                      const isChecked = c.status === 'agent-checked'
+                      return (
+                        <div key={c.id} className={styles.timelineStepRow}>
+                          <div
+                            className={`${styles.timelineStepNode} ${
+                              isApproved
+                                ? styles.nodeApproved
+                                : isChecked
+                                  ? styles.nodeChecked
+                                  : styles.nodePending
+                            }`}
+                          >
+                            {isApproved ? '✓' : c.sequence}
+                          </div>
+
+                          <div className={styles.rephrasedCommitHeader}>
+                            <div className={styles.commitBadgeRow}>
+                              <span className={styles.commitSequenceBadge}>
+                                {`[${c.sequence}/${selectedRound.rephrasedCommits!.length}]`}
+                              </span>
+                              <Label variant={c.level === 'high' ? 'danger' : 'accent'}>
+                                {c.level === 'high' ? 'High Risk' : 'Low Risk'}
+                              </Label>
+                              <Label
+                                variant={
+                                  isApproved
+                                    ? 'success'
+                                    : isChecked
+                                      ? 'accent'
+                                      : c.status === 'draft'
+                                        ? 'neutral'
+                                        : 'attention'
+                                }
+                              >
+                                {isApproved
+                                  ? 'Senior Approved'
+                                  : isChecked
+                                    ? 'Agent Checked'
+                                    : c.status === 'draft'
+                                      ? 'Draft'
+                                      : 'Pending Approval'}
+                              </Label>
+                            </div>
+                            {(c.linesAdded !== undefined || c.linesDeleted !== undefined) && (
+                              <span className={styles.commitLinesBadge}>
+                                <span className={styles.linesAdded}>{`+${c.linesAdded ?? 0}`}</span>{' '}
+                                <span className={styles.linesDeleted}>{`-${c.linesDeleted ?? 0}`}</span>
+                              </span>
+                            )}
+                          </div>
+                          <strong className={styles.rephrasedCommitTitle}>{c.title}</strong>
+                          {c.purpose && <p className={styles.rephrasedCommitPurpose}>{c.purpose}</p>}
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <div className={styles.emptyTreeNote}>
+                    <GitCommitIcon size={14} />
+                    <span>
+                      {selectedRound.activeStackTitle
+                        ? `${selectedRound.activeStackTitle} · ${selectedRound.activeStackGenerator ?? 'Local Codex'}`
+                        : '此輪次尚無發布之 Rephrased Commits。'}
+                    </span>
+                  </div>
+                )}
               </div>
             </div>
           </section>
 
-          <div className={styles.sectionHeader}>
-            <div>
-              <Heading as="h2" className={styles.sectionTitle}>
-                Review Round History
-              </Heading>
-              <Text className={styles.sectionSubtitle}>
+          {/* Collapsible All Rounds Historical Timeline */}
+          <details className={styles.allRoundsCollapsible}>
+            <summary className={styles.allRoundsSummary}>
+              <div style={{display: 'flex', alignItems: 'center', gap: '8px'}}>
+                <GitCommitIcon size={16} />
+                <Heading as="h2" className={styles.sectionTitle} style={{fontSize: '14px', margin: 0}}>
+                  Review Round History (All {rounds.length} rounds)
+                </Heading>
+              </div>
+              <span className={styles.treeFoldHint}>點擊展開歷史時間軸全貌</span>
+            </summary>
+            <div className={styles.allRoundsBody}>
+              <Text className={styles.sectionSubtitle} style={{marginBottom: '12px', display: 'block'}}>
                 Every push creates an immutable round bound to its exact Base and Head SHA. Older rounds are never rewritten.
               </Text>
-            </div>
-            <Link
-              href={
-                activeRound?.activeStackId
-                  ? `${prBase}/rounds/${activeRound.headSha}/stack/${activeRound.activeStackId}`
-                  : `${prBase}/rounds/${currentHeadSha}/original`
-              }
-            >
-              <Button size="small" variant="primary" trailingVisual={ArrowRightIcon}>
-                Enter Active Stack
-              </Button>
-            </Link>
-          </div>
+              <div className={styles.timelineList} role="feed" aria-label="Review rounds list">
+                {rounds.map((round) => {
+                  const isCurrent = round.state === 'current'
+                  const isStale = round.state === 'stale'
+                  const roundStackHref = round.activeStackId
+                    ? `${prBase}/rounds/${round.headSha}/stack/${round.activeStackId}`
+                    : `${prBase}/rounds/${round.headSha}/original`
 
-          <div className={styles.timelineList} role="feed" aria-label="Review rounds list">
-            {rounds.map((round) => {
-              const isCurrent = round.state === 'current'
-              const isStale = round.state === 'stale'
-              const roundStackHref = round.activeStackId
-                ? `${prBase}/rounds/${round.headSha}/stack/${round.activeStackId}`
-                : `${prBase}/rounds/${round.headSha}/original`
+                  return (
+                    <article
+                      key={round.id}
+                      className={`${styles.roundCard} ${
+                        isCurrent ? styles.currentRoundCard : isStale ? styles.staleRoundCard : styles.historicalRoundCard
+                      }`}
+                      aria-labelledby={`round-title-${round.id}`}
+                    >
+                      <div className={styles.roundCardHeader}>
+                        <div className={styles.roundTitleGroup}>
+                          <div className={styles.roundSequenceBadge}>
+                            {`Round ${round.roundNumber}`}
+                          </div>
 
-              return (
-                <article
-                  key={round.id}
-                  className={`${styles.roundCard} ${
-                    isCurrent ? styles.currentRoundCard : isStale ? styles.staleRoundCard : styles.historicalRoundCard
-                  }`}
-                  aria-labelledby={`round-title-${round.id}`}
-                >
-                  <div className={styles.roundCardHeader}>
-                    <div className={styles.roundTitleGroup}>
-                      <div className={styles.roundSequenceBadge}>
-                        {`Round ${round.roundNumber}`}
+                          {isCurrent ? (
+                            <Label variant="success" className={styles.freshnessLabel}>
+                              <CheckCircleFillIcon size={12} /> Current
+                            </Label>
+                          ) : isStale ? (
+                            <Label variant="attention" className={styles.freshnessLabel}>
+                              <AlertFillIcon size={12} /> Stale
+                            </Label>
+                          ) : (
+                            <Label variant="neutral" className={styles.freshnessLabel}>
+                              Historical
+                            </Label>
+                          )}
+
+                          <span className={styles.roundShaIdentity} title={`Head: ${round.headSha}\nBase: ${round.baseSha}`}>
+                            <GitCommitIcon size={14} className={styles.commitIcon} />
+                            <span>Head: <code>{round.headSha.slice(0, 7)}</code></span>
+                            <span className={styles.shaDivider}>·</span>
+                            <span>Base: <code>{round.baseSha.slice(0, 7)}</code></span>
+                          </span>
+                        </div>
+
+                        <div className={styles.roundCardActions}>
+                          <Link href={roundStackHref} className={styles.linkNoUnderline}>
+                            <Button size="small" variant={isCurrent ? 'primary' : 'default'}>
+                              Open round
+                            </Button>
+                          </Link>
+                        </div>
                       </div>
 
-                      {/* Freshness Badge - Acceptance check: current & historical rounds are visually distinct */}
-                      {isCurrent ? (
-                        <Label variant="success" className={styles.freshnessLabel}>
-                          <CheckCircleFillIcon size={12} /> Current
-                        </Label>
-                      ) : isStale ? (
-                        <Label variant="attention" className={styles.freshnessLabel}>
-                          <AlertFillIcon size={12} /> Stale
-                        </Label>
-                      ) : (
-                        <Label variant="neutral" className={styles.freshnessLabel}>
-                          Historical
-                        </Label>
-                      )}
+                      <p id={`round-title-${round.id}`} className={styles.commitMessage}>
+                        {round.commitMessage}
+                      </p>
 
-                      <span className={styles.roundShaIdentity} title={`Head: ${round.headSha}\nBase: ${round.baseSha}`}>
-                        <GitCommitIcon size={14} className={styles.commitIcon} />
-                        <span>Head: <code>{round.headSha.slice(0, 7)}</code></span>
-                        <span className={styles.shaDivider}>·</span>
-                        <span>Base: <code>{round.baseSha.slice(0, 7)}</code></span>
-                      </span>
-                    </div>
+                      <div className={styles.roundMetaGrid}>
+                        <div className={styles.metaCell}>
+                          <span className={styles.cellLabel}>Active Stack Revision:</span>
+                          <strong className={styles.cellValue}>
+                            {round.activeStackTitle ?? 'No active stack revision'}
+                          </strong>
+                        </div>
 
-                    <div className={styles.roundCardActions}>
-                      <Link href={roundStackHref} className={styles.linkNoUnderline}>
-                        <Button size="small" variant={isCurrent ? 'primary' : 'default'}>
-                          Open round
-                        </Button>
-                      </Link>
-                    </div>
-                  </div>
+                        <div className={styles.metaCell}>
+                          <span className={styles.cellLabel}>Changed Review Units:</span>
+                          <div className={styles.unitDeltaGroup}>
+                            {round.addedUnits > 0 ? (
+                              <span className={styles.unitAdded}>{`+${round.addedUnits} added`}</span>
+                            ) : null}
+                            {round.changedUnits > 0 ? (
+                              <span className={styles.unitChanged}>{`${round.changedUnits} changed`}</span>
+                            ) : null}
+                            {round.unchangedUnits > 0 ? (
+                              <span className={styles.unitUnchanged}>{`${round.unchangedUnits} unchanged`}</span>
+                            ) : null}
+                            {round.addedUnits === 0 && round.changedUnits === 0 && round.unchangedUnits === 0 ? (
+                              <span className={styles.unitNone}>None</span>
+                            ) : null}
+                          </div>
+                        </div>
 
-                  <p id={`round-title-${round.id}`} className={styles.commitMessage}>
-                    {round.commitMessage}
-                  </p>
-
-                  {/* Stale round explanation if applicable */}
-                  {round.staleReason ? (
-                    <div className={styles.staleNoticeBox} role="alert">
-                      <AlertFillIcon size={16} className={styles.warningIcon} />
-                      <div>
-                        <strong>Review Stack stale:</strong> {round.staleReason}
-                      </div>
-                    </div>
-                  ) : null}
-
-                  <div className={styles.roundMetaGrid}>
-                    <div className={styles.metaCell}>
-                      <span className={styles.cellLabel}>Active Stack Revision:</span>
-                      <strong className={styles.cellValue}>
-                        {round.activeStackTitle ?? 'No active stack revision'}
-                      </strong>
-                      <span className={styles.cellSub}>
-                        {round.activeStackGenerator ?? 'Awaiting generator task'}
-                      </span>
-                    </div>
-
-                    <div className={styles.metaCell}>
-                      <span className={styles.cellLabel}>Changed Review Units:</span>
-                      <div className={styles.unitDeltaGroup}>
-                        {round.addedUnits > 0 ? (
-                          <span className={styles.unitAdded}>{`+${round.addedUnits} added`}</span>
-                        ) : null}
-                        {round.changedUnits > 0 ? (
-                          <span className={styles.unitChanged}>{`${round.changedUnits} changed`}</span>
-                        ) : null}
-                        {round.unchangedUnits > 0 ? (
-                          <span className={styles.unitUnchanged}>{`${round.unchangedUnits} unchanged`}</span>
-                        ) : null}
-                        {round.addedUnits === 0 && round.changedUnits === 0 && round.unchangedUnits === 0 ? (
-                          <span className={styles.unitNone}>None</span>
-                        ) : null}
-                      </div>
-                    </div>
-
-                    <div className={styles.metaCell}>
-                      <span className={styles.cellLabel}>Senior / Agent Progress:</span>
-                      <div className={styles.roundProgressMeters}>
-                        <span>Senior: <strong>{`${round.seniorApproved}/${round.seniorTotal}`}</strong></span>
-                        <span className={styles.dotDivider}>·</span>
-                        <span>Agent: <strong>{`${round.agentChecked}/${round.agentTotal}`}</strong></span>
-                        {round.openDirectionsCount > 0 ? (
-                          <>
+                        <div className={styles.metaCell}>
+                          <span className={styles.cellLabel}>Senior / Agent Progress:</span>
+                          <div className={styles.roundProgressMeters}>
+                            <span>Senior: <strong>{`${round.seniorApproved}/${round.seniorTotal}`}</strong></span>
                             <span className={styles.dotDivider}>·</span>
-                            <span className={styles.directionsSpan}>
-                              <CommentDiscussionIcon size={12} /> {`${round.openDirectionsCount} ${round.openDirectionsCount === 1 ? 'direction' : 'directions'}`}
-                            </span>
-                          </>
-                        ) : null}
+                            <span>Agent: <strong>{`${round.agentChecked}/${round.agentTotal}`}</strong></span>
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  </div>
-
-                  <div className={styles.roundFooterLinks}>
-                    <Link
-                      href={`${prBase}/rounds/${round.headSha}/original`}
-                      className={styles.roundSubLink}
-                    >
-                      {`Original diff at ${round.headSha.slice(0, 7)}`}
-                    </Link>
-                    <span className={styles.footerDivider}>·</span>
-                    <Link
-                      href={`${prBase}/rounds/${round.headSha}/compare`}
-                      className={styles.roundSubLink}
-                    >
-                      Compare with adjacent rounds
-                    </Link>
-                  </div>
-                </article>
-              )
-            })}
-          </div>
+                    </article>
+                  )
+                })}
+              </div>
+            </div>
+          </details>
 
           <details className={styles.advancedRevisionsWrapper}>
             <summary className={styles.advancedRevisionsSummary}>

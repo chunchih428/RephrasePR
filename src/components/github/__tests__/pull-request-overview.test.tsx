@@ -36,7 +36,7 @@ vi.mock('@primer/react', () => {
 })
 
 import {PullRequestOverview} from '../pull-request-overview'
-import {pr184Overview, staleRoundOverviewFixture} from '@/fixtures/github/fixtures'
+import {pr184Overview, pr700Overview, staleRoundOverviewFixture} from '@/fixtures/github/fixtures'
 
 describe('PullRequestOverview component', () => {
   it('renders summary row and context bar with Base/Head SHA identity', () => {
@@ -149,6 +149,56 @@ describe('PullRequestOverview component', () => {
     expect(html).toContain('Original Diff')
   })
 
+  it('renders tabbed Original SHA view with collapsible Review Directions and Rephrased Commits', () => {
+    const html = renderToString(
+      <PullRequestOverview
+        owner="octo-labs"
+        repo="checkout-platform"
+        number="184"
+        data={pr184Overview}
+      />,
+    )
+
+    // Tree hierarchy
+    expect(html).toContain('Review Directions')
+    expect(html).toContain('Review provider token storage encryption and audit log masking')
+    expect(html).toContain('security-lead')
+    expect(html).toContain('Rephrased Commits (Review Stack)')
+    expect(html).toContain('Extract payment authorization boundary')
+    expect(html).toContain('[1/3]')
+    expect(html).toContain('+142')
+    expect(html).toContain('-85')
+    expect(html).toContain('Isolate direct third-party gateway interactions behind generic provider facade.')
+  })
+
+  it('renders GitHub-style fixed-height dropdown selector and revision stepper', () => {
+    const html = renderToString(
+      <PullRequestOverview
+        owner="octo-labs"
+        repo="checkout-platform"
+        number="184"
+        data={pr184Overview}
+      />,
+    )
+
+    // Stepper navigation buttons
+    expect(html).toContain('Prev')
+    expect(html).toContain('Next')
+
+    // Dropdown trigger showing round progress
+    expect(html).toContain('Round 3 of 3:')
+    expect(html).toContain('dropdownTriggerBtn')
+
+    // Dropdown menu panel and scroll list
+    expect(html).toContain('Review Rounds (3)')
+    expect(html).toContain('dropdownScrollList')
+    expect(html).toContain('固定高度捲動選單')
+
+    // Stepper commit timeline
+    expect(html).toContain('timelineStepper')
+    expect(html).toContain('timelineStepRow')
+  })
+
   it('renders stale round notice when PR head has moved', () => {
     const html = renderToString(
       <PullRequestOverview
@@ -207,5 +257,22 @@ describe('PullRequestOverview component', () => {
     expect(html).not.toContain('A call site differs from the representative flow')
     expect(html).not.toContain('round-c31d4a7')
     expect(html).not.toContain('stack-r4')
+  })
+
+  it('renders authentic onnxruntime-qnn PR #700 overview with real author and branch', () => {
+    const html = renderToString(
+      <PullRequestOverview
+        owner="onnxruntime"
+        repo="onnxruntime-qnn"
+        number="700"
+        data={pr700Overview}
+      />,
+    )
+
+    expect(html).toContain('Return ORT_DEVICE_RESET on SSR failures in QNN EP')
+    expect(html).toContain('kuanyul-qti')
+    expect(html).toContain('dev/kuanyul/ssr-phase2-ort-device-reset')
+    expect(html).toContain('0098523')
+    expect(html).toContain('Merged')
   })
 })

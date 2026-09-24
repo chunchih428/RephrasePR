@@ -297,3 +297,32 @@
 .attentionIcon {
   color: var(--fgColor-attention, #9a6700);
 }
+
+.clearMirroredPrHeaderButton {
+  color: var(--fgColor-muted, #59636e);
+  font-size: 12px;
+}
+
+.clearMirroredPrHeaderButton:hover {
+  color: var(--fgColor-danger, #cf222e);
+  background-color: var(--bgColor-danger-muted, #ffebe9);
+}
+
+.prRowActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 16px;
+  align-self: center;
+}
+
+.clearPrButton {
+  color: var(--fgColor-muted, #656d76);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.clearPrButton:hover {
+  color: var(--fgColor-danger, #cf222e);
+  background-color: var(--bgColor-danger-muted, #ffebe9);
+}

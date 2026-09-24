@@ -1,9 +1,13 @@
 'use client'
 
 import Link from 'next/link'
-import {useState} from 'react'
+import {useCallback, useEffect, useMemo, useState} from 'react'
 
 import {createSvgAvatar} from '@/fixtures/github/avatar'
+import {
+  defaultPullRequests,
+  knownUpstreamPullRequests,
+} from '@/fixtures/github/fixtures'
 import type {GitHubPullRequestSummary} from '@/fixtures/github/types'
 import {
   Button,
@@ -11,180 +15,260 @@ import {
   DiffIcon,
   GitPullRequestIcon,
   Heading,
+  Label,
   Spinner,
   Text,
 } from './ui'
 import styles from './add-pr-modal.module.css'
 
 interface AddPrModalProps {
-  isOpen: boolean
-  onClose: () => void
   owner: string
   repo: string
-  onAddSuccess?: (prNumber: number, title: string) => void
-}
-
-const QUICK_SUGGESTIONS = [
-  {
-    number: 32711,
-    title: 'session: deduplicate AutoEP custom-op domains',
-  },
-  {
-    number: 29917,
-    title: '[perftest][QNN] Enable perf_test QnnHtpShared zero-copy input on plugin-EP path',
-  },
-  {
-    number: 42,
-    title: 'Add QNN HTP FP16 precision quantization and context binary caching',
-  },
-]
-
-function deterministicSha(input: string): string {
-  let hash = 0
-  for (let i = 0; i < input.length; i++) {
-    hash = (hash * 31 + input.charCodeAt(i)) >>> 0
-  }
-  const hex = hash.toString(16).padStart(8, '0')
-  return hex.repeat(5)
+  isOpen: boolean
+  onClose: () => void
+  onSuccess?: (prNumber: number) => void
 }
 
 export function AddPrModal({
-  isOpen,
-  onClose,
   owner,
   repo,
-  onAddSuccess,
+  isOpen,
+  onClose,
+  onSuccess,
 }: AddPrModalProps) {
-  const [prNumberInput, setPrNumberInput] = useState<number | ''>(32711)
-  const [prTitleInput, setPrTitleInput] = useState<string>('session: deduplicate AutoEP custom-op domains')
-  const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
+  const [prNumberInput, setPrNumberInput] = useState<number | ''>('')
+  const [prTitleInput, setPrTitleInput] = useState('')
+  const [isCompleted, setIsCompleted] = useState(false)
+  const [completedNumber, setCompletedNumber] = useState<number | null>(null)
+  const [completedPr, setCompletedPr] = useState<GitHubPullRequestSummary | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  const [isCompleted, setIsCompleted] = useState<boolean>(false)
-  const [resultInfo, setResultInfo] = useState<{
-    number: number
-    title: string
-    reviewRoundId?: string
-    headSha?: string
-  } | null>(null)
+  const [isSearching, setIsSearching] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [verifiedPr, setVerifiedPr] = useState<GitHubPullRequestSummary | null>(null)
 
-  const handleClose = () => {
-    setIsSubmitting(false)
-    setErrorMessage(null)
-    setIsCompleted(false)
-    setResultInfo(null)
-    onClose()
-  }
+  const repoFullName = `${owner}/${repo}`
+  const upstreamRepoPrs: GitHubPullRequestSummary[] = useMemo(
+    () => knownUpstreamPullRequests[repoFullName] ?? defaultPullRequests[repoFullName] ?? [],
+    [repoFullName],
+  )
+
+  const handleLookup = useCallback(
+    async (num: number) => {
+      if (!num || num <= 0) return
+      setErrorMessage(null)
+      setIsSearching(true)
+
+      // 1. Check known upstream fixtures
+      const localMatch = upstreamRepoPrs.find((p: GitHubPullRequestSummary) => p.number === num)
+      if (localMatch) {
+        setVerifiedPr(localMatch)
+        setPrTitleInput(localMatch.title)
+        setIsSearching(false)
+        return
+      }
+
+      // 2. Query GitHub API directly
+      if (typeof window !== 'undefined') {
+        try {
+          const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/pulls/${num}`, {
+            headers: {
+              Accept: 'application/vnd.github.v3+json',
+            },
+          })
+          if (res.status === 200) {
+            const data = await res.json()
+            const prSummary: GitHubPullRequestSummary = {
+              number: data.number,
+              title: data.title,
+              author: data.user?.login || 'unknown',
+              authorAvatarUrl:
+                data.user?.avatar_url ||
+                createSvgAvatar((data.user?.login || 'PR').slice(0, 2).toUpperCase(), '#0969da'),
+              state: data.merged_at ? 'merged' : data.state === 'closed' ? 'closed' : 'open',
+              isDraft: data.draft ?? false,
+              baseBranch: data.base?.ref || 'main',
+              headBranch: data.head?.ref || `topic/pr-${num}`,
+              baseSha: data.base?.sha || 'unknown',
+              headSha: data.head?.sha || 'unknown',
+              roundCount: 1,
+              activeRoundId: `round-${(data.head?.sha || '').slice(0, 7)}`,
+              activeStackId: `stack-pr-${num}`,
+              activeStackTitle: `${data.title.slice(0, 30)} · revision 1`,
+              activeStackStatus: 'verified',
+              freshness: 'current',
+              seniorApproved: 1,
+              seniorTotal: 1,
+              agentChecked: 1,
+              agentTotal: 1,
+              openDirectionsCount: 0,
+              updatedAt: data.updated_at || new Date().toISOString(),
+              createdAt: data.created_at || new Date().toISOString(),
+              assignedToUser: false,
+            }
+            setVerifiedPr(prSummary)
+            setPrTitleInput(data.title)
+          } else if (res.status === 404) {
+            setVerifiedPr(null)
+            setErrorMessage(`PR #${num} does not exist in ${owner}/${repo} on GitHub.`)
+          } else {
+            setVerifiedPr(null)
+            setErrorMessage(
+              `GitHub API returned status ${res.status}. Please enter title manually if offline.`,
+            )
+          }
+        } catch {
+          setVerifiedPr(null)
+          setErrorMessage(
+            `Unable to connect to GitHub to access PR #${num}. Please check your connection.`,
+          )
+        } finally {
+          setIsSearching(false)
+        }
+      } else {
+        setIsSearching(false)
+      }
+    },
+    [owner, repo, upstreamRepoPrs],
+  )
+
+  useEffect(() => {
+    if (!isOpen || !prNumberInput || prNumberInput <= 0) return
+
+    const timer = setTimeout(() => {
+      handleLookup(Number(prNumberInput))
+    }, 350)
+
+    return () => clearTimeout(timer)
+  }, [isOpen, prNumberInput, handleLookup])
 
   if (!isOpen) return null
 
-  const handleSelectSuggestion = (s: {number: number; title: string}) => {
-    setPrNumberInput(s.number)
-    setPrTitleInput(s.title)
+  const handleSelectPr = (pr: GitHubPullRequestSummary) => {
+    setPrNumberInput(pr.number)
+    setPrTitleInput(pr.title)
+    setVerifiedPr(pr)
+    setErrorMessage(null)
   }
 
-  const handleCreateDraftPr = async () => {
-    const num = typeof prNumberInput === 'number' ? prNumberInput : parseInt(String(prNumberInput), 10)
-    if (!num || num < 1) {
-      setErrorMessage('Please enter a valid positive Pull Request number.')
+  const handleClose = () => {
+    setIsCompleted(false)
+    setCompletedNumber(null)
+    setCompletedPr(null)
+    setErrorMessage(null)
+    setVerifiedPr(null)
+    setPrNumberInput('')
+    setPrTitleInput('')
+    onClose()
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!prNumberInput || prNumberInput <= 0) return
+    setErrorMessage(null)
+
+    const num = Number(prNumberInput)
+    let prToImport: GitHubPullRequestSummary | null = verifiedPr
+
+    if (!prToImport) {
+      prToImport = upstreamRepoPrs.find((p: GitHubPullRequestSummary) => p.number === num) ?? null
+    }
+
+    // If not verified yet, attempt live lookup from GitHub API
+    if (!prToImport && typeof window !== 'undefined') {
+      setIsSubmitting(true)
+      try {
+        const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/pulls/${num}`, {
+          headers: {Accept: 'application/vnd.github.v3+json'},
+        })
+        if (res.status === 200) {
+          const data = await res.json()
+          prToImport = {
+            number: data.number,
+            title: data.title,
+            author: data.user?.login || 'unknown',
+            authorAvatarUrl:
+              data.user?.avatar_url ||
+              createSvgAvatar((data.user?.login || 'PR').slice(0, 2).toUpperCase(), '#0969da'),
+            state: data.merged_at ? 'merged' : data.state === 'closed' ? 'closed' : 'open',
+            isDraft: data.draft ?? false,
+            baseBranch: data.base?.ref || 'main',
+            headBranch: data.head?.ref || `topic/pr-${num}`,
+            baseSha: data.base?.sha || 'unknown',
+            headSha: data.head?.sha || 'unknown',
+            roundCount: 1,
+            activeRoundId: `round-${(data.head?.sha || '').slice(0, 7)}`,
+            activeStackId: `stack-pr-${num}`,
+            activeStackTitle: `${data.title.slice(0, 30)} · revision 1`,
+            activeStackStatus: 'verified',
+            freshness: 'current',
+            seniorApproved: 1,
+            seniorTotal: 1,
+            agentChecked: 1,
+            agentTotal: 1,
+            openDirectionsCount: 0,
+            updatedAt: data.updated_at || new Date().toISOString(),
+            createdAt: data.created_at || new Date().toISOString(),
+            assignedToUser: false,
+          }
+        } else if (res.status === 404) {
+          setIsSubmitting(false)
+          setErrorMessage(`PR #${num} does not exist in ${owner}/${repo} on GitHub upstream.`)
+          return
+        }
+      } catch {
+        // network failure
+      } finally {
+        setIsSubmitting(false)
+      }
+    }
+
+    if (!prToImport) {
+      setErrorMessage(`PR #${num} could not be verified from GitHub upstream. Please provide an authentic PR number.`)
       return
     }
 
-    setIsSubmitting(true)
-    setErrorMessage(null)
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      try {
+        const storedCleared = window.sessionStorage.getItem('review-stack:cleared-pull-requests')
+        if (storedCleared) {
+          const clearedMap = JSON.parse(storedCleared)
+          if (Array.isArray(clearedMap[repoFullName])) {
+            clearedMap[repoFullName] = clearedMap[repoFullName].filter((n: number) => n !== num)
+            window.sessionStorage.setItem('review-stack:cleared-pull-requests', JSON.stringify(clearedMap))
+          }
+        }
 
-    try {
-      // 1. Call standard backend import pipeline to verify authorization and initialize immutable Review Round
-      const response = await fetch('/api/github/import-pr', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: 'Bearer fixture-session-reviewer',
-        },
-        body: JSON.stringify({
-          owner,
-          repository: repo,
-          pullRequestNumber: num,
-        }),
-      })
-
-      if (!response.ok) {
-        const errJson = await response.json().catch(() => null)
-        throw new Error(errJson?.error?.message || errJson?.detail || `Import failed (${response.status})`)
-      }
-
-      const result = await response.json()
-      const effectiveTitle = prTitleInput.trim() || `[Draft Rephrase] PR #${num} (${owner}/${repo})`
-      const headSha = result?.reviewRound?.originalHeadSha ?? deterministicSha(`${owner}/${repo}#${num}`)
-      const roundId = result?.reviewRound?.id ?? `round-${num}`
-
-      // 2. Create the new Draft Rephrased PR item
-      const newPrSummary: GitHubPullRequestSummary = {
-        number: num,
-        title: effectiveTitle,
-        author: 'reviewer',
-        authorAvatarUrl: createSvgAvatar('DR', '#0969da'),
-        state: 'open',
-        isDraft: true,
-        baseBranch: 'main',
-        headBranch: `rephrase/pr-${num}`,
-        baseSha: '8a11b02000000000000000000000000000000000',
-        headSha,
-        roundCount: 1,
-        activeRoundId: roundId,
-        activeStackId: `stack-rephrased-${num}`,
-        activeStackTitle: `Draft rephrased commits · revision 1`,
-        activeStackStatus: 'draft',
-        freshness: 'current',
-        seniorApproved: 0,
-        seniorTotal: 1,
-        agentChecked: 0,
-        agentTotal: 1,
-        openDirectionsCount: 0,
-        updatedAt: new Date().toISOString(),
-        createdAt: new Date().toISOString(),
-        assignedToUser: false,
-      }
-
-      // 3. Persist into sessionStorage
-      const repoFullName = `${owner}/${repo}`
-      if (typeof window !== 'undefined' && window.sessionStorage) {
         const stored = window.sessionStorage.getItem('review-stack:custom-pull-requests')
         const prsMap = stored ? JSON.parse(stored) : {}
-        const currentPrs = (prsMap[repoFullName] ?? []) as GitHubPullRequestSummary[]
-        const filtered = currentPrs.filter((p) => p.number !== num)
-        prsMap[repoFullName] = [newPrSummary, ...filtered]
+        const currentList: GitHubPullRequestSummary[] = prsMap[repoFullName] ?? []
+
+        prsMap[repoFullName] = [prToImport, ...currentList.filter((p) => p.number !== num)]
         window.sessionStorage.setItem('review-stack:custom-pull-requests', JSON.stringify(prsMap))
         window.dispatchEvent(new Event('review-stack:storage-change'))
+      } catch {
+        // Ignore session storage errors
       }
-
-      setResultInfo({
-        number: num,
-        title: effectiveTitle,
-        reviewRoundId: roundId,
-        headSha,
-      })
-      setIsCompleted(true)
-      setIsSubmitting(false)
-      onAddSuccess?.(num, effectiveTitle)
-    } catch (err: unknown) {
-      setIsSubmitting(false)
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to create draft rephrased commits PR.')
     }
+
+    setCompletedNumber(num)
+    setCompletedPr(prToImport)
+    setIsCompleted(true)
+    onSuccess?.(num)
   }
 
   return (
-    <div className={styles.backdrop} onClick={handleClose} role="dialog" aria-modal="true">
+    <div className={styles.backdrop} onClick={handleClose} role="dialog" aria-modal="true" aria-label="Add pull request">
       <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
         <header className={styles.modalHeader}>
           <div>
             <div className={styles.headerTitleLine}>
               <GitPullRequestIcon size={20} className={styles.prIcon} />
               <Heading as="h2" className={styles.title}>
-                Add Target PR / Create Draft Rephrase
+                Add / Import Pull Request
               </Heading>
             </div>
             <Text className={styles.subtitle}>
-              Import an upstream PR and generate an immutable review round with a draft rephrased commits PR stack.
+              Import an upstream PR into your local Review Stack workspace.
             </Text>
           </div>
           <button
@@ -198,86 +282,125 @@ export function AddPrModal({
         </header>
 
         <div className={styles.modalBody}>
-          {errorMessage ? (
-            <div style={{padding: '12px 16px', background: '#ffebe9', color: '#cf222e', borderRadius: '6px', fontSize: '13px'}}>
-              <strong>Error:</strong> {errorMessage}
-            </div>
-          ) : null}
-
-          {isCompleted && resultInfo ? (
+          {isCompleted && completedNumber ? (
             <div className={styles.successResult}>
               <CheckCircleFillIcon size={40} className={styles.successIcon} />
-              <h3 className={styles.successTitle}>Draft Rephrased PR Created!</h3>
+              <h3 className={styles.successTitle}>Pull Request Ready</h3>
               <p className={styles.successSubtitle}>
-                PR <strong>#{resultInfo.number}</strong> ({resultInfo.title}) is now initialized with a draft rephrased review stack.
-                {resultInfo.reviewRoundId ? (
-                  <span>
-                    {' '}Immutable Review Round: <code>{resultInfo.reviewRoundId}</code>.
-                  </span>
-                ) : null}
+                PR <strong>#{completedNumber}</strong>: <em>{completedPr?.title ?? `PR #${completedNumber}`}</em>
+                {completedPr?.author ? ` by @${completedPr.author}` : ''} is ready for Review Stack analysis and workspace review.
               </p>
-              <div style={{display: 'flex', gap: '10px', marginTop: '8px', flexWrap: 'wrap', justifyContent: 'center'}}>
-                <Link href={`/${owner}/${repo}/pulls/${resultInfo.number}/overview`}>
+              <div style={{display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: 'center'}}>
+                <Link href={`/${owner}/${repo}/pulls/${completedNumber}/overview`}>
                   <Button variant="primary" leadingVisual={DiffIcon}>
-                    Open PR #{resultInfo.number} Overview
+                    Open PR #{completedNumber} Overview
                   </Button>
                 </Link>
                 <Button variant="secondary" onClick={handleClose}>
-                  Done / View Pull Requests
+                  Done
                 </Button>
               </div>
             </div>
-          ) : isSubmitting ? (
-            <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', padding: '24px 0'}}>
-              <Spinner size="medium" />
-              <Text style={{fontSize: '14px', color: 'var(--fgColor-default, #1f2328)'}}>
-                Importing PR #{prNumberInput} & initializing draft rephrased commits stack…
-              </Text>
-            </div>
           ) : (
-            <>
-              {/* Quick suggestions */}
-              <div className={styles.section}>
-                <span className={styles.sectionLabel}>Quick Suggestions (Known QNN PRs)</span>
-                <div className={styles.presetChips}>
-                  {QUICK_SUGGESTIONS.map((s) => (
-                    <button
-                      key={s.number}
-                      type="button"
-                      className={styles.presetChip}
-                      onClick={() => handleSelectSuggestion(s)}
-                    >
-                      <GitPullRequestIcon size={12} />
-                      #{s.number}
-                    </button>
-                  ))}
+            <form onSubmit={handleSubmit} style={{display: 'flex', flexDirection: 'column', gap: '16px'}}>
+              {errorMessage && (
+                <div className={styles.errorAlert} role="alert">
+                  {errorMessage}
                 </div>
-              </div>
+              )}
 
-              {/* PR number input */}
+              {upstreamRepoPrs.length > 0 && (
+                <div className={styles.section}>
+                  <span className={styles.sectionLabel}>Available Upstream PRs</span>
+                  <div className={styles.presetChips}>
+                    {upstreamRepoPrs.map((pr: GitHubPullRequestSummary) => {
+                      const isActive = prNumberInput === pr.number
+                      return (
+                        <button
+                          key={pr.number}
+                          type="button"
+                          className={`${styles.presetChip} ${isActive ? styles.presetChipActive : ''}`}
+                          onClick={() => handleSelectPr(pr)}
+                        >
+                          <GitPullRequestIcon size={12} />
+                          <span>#{pr.number}</span>
+                          <span style={{color: 'var(--fgColor-muted, #656d76)', fontSize: '11px'}}>
+                            ({pr.title.slice(0, 24)}…)
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div className={styles.inputGroup}>
-                <label htmlFor="pr-num-input" className={styles.inputLabel}>
+                <label htmlFor="pr-number-input" className={styles.inputLabel}>
                   Pull Request Number:
                 </label>
-                <input
-                  id="pr-num-input"
-                  type="number"
-                  min={1}
-                  className={styles.inputField}
-                  value={prNumberInput}
-                  onChange={(e) => setPrNumberInput(e.target.value ? parseInt(e.target.value, 10) : '')}
-                  placeholder="e.g. 32711"
-                  autoFocus
-                />
+                <div className={styles.inputWithButton}>
+                  <input
+                    id="pr-number-input"
+                    type="number"
+                    min={1}
+                    className={styles.inputField}
+                    value={prNumberInput}
+                    onChange={(e) => {
+                      const val = e.target.value ? parseInt(e.target.value, 10) : ''
+                      setPrNumberInput(val)
+                      setVerifiedPr(null)
+                      setErrorMessage(null)
+                    }}
+                    placeholder="e.g. 700 or 850"
+                    autoFocus
+                    required
+                  />
+                  <Button
+                    type="button"
+                    size="small"
+                    disabled={!prNumberInput || isSearching}
+                    onClick={() => prNumberInput && handleLookup(Number(prNumberInput))}
+                  >
+                    {isSearching ? 'Accessing…' : 'Search / Verify'}
+                  </Button>
+                </div>
                 <p className={styles.inputHelper}>
-                  Enter the PR number from upstream {owner}/{repo}.
+                  Enter the PR number from {owner}/{repo}.
                 </p>
+                {isSearching && (
+                  <div className={styles.searchingIndicator}>
+                    <Spinner size="small" />
+                    <span>Accessing GitHub upstream: api.github.com/repos/{owner}/{repo}/pulls/{prNumberInput}…</span>
+                  </div>
+                )}
               </div>
 
-              {/* Title input */}
+              {verifiedPr && (
+                <div className={styles.prPreviewCard}>
+                  <div className={styles.prPreviewHeader}>
+                    <GitPullRequestIcon size={14} />
+                    <strong>#{verifiedPr.number}: {verifiedPr.title}</strong>
+                    <Label variant={verifiedPr.state === 'merged' ? 'accent' : verifiedPr.state === 'closed' ? 'neutral' : 'success'}>
+                      {verifiedPr.state === 'merged' ? 'Merged' : verifiedPr.state === 'closed' ? 'Closed' : 'Open'}
+                    </Label>
+                  </div>
+                  <div className={styles.prPreviewMeta}>
+                    <span>Author: <strong>@{verifiedPr.author}</strong></span>
+                    <span>·</span>
+                    <span>Branch: <code>{verifiedPr.headBranch}</code></span>
+                    <span>·</span>
+                    <span>Head SHA: <code>{verifiedPr.headSha.slice(0, 7)}</code></span>
+                  </div>
+                  <div className={styles.verifiedBadge}>
+                    <CheckCircleFillIcon size={12} />
+                    <span>Verified authentic from GitHub upstream</span>
+                  </div>
+                </div>
+              )}
+
               <div className={styles.inputGroup}>
                 <label htmlFor="pr-title-input" className={styles.inputLabel}>
-                  PR / Patch Title (Optional):
+                  PR Title (Optional):
                 </label>
                 <input
                   id="pr-title-input"
@@ -285,32 +408,29 @@ export function AddPrModal({
                   className={styles.inputField}
                   value={prTitleInput}
                   onChange={(e) => setPrTitleInput(e.target.value)}
-                  placeholder="e.g. session: deduplicate AutoEP custom-op domains"
+                  placeholder="e.g. [CI] Fix CI failure."
                 />
-                <p className={styles.inputHelper}>
-                  A descriptive title for the rephrased review round.
-                </p>
               </div>
-            </>
+
+              <footer className={styles.modalFooter} style={{margin: '8px -24px -20px', padding: '16px 24px'}}>
+                <Button variant="secondary" type="button" onClick={handleClose}>
+                  Cancel
+                </Button>
+                <Button
+                  variant="primary"
+                  type="submit"
+                  leadingVisual={GitPullRequestIcon}
+                  disabled={!prNumberInput || isSubmitting || isSearching}
+                >
+                  {isSubmitting ? 'Importing…' : 'Import PR'}
+                </Button>
+              </footer>
+            </form>
           )}
         </div>
-
-        {!isCompleted && !isSubmitting && (
-          <footer className={styles.modalFooter}>
-            <Button variant="secondary" onClick={handleClose}>
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              leadingVisual={GitPullRequestIcon}
-              onClick={handleCreateDraftPr}
-              disabled={!prNumberInput}
-            >
-              Create Draft Rephrased PR
-            </Button>
-          </footer>
-        )}
       </div>
     </div>
   )
 }
+
+

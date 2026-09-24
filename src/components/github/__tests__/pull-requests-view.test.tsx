@@ -115,8 +115,12 @@ describe('PullRequestsView component', () => {
     expect(html).not.toContain('#32266')
     expect(html).not.toContain('#31638')
 
-    // No Add PR button
-    expect(html).not.toContain('Add PR')
+    // Add PR button exists
+    expect(html).toContain('Add PR')
+
+    // One-click clear mirrored PR buttons exist in banner and rows
+    expect(html).toContain('Clear mirrored PR #42')
+    expect(html).toContain('Clear mirrored PR')
 
     // No assigned to you card/badge
     expect(html).not.toContain('Assigned to you')
