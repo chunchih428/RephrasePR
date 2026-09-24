@@ -839,7 +839,7 @@ export function getPullRequestOverviewData(
             id: 'att-sdk-stale',
             kind: 'stale-round',
             title: 'Previous Review Stack is stale',
-            description: 'The current Head SHA e931a04 has no Active Stack. The verified stack for c4190fa remains available only in that historical Review Round.',
+            description: 'The current Head SHA e931a04 has no Review Stack. The verified stack for c4190fa remains available only when that SHA is selected.',
             severity: 'high',
             targetSha: 'e931a04',
             actionLabel: 'Regenerate Review Stack',

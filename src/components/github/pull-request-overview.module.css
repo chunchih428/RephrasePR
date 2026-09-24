@@ -197,33 +197,6 @@
   letter-spacing: 0.05em;
 }
 
-.metricValueSha {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.metricValueSha code {
-  background-color: var(--bgColor-muted, #f6f8fa);
-  border: 1px solid var(--borderColor-muted, #d8dee4);
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-
-.commitIcon {
-  color: var(--fgColor-muted, #59636e);
-}
-
-.metricValue {
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: var(--fgColor-default, #1f2328);
-}
-
 .metricGenerator {
   font-size: 14px;
   font-weight: 600;
@@ -281,271 +254,8 @@
   gap: 18px;
 }
 
-.sectionHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.sectionTitle {
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--fgColor-default, #1f2328);
-  margin: 0 0 4px 0;
-}
-
-.sectionSubtitle {
-  font-size: 13px;
-  color: var(--fgColor-muted, #59636e);
-  margin: 0;
-}
-
-.timelineList {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.roundCard {
-  background-color: var(--bgColor-default, #ffffff);
-  border: 1px solid var(--borderColor-default, #d0d7de);
-  border-radius: 12px;
-  padding: 22px;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.02);
-}
-
-/* Distinct visual semantics for Current vs Historical vs Stale */
-.currentRoundCard {
-  border-left: 4px solid var(--fgColor-success, #1a7f37);
-  box-shadow: 0 4px 16px rgba(26, 127, 55, 0.08);
-}
-
-.currentRoundCard:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 8px 24px rgba(26, 127, 55, 0.12);
-}
-
-.historicalRoundCard {
-  border-left: 4px solid var(--borderColor-emphasis, #8c959f);
-  background-color: rgba(248, 249, 250, 0.7);
-}
-
-.staleRoundCard {
-  border-left: 4px solid var(--fgColor-attention, #9a6700);
-  background-color: rgba(255, 253, 245, 0.9);
-}
-
-.roundCardHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 14px;
-  flex-wrap: wrap;
-}
-
-.roundTitleGroup {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.roundSequenceBadge {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--fgColor-default, #1f2328);
-}
-
-.freshnessLabel {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.roundShaIdentity {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--fgColor-muted, #59636e);
-}
-
-.roundShaIdentity code {
-  background-color: var(--bgColor-muted, #f6f8fa);
-  border: 1px solid var(--borderColor-muted, #d8dee4);
-  padding: 1px 6px;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--fgColor-default, #1f2328);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-}
-
-.shaDivider {
-  color: var(--borderColor-muted, #d8dee4);
-}
-
-.roundCardActions {
-  display: flex;
-  align-items: center;
-}
-
 .linkNoUnderline {
   text-decoration: none;
-}
-
-.commitMessage {
-  font-size: 14px;
-  color: var(--fgColor-default, #1f2328);
-  margin: 0 0 16px 0;
-  line-height: 1.5;
-  font-weight: 500;
-}
-
-.staleNoticeBox {
-  background-color: rgba(255, 248, 197, 0.8);
-  border: 1px solid rgba(212, 167, 44, 0.4);
-  border-radius: 8px;
-  padding: 10px 14px;
-  margin-bottom: 16px;
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  font-size: 13px;
-  color: var(--fgColor-attention, #9a6700);
-}
-
-.warningIcon {
-  color: var(--fgColor-attention, #9a6700);
-  margin-top: 2px;
-  flex-shrink: 0;
-}
-
-.roundMetaGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 16px;
-  padding: 14px 18px;
-  background-color: var(--bgColor-muted, #f6f8fa);
-  border: 1px solid var(--borderColor-muted, #e8ecf0);
-  border-radius: 10px;
-  margin-bottom: 14px;
-}
-
-.metaCell {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.cellLabel {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--fgColor-muted, #59636e);
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.cellValue {
-  font-size: 13px;
-  color: var(--fgColor-default, #1f2328);
-  font-weight: 500;
-}
-
-.cellSub {
-  font-size: 11px;
-  color: var(--fgColor-muted, #59636e);
-}
-
-/* Hugging Face style modern metric pills */
-.unitDeltaGroup {
-  display: flex;
-  gap: 6px;
-  font-size: 11px;
-  flex-wrap: wrap;
-}
-
-.unitAdded {
-  background-color: rgba(26, 127, 55, 0.1);
-  color: var(--fgColor-success, #1a7f37);
-  border: 1px solid rgba(26, 127, 55, 0.2);
-  border-radius: 9999px;
-  padding: 2px 8px;
-  font-weight: 600;
-}
-
-.unitChanged {
-  background-color: rgba(9, 105, 218, 0.08);
-  color: var(--fgColor-accent, #0969da);
-  border: 1px solid rgba(9, 105, 218, 0.2);
-  border-radius: 9999px;
-  padding: 2px 8px;
-  font-weight: 600;
-}
-
-.unitUnchanged {
-  background-color: rgba(100, 116, 139, 0.08);
-  color: var(--fgColor-muted, #59636e);
-  border-radius: 9999px;
-  padding: 2px 8px;
-  font-weight: 500;
-}
-
-.unitNone {
-  color: var(--fgColor-muted, #59636e);
-  font-style: italic;
-}
-
-.roundProgressMeters {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--fgColor-muted, #59636e);
-  flex-wrap: wrap;
-}
-
-.roundProgressMeters strong {
-  color: var(--fgColor-default, #1f2328);
-  font-weight: 600;
-}
-
-.dotDivider {
-  color: var(--borderColor-muted, #d8dee4);
-}
-
-.directionsSpan {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--fgColor-attention, #9a6700);
-  font-weight: 600;
-}
-
-.roundFooterLinks {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-}
-
-.roundSubLink {
-  color: var(--fgColor-accent, #0969da);
-  text-decoration: none;
-  font-weight: 500;
-}
-
-.roundSubLink:hover {
-  text-decoration: underline;
-}
-
-.footerDivider {
-  color: var(--borderColor-muted, #d8dee4);
 }
 
 .sideColumn {
@@ -849,10 +559,45 @@
   gap: 8px;
 }
 
+.reviewStackCard,
+.headUpdateCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 20px;
+  background-color: var(--bgColor-default, #ffffff);
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 10px;
+}
+
+.reviewStackCard {
+  margin-bottom: 16px;
+  border-left: 4px solid var(--borderColor-success-emphasis, #1a7f37);
+}
+
+.reviewStackTitle,
+.headUpdateTitle {
+  margin: 4px 0;
+  color: var(--fgColor-default, #1f2328);
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.reviewStackDescription,
+.headUpdateDescription {
+  display: block;
+  margin: 0;
+  color: var(--fgColor-muted, #59636e);
+  font-size: 13px;
+}
+
 @media (max-width: 760px) {
   .versionContextBar,
   .versionContextMeta,
-  .noActiveStackCard {
+  .noActiveStackCard,
+  .reviewStackCard,
+  .headUpdateCard {
     align-items: flex-start;
     flex-direction: column;
   }

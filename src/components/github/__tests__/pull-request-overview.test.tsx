@@ -43,7 +43,7 @@ import {
 } from '@/fixtures/github/fixtures'
 
 describe('PullRequestOverview component', () => {
-  it('renders summary row and context bar with Base/Head SHA identity', () => {
+  it('renders a SHA-focused context with only the core review workspaces', () => {
     const html = renderToString(
       <PullRequestOverview
         owner="octo-labs"
@@ -59,26 +59,27 @@ describe('PullRequestOverview component', () => {
     expect(html).toContain('maya-chen')
     expect(html).toContain('feature/payment-provider-boundary')
 
-    // Base and Head SHA identity
+    // The current Head remains visible without repeating Base SHA details.
     expect(html).toContain('Head')
     expect(html).toContain('c31d4a7')
-    expect(html).toContain('Base')
-    expect(html).toContain('ad982e1')
+    expect(html).not.toContain('Base <code>')
+    expect(html).not.toContain('ad982e1')
 
-    // Summary row metrics
-    expect(html).toContain('Review history summary')
-    expect(html).toContain('3') // 3 review rounds
+    // Summary is scoped to the selected SHA's single Review Stack.
+    expect(html).toContain('Review Stack summary')
     expect(html).toContain('Local Codex · gpt-5.6')
     expect(html).toContain('Senior review')
     expect(html).toContain('Agent checks')
+    expect(html).not.toContain('Selected Head SHA')
+    expect(html).not.toContain('Review Rounds')
 
-    // Navigation links
+    // Persistent navigation exposes only implemented core workspaces.
     expect(html).toContain('Overview')
     expect(html).toContain('Review Stack')
-    expect(html).toContain('Original Diff')
-    expect(html).toContain('Changes')
+    expect(html).toContain('PR Diff')
     expect(html).toContain('Directions')
-    expect(html).toContain('Staged PRs')
+    expect(html).not.toContain('Original Diff')
+    expect(html).not.toContain('Staged PRs')
 
     // Agent entry points stay read-only and separate from the SHA selector.
     expect(html).toContain('Generate stack with local agent')
@@ -86,7 +87,7 @@ describe('PullRequestOverview component', () => {
     expect(html).toContain('href="/agents"')
   })
 
-  it('renders all review rounds simultaneously with visual distinction between current and historical', () => {
+  it('keeps alternate SHAs in the version menu without a duplicate round history', () => {
     const html = renderToString(
       <PullRequestOverview
         owner="octo-labs"
@@ -96,28 +97,14 @@ describe('PullRequestOverview component', () => {
       />,
     )
 
-    // All rounds present
-    expect(html).toContain('Round 3')
-    expect(html).toContain('Round 2')
-    expect(html).toContain('Round 1')
-
-    // Distinct freshness markers
+    // All selectable SHAs remain available in one compact menu.
+    expect(html).toContain('c31d4a7')
+    expect(html).toContain('b27c910')
+    expect(html).toContain('a91f202')
     expect(html).toContain('Current')
-    expect(html).toContain('Historical')
-
-    // SHA identity on each round card
-    expect(html).toContain('Head: <code>c31d4a7</code>')
-    expect(html).toContain('Head: <code>b27c910</code>')
-    expect(html).toContain('Head: <code>a91f202</code>')
-    expect(html).toContain('Base: <code>ad982e1</code>')
-
-    // Unit deltas
-    expect(html).toContain('+1 added')
-    expect(html).toContain('3 changed')
-
-    // Visual distinction classes
-    expect(html).toContain('currentRoundCard')
-    expect(html).toContain('historicalRoundCard')
+    expect(html).not.toContain('Historical')
+    expect(html).not.toContain('Review Round History')
+    expect(html).not.toContain('Round 3')
   })
 
   it('renders the selected Head SHA as the URL-backed PR version context', () => {
@@ -161,13 +148,13 @@ describe('PullRequestOverview component', () => {
         selectedHeadSha="e931a04"
       />,
     )
-    expect(currentHtml).toContain('No Active Stack for e931a04')
+    expect(currentHtml).toContain('No Review Stack yet')
     expect(currentHtml).toContain('0/2')
     expect(currentHtml).toContain('/rounds/e931a04/directions')
     expect(currentHtml).toContain('Previous Review Stack is stale')
     expect(currentHtml).not.toContain('/rounds/e931a04/stack/stack-sdk-r1')
 
-    const historicalHtml = renderToString(
+    const priorShaHtml = renderToString(
       <PullRequestOverview
         owner="onnxruntime"
         repo="onnxruntime-qnn"
@@ -176,13 +163,14 @@ describe('PullRequestOverview component', () => {
         selectedHeadSha="c4190fa"
       />,
     )
-    expect(historicalHtml).toContain('/rounds/c4190fa/stack/stack-sdk-r1')
-    expect(historicalHtml).toContain('/rounds/c4190fa/original?stack=stack-sdk-r1')
-    expect(historicalHtml).toContain('/rounds/c4190fa/directions')
-    expect(historicalHtml).not.toContain('No Active Stack for c4190fa')
+    expect(priorShaHtml).toContain('/rounds/c4190fa/stack/stack-sdk-r1')
+    expect(priorShaHtml).toContain('/rounds/c4190fa/original?stack=stack-sdk-r1')
+    expect(priorShaHtml).toContain('/rounds/c4190fa/directions')
+    expect(priorShaHtml).toContain('Review Stack ready')
+    expect(priorShaHtml).not.toContain('Historical')
   })
 
-  it('renders stale round notice when PR head has moved', () => {
+  it('renders stale stack status in Overview when the PR head has moved', () => {
     const html = renderToString(
       <PullRequestOverview
         owner="octo-labs"
@@ -193,9 +181,9 @@ describe('PullRequestOverview component', () => {
     )
 
     expect(html).toContain('Stale')
-    expect(html).toContain('staleRoundCard')
-    expect(html).toContain('Review Stack stale')
+    expect(html).toContain('Review Stack is stale')
     expect(html).toContain('f491c01')
+    expect(html).not.toContain('Review Round History')
   })
 
   it('renders attention items with action buttons', () => {
