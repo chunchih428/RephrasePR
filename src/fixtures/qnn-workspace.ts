@@ -64,7 +64,7 @@ export const qnnWorkspace: PullRequestWorkspace = {
   ],
   activeStack: {
     id: 'stack-qnn-r4',
-    title: 'QNN HTP FP16 & Context Cache · revision 4',
+    title: 'QNN HTP FP16 & Context Cache',
     generator: 'Local Codex · gpt-5.6',
     createdAt: '2026-09-21T08:30:00.000Z',
     verifiedTree: true,
@@ -331,7 +331,7 @@ export const qnnPr29Workspace: PullRequestWorkspace = {
   ],
   activeStack: {
     id: 'stack-sdk-r1',
-    title: 'SDK 2.24 migration · revision 1',
+    title: 'SDK 2.24 migration',
     generator: 'Local Codex · gpt-5.6',
     createdAt: '2026-09-18T10:15:00.000Z',
     verifiedTree: true,

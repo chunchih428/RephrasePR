@@ -35,8 +35,9 @@ function withCommits(
 describe('ReviewWorkspace review routing', () => {
   it('defaults to Senior mode and includes high-risk and escalated low-level units', () => {
     const html = renderToString(<ReviewWorkspace workspace={fixtureWorkspace} />)
+      .replaceAll('<!-- -->', '')
 
-    expect(html).toContain('class="active">Senior</button>')
+    expect(html).toContain('aria-pressed="true">Senior')
     expect(html).toContain('Define the payment provider boundary')
     expect(html).toContain('Migrate remaining checkout call sites')
     expect(html).not.toContain('Regenerate payment API client')
@@ -67,5 +68,22 @@ describe('ReviewWorkspace review routing', () => {
     expect(html).not.toContain('Senior approve')
     expect(html).toContain('Local fixture preview: authenticated browser actions are not wired yet.')
     expect(html).toContain('disabled=""')
+  })
+
+  it('derives stack totals and generation date from workspace data', () => {
+    const files = fixtureWorkspace.activeStack.commits.flatMap((commit) => commit.files)
+    const uniqueFiles = new Set(files.map((file) => file.path)).size
+    const additions = files.reduce((total, file) => total + file.additions, 0)
+    const deletions = files.reduce((total, file) => total + file.deletions, 0)
+    const html = renderToString(<ReviewWorkspace workspace={fixtureWorkspace} />)
+      .replaceAll('<!-- -->', '')
+
+    expect(html).toContain(`${fixtureWorkspace.activeStack.commits.length} review units`)
+    expect(html).toContain(`${uniqueFiles} changed files`)
+    expect(html).toContain(`+${additions}`)
+    expect(html).toContain(`−${deletions}`)
+    expect(html).toContain(fixtureWorkspace.activeStack.createdAt.slice(0, 10))
+    expect(html).not.toContain('Revision 4')
+    expect(html).not.toContain('18 minutes ago')
   })
 })

@@ -2,30 +2,17 @@
 
 import {
   AlertFillIcon,
-  ArrowLeftIcon,
   CheckCircleFillIcon,
-  ChevronDownIcon,
-  CodeIcon,
   CommentDiscussionIcon,
-  FileCodeIcon,
   FileDiffIcon,
-  GitCommitIcon,
   KebabHorizontalIcon,
   PersonIcon,
   ShieldCheckIcon,
-  SidebarCollapseIcon,
-  SkipIcon,
 } from '@primer/octicons-react'
-import {
-  Button,
-  CounterLabel,
-  Heading,
-  IconButton,
-  Label,
-  ProgressBar,
-} from '@primer/react'
-import {useEffect, useMemo, useState} from 'react'
+import {Button, IconButton, Label, ProgressBar} from '@primer/react'
+import {useMemo, useState} from 'react'
 
+import {Octicon} from '@/components/octicon'
 import type {
   ChangedFile,
   PullRequestWorkspace,
@@ -34,13 +21,14 @@ import type {
   ReviewStatus,
 } from '@/domain/review-stack'
 import {getChangedLineCount, getReviewProgress} from '@/domain/review-stack'
-import {Octicon} from '@/components/octicon'
+
+import styles from './review-workspace.module.css'
 
 interface ReviewWorkspaceProps {
   workspace: PullRequestWorkspace
 }
 
-type QueueMode = 'all' | 'senior' | 'mine'
+type QueueMode = 'senior' | 'agent' | 'all'
 
 const statusCopy: Record<ReviewStatus, string> = {
   'senior-approved': 'Senior approved',
@@ -51,8 +39,8 @@ const statusCopy: Record<ReviewStatus, string> = {
 }
 
 const levelCopy: Record<ReviewLevel, string> = {
-  high: 'High',
-  low: 'Low',
+  high: 'High-level',
+  low: 'Low-level',
   uncertain: 'Uncertain',
 }
 
@@ -64,99 +52,16 @@ function levelVariant(level: ReviewLevel): 'danger' | 'accent' | 'attention' {
 
 function StatusIcon({status}: {status: ReviewStatus}) {
   if (status === 'senior-approved' || status === 'agent-checked') {
-    return <Octicon icon={CheckCircleFillIcon} className="success-icon" />
+    return <Octicon icon={CheckCircleFillIcon} className={styles.successIcon} />
   }
   if (status === 'agent-warning') {
-    return <Octicon icon={AlertFillIcon} className="warning-icon" />
+    return <Octicon icon={AlertFillIcon} className={styles.warningIcon} />
   }
-  return <span className="pending-dot" aria-hidden="true" />
-}
-
-function ReviewLevelBadge({level}: {level: ReviewLevel}) {
-  return <Label variant={levelVariant(level)}>{levelCopy[level]}</Label>
-}
-
-function ReframedCommitRow({
-  commit,
-  selected,
-  onSelect,
-}: {
-  commit: ReframedCommit
-  selected: boolean
-  onSelect: () => void
-}) {
-  return (
-    <button
-      type="button"
-      className={`commit-row${selected ? ' selected' : ''}`}
-      onClick={onSelect}
-      aria-pressed={selected}
-    >
-      <span className="commit-sequence">{commit.sequence}</span>
-      <span className="commit-content">
-        <span className="commit-title">{commit.title}</span>
-        <span className="commit-labels">
-          <ReviewLevelBadge level={commit.level} />
-          <span className={`risk-dot risk-${commit.risk}`} aria-hidden="true" />
-          <span>{commit.risk} risk</span>
-          <span>·</span>
-          <span>{commit.files.length} files</span>
-        </span>
-        <span className="commit-status">
-          <StatusIcon status={commit.status} />
-          {statusCopy[commit.status]}
-          {commit.hasDirection ? (
-            <span className="direction-mark" title="Has an open Review Direction">
-              <Octicon icon={CommentDiscussionIcon} /> 1
-            </span>
-          ) : null}
-        </span>
-      </span>
-    </button>
-  )
-}
-
-function FileTree({
-  files,
-  activePath,
-  onSelect,
-}: {
-  files: ChangedFile[]
-  activePath: string
-  onSelect: (path: string) => void
-}) {
-  return (
-    <div className="file-tree" aria-label="Changed files">
-      <div className="file-tree-heading">
-        <span>Files changed</span>
-        <CounterLabel>{files.length}</CounterLabel>
-      </div>
-      {files.map((file) => (
-        <button
-          type="button"
-          className={`file-row${file.path === activePath ? ' active' : ''}`}
-          key={file.path}
-          onClick={() => onSelect(file.path)}
-        >
-          <Octicon icon={FileCodeIcon} />
-          <span title={file.path}>{file.path}</span>
-          <span className="file-stats">
-            <span className="additions">+{file.additions}</span>{' '}
-            <span className="deletions">−{file.deletions}</span>
-          </span>
-        </button>
-      ))}
-    </div>
-  )
+  return <span className={styles.pendingDot} aria-hidden="true" />
 }
 
 function DiffViewer({file}: {file: ChangedFile}) {
   const [layout, setLayout] = useState<'unified' | 'split'>('unified')
-  const fallbackLines = [
-    {oldLine: 1, newLine: 1, kind: 'context' as const, content: '// Diff preview is available in Slice 1.'},
-    {oldLine: 2, newLine: 2, kind: 'context' as const, content: '// The fixture preserves file-level change totals for layout testing.'},
-  ]
-  const lines = file.lines.length > 0 ? file.lines : fallbackLines
 
   return (
     <section className="diff-card" aria-label={`Diff for ${file.path}`}>
@@ -174,6 +79,7 @@ function DiffViewer({file}: {file: ChangedFile}) {
             <button
               type="button"
               className={layout === 'unified' ? 'active' : ''}
+              aria-pressed={layout === 'unified'}
               onClick={() => setLayout('unified')}
             >
               Unified
@@ -181,322 +87,266 @@ function DiffViewer({file}: {file: ChangedFile}) {
             <button
               type="button"
               className={layout === 'split' ? 'active' : ''}
+              aria-pressed={layout === 'split'}
               onClick={() => setLayout('split')}
             >
               Split
             </button>
           </div>
-          <IconButton aria-label="Diff options" icon={KebabHorizontalIcon} size="small" variant="invisible" />
+          <IconButton
+            aria-label={`Options for ${file.path}`}
+            icon={KebabHorizontalIcon}
+            size="small"
+            variant="invisible"
+          />
         </div>
       </div>
-      <div className="hunk-header">@@ representative change @@</div>
-      {layout === 'unified' ? (
-        <div className="code-table" role="table" aria-label="Code changes">
-          {lines.map((line, index) => (
-            <div className={`code-line ${line.kind}`} role="row" key={`${index}-${line.content}`}>
-              <span className="line-number" role="cell">{line.oldLine ?? ''}</span>
-              <span className="line-number" role="cell">{line.newLine ?? ''}</span>
-              <span className="line-sign" aria-hidden="true">
-                {line.kind === 'addition' ? '+' : line.kind === 'deletion' ? '−' : ' '}
-              </span>
-              <code role="cell">{line.content || ' '}</code>
-            </div>
-          ))}
+
+      {file.lines.length === 0 ? (
+        <div className={styles.unavailableHunk}>
+          Diff hunk is not included in this local fixture. File totals come from the imported snapshot.
         </div>
       ) : (
-        <div className="code-split-table" role="table" aria-label="Code changes split view">
-          {lines.map((line, index) => (
-            <div className="code-split-row" role="row" key={`split-${index}-${line.content}`}>
-              <div
-                className={`code-split-cell left ${line.kind === 'deletion' ? 'deletion' : line.kind === 'addition' ? 'empty' : ''}`}
-              >
-                <span className="line-number">{line.oldLine ?? ''}</span>
-                <span className="line-sign">{line.kind === 'deletion' ? '−' : ' '}</span>
-                <code>{line.kind === 'deletion' || line.kind === 'context' ? line.content || ' ' : ' '}</code>
-              </div>
-              <div
-                className={`code-split-cell right ${line.kind === 'addition' ? 'addition' : line.kind === 'deletion' ? 'empty' : ''}`}
-              >
-                <span className="line-number">{line.newLine ?? ''}</span>
-                <span className="line-sign">{line.kind === 'addition' ? '+' : ' '}</span>
-                <code>{line.kind === 'addition' || line.kind === 'context' ? line.content || ' ' : ' '}</code>
-              </div>
+        <>
+          <div className="hunk-header">@@ review unit change @@</div>
+          {layout === 'unified' ? (
+            <div className="code-table" role="table" aria-label={`Code changes in ${file.path}`}>
+              {file.lines.map((line, index) => (
+                <div className={`code-line ${line.kind}`} role="row" key={`${index}-${line.content}`}>
+                  <span className="line-number" role="cell">{line.oldLine ?? ''}</span>
+                  <span className="line-number" role="cell">{line.newLine ?? ''}</span>
+                  <span className="line-sign" aria-hidden="true">
+                    {line.kind === 'addition' ? '+' : line.kind === 'deletion' ? '−' : ' '}
+                  </span>
+                  <code role="cell">{line.content || ' '}</code>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          ) : (
+            <div className="code-split-table" role="table" aria-label={`Code changes in ${file.path}`}>
+              {file.lines.map((line, index) => (
+                <div className="code-split-row" role="row" key={`split-${index}-${line.content}`}>
+                  <div
+                    className={`code-split-cell left ${line.kind === 'deletion' ? 'deletion' : line.kind === 'addition' ? 'empty' : ''}`}
+                  >
+                    <span className="line-number">{line.oldLine ?? ''}</span>
+                    <span className="line-sign">{line.kind === 'deletion' ? '−' : ' '}</span>
+                    <code>{line.kind !== 'addition' ? line.content || ' ' : ' '}</code>
+                  </div>
+                  <div
+                    className={`code-split-cell right ${line.kind === 'addition' ? 'addition' : line.kind === 'deletion' ? 'empty' : ''}`}
+                  >
+                    <span className="line-number">{line.newLine ?? ''}</span>
+                    <span className="line-sign">{line.kind === 'addition' ? '+' : ' '}</span>
+                    <code>{line.kind !== 'deletion' ? line.content || ' ' : ' '}</code>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
       )}
     </section>
   )
 }
 
-function ContextPanel({commit}: {commit: ReframedCommit}) {
-  const isAgentEscalation = commit.status === 'agent-warning'
-  const isHuman = commit.level !== 'low' || isAgentEscalation
+function ReviewAction({commit}: {commit: ReframedCommit}) {
+  if (commit.status === 'senior-approved') {
+    return <Button disabled leadingVisual={CheckCircleFillIcon}>View approval evidence</Button>
+  }
+  if (commit.status === 'agent-checked') {
+    return <Button disabled leadingVisual={ShieldCheckIcon}>View agent evidence</Button>
+  }
+  if (commit.status === 'needs-agent-check') {
+    return <Button disabled variant="primary" leadingVisual={ShieldCheckIcon}>Run agent check</Button>
+  }
+  return (
+    <Button
+      disabled
+      variant="primary"
+      leadingVisual={commit.status === 'agent-warning' ? AlertFillIcon : PersonIcon}
+    >
+      {commit.status === 'agent-warning' ? 'Review escalation' : 'Senior approve'}
+    </Button>
+  )
+}
+
+function CommitSection({commit}: {commit: ReframedCommit}) {
+  const changedLines = getChangedLineCount(commit)
 
   return (
-    <aside className="context-panel" aria-label="Commit review context">
-      <section className="context-section context-heading">
-        <div className="context-kicker">Reframed Commit {commit.sequence}</div>
-        <Heading as="h2" className="context-title">{commit.title}</Heading>
-        <div className="context-badges">
-          <ReviewLevelBadge level={commit.level} />
-          <Label variant={commit.risk === 'high' ? 'danger' : commit.risk === 'medium' ? 'attention' : 'success'}>
-            {commit.risk} risk
-          </Label>
-        </div>
-      </section>
-
-      <section className="context-section">
-        <h3>Purpose</h3>
-        <p>{commit.purpose}</p>
-      </section>
-
-      <section className="context-section">
-        <h3>Why it is ordered here</h3>
-        <p>{commit.orderingReason}</p>
-      </section>
-
-      <section className="context-section">
-        <h3>Classification</h3>
-        <p>{commit.classificationReason}</p>
-        <div className="confidence-row">
-          <span>Agent confidence</span>
-          <strong>{Math.round(commit.confidence * 100)}%</strong>
-        </div>
-      </section>
-
-      {commit.dependencies.length > 0 ? (
-        <section className="context-section">
-          <h3>Dependencies</h3>
-          <div className="dependency-list">
-            {commit.dependencies.map((dependency) => (
-              <code key={dependency}>{dependency.replace('commit-', '')}</code>
-            ))}
+    <article className={styles.commitSection} aria-labelledby={`review-unit-${commit.id}`}>
+      <header className={styles.commitHeader}>
+        <div className={styles.commitHeading}>
+          <span className={styles.sequence}>{commit.sequence}</span>
+          <div>
+            <h2 id={`review-unit-${commit.id}`}>{commit.title}</h2>
+            <div className={styles.commitMeta}>
+              <Label variant={levelVariant(commit.level)}>{levelCopy[commit.level]}</Label>
+              <Label variant={commit.risk === 'high' ? 'danger' : commit.risk === 'medium' ? 'attention' : 'success'}>
+                {commit.risk} risk
+              </Label>
+              <span>{commit.files.length} {commit.files.length === 1 ? 'file' : 'files'}</span>
+              <span>{changedLines} changed lines</span>
+              {commit.hasDirection ? (
+                <span className={styles.directionMeta}>
+                  <Octicon icon={CommentDiscussionIcon} /> Open direction
+                </span>
+              ) : null}
+            </div>
           </div>
-        </section>
-      ) : null}
-
-      <section className="context-section">
-        <h3>Review questions</h3>
-        <ol className="review-questions">
-          {commit.reviewQuestions.map((question) => <li key={question}>{question}</li>)}
-        </ol>
-      </section>
-
-      <section className="context-section review-state-card">
-        <div className="review-state-title">
-          <StatusIcon status={commit.status} />
-          <strong>{statusCopy[commit.status]}</strong>
         </div>
-        <p>
-          {commit.status === 'agent-warning'
-            ? 'A call site differs from the representative flow and needs human attention.'
-            : isHuman
-              ? 'This decision remains separate from GitHub PR approval.'
-              : 'Structured evidence is available from the selected agent.'}
-        </p>
-      </section>
+        <div className={styles.reviewState}>
+          <span><StatusIcon status={commit.status} /> {statusCopy[commit.status]}</span>
+          <ReviewAction commit={commit} />
+        </div>
+      </header>
 
-      <div className="context-actions">
-        {commit.status === 'senior-approved' ? (
-          <Button block disabled leadingVisual={CheckCircleFillIcon}>View approval evidence</Button>
-        ) : commit.status === 'agent-checked' ? (
-          <Button block disabled leadingVisual={ShieldCheckIcon}>View agent evidence</Button>
-        ) : commit.status === 'needs-agent-check' ? (
-          <Button block disabled variant="primary" leadingVisual={ShieldCheckIcon}>Run agent check</Button>
-        ) : (
-          <Button block disabled variant="primary" leadingVisual={isHuman ? PersonIcon : ShieldCheckIcon}>
-            {isAgentEscalation ? 'Review escalation' : 'Senior approve'}
-          </Button>
-        )}
-        <Button block disabled leadingVisual={CommentDiscussionIcon}>Request direction change</Button>
-        <p className="context-action-note">
-          Local fixture preview: authenticated browser actions are not wired yet.
-        </p>
+      <p className={styles.purpose}>{commit.purpose}</p>
+
+      <details className={styles.reviewContext}>
+        <summary>Review context</summary>
+        <div className={styles.contextGrid}>
+          <section>
+            <h3>Why it is ordered here</h3>
+            <p>{commit.orderingReason}</p>
+          </section>
+          <section>
+            <h3>Classification</h3>
+            <p>{commit.classificationReason}</p>
+            <span className={styles.confidence}>Agent confidence {Math.round(commit.confidence * 100)}%</span>
+          </section>
+          {commit.dependencies.length > 0 ? (
+            <section>
+              <h3>Dependencies</h3>
+              <p>{commit.dependencies.map((dependency) => dependency.replace('commit-', '')).join(', ')}</p>
+            </section>
+          ) : null}
+          <section>
+            <h3>Review questions</h3>
+            <ol>
+              {commit.reviewQuestions.map((question) => <li key={question}>{question}</li>)}
+            </ol>
+          </section>
+        </div>
+      </details>
+
+      <div className={styles.fileDiffs}>
+        {commit.files.map((file) => <DiffViewer file={file} key={`${commit.id}-${file.path}`} />)}
       </div>
-    </aside>
+    </article>
   )
 }
 
 export function ReviewWorkspace({workspace}: ReviewWorkspaceProps) {
   const [queueMode, setQueueMode] = useState<QueueMode>('senior')
-  const [selectedId, setSelectedId] = useState(workspace.activeStack.commits[0].id)
-  const [activeFilePath, setActiveFilePath] = useState(workspace.activeStack.commits[0].files[0].path)
-  const [stackVisible, setStackVisible] = useState(true)
-  const [stackLifecycle, setStackLifecycle] = useState(workspace.activeStack.lifecycle ?? 'active')
-  const [activating, setActivating] = useState(false)
+  const commits = workspace.activeStack.commits
+  const progress = getReviewProgress(commits)
 
-  const visibleCommits = useMemo(() => {
-    if (queueMode === 'all') return workspace.activeStack.commits
-    if (queueMode === 'senior') {
-      return workspace.activeStack.commits.filter(
-        (commit) =>
-          commit.level !== 'low' ||
-          commit.risk === 'high' ||
-          commit.status === 'agent-warning' ||
-          commit.crossRoundState === 'dependency-affected',
-      )
-    }
-    return workspace.activeStack.commits.filter(
-      (commit) => commit.status === 'needs-senior-review' || commit.status === 'agent-warning',
-    )
-  }, [queueMode, workspace.activeStack.commits])
+  const seniorCommits = useMemo(
+    () => commits.filter(
+      (commit) =>
+        commit.level !== 'low' ||
+        commit.risk === 'high' ||
+        commit.status === 'agent-warning' ||
+        commit.crossRoundState === 'dependency-affected',
+    ),
+    [commits],
+  )
+  const agentCommits = useMemo(
+    () => commits.filter((commit) => commit.level === 'low' && commit.status !== 'agent-warning'),
+    [commits],
+  )
+  const visibleCommits = queueMode === 'senior'
+    ? seniorCommits
+    : queueMode === 'agent'
+      ? agentCommits
+      : commits
 
-  const selectedCommit =
-    visibleCommits.find((commit) => commit.id === selectedId) ??
-    visibleCommits[0] ??
-    workspace.activeStack.commits[0]
-  const activeFile =
-    selectedCommit.files.find((file) => file.path === activeFilePath) ?? selectedCommit.files[0]
-  const progress = getReviewProgress(workspace.activeStack.commits)
-
-  function selectCommit(commit: ReframedCommit) {
-    setSelectedId(commit.id)
-    setActiveFilePath(commit.files[0].path)
-  }
-
-  async function activateStack() {
-    if (!/^[a-f0-9]{32}$/.test(workspace.activeStack.id)) return
-    setActivating(true)
-    try {
-      const response = await fetch(
-        `/api/fixture/review-stacks/${workspace.activeStack.id}/activate`,
-        {method: 'POST'},
-      )
-      if (response.ok) setStackLifecycle('active')
-    } finally {
-      setActivating(false)
-    }
-  }
-
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return
-      if (event.key === 'f') setStackVisible((value) => !value)
-      if (event.key !== 'j' && event.key !== 'k') return
-
-      const currentIndex = visibleCommits.findIndex((commit) => commit.id === selectedCommit.id)
-      const delta = event.key === 'j' ? 1 : -1
-      const nextCommit = visibleCommits[Math.min(Math.max(currentIndex + delta, 0), visibleCommits.length - 1)]
-      if (nextCommit) selectCommit(nextCommit)
-    }
-
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [selectedCommit.id, visibleCommits])
+  const allFiles = commits.flatMap((commit) => commit.files)
+  const uniqueFileCount = new Set(allFiles.map((file) => file.path)).size
+  const additions = allFiles.reduce((total, file) => total + file.additions, 0)
+  const deletions = allFiles.reduce((total, file) => total + file.deletions, 0)
+  const generatedDate = workspace.activeStack.createdAt.slice(0, 10)
 
   return (
-    <div className="workspace-page">
-      <section className="stack-summary-bar">
-        <div className="stack-summary-leading">
-          <IconButton
-            aria-label={stackVisible ? 'Collapse stack panel' : 'Show stack panel'}
-            icon={SidebarCollapseIcon}
-            onClick={() => setStackVisible((value) => !value)}
-          />
-          <div>
-            <div className="stack-title-line">
-              <strong>{workspace.activeStack.title}</strong>
-              <Label variant={stackLifecycle === 'active' ? 'accent' : 'secondary'}>
-                {stackLifecycle === 'active' ? 'Active' : 'Verified draft'}
-              </Label>
-              {workspace.activeStack.verifiedTree ? (
-                <Label variant="success"><Octicon icon={ShieldCheckIcon} /> Tree verified</Label>
-              ) : null}
-            </div>
-            <span className="stack-meta">{workspace.activeStack.generator} · generated 18 minutes ago</span>
+    <main className={styles.page}>
+      <section className={styles.stackSummary} aria-labelledby="review-stack-heading">
+        <div className={styles.stackIdentity}>
+          <div className={styles.stackTitleLine}>
+            <h1 id="review-stack-heading">{workspace.activeStack.title}</h1>
+            <Label variant={workspace.activeStack.lifecycle === 'draft' ? 'secondary' : 'accent'}>
+              {workspace.activeStack.lifecycle === 'draft' ? 'Draft' : 'Active'}
+            </Label>
+            {workspace.activeStack.verifiedTree ? (
+              <Label variant="success"><Octicon icon={ShieldCheckIcon} /> Tree verified</Label>
+            ) : null}
+          </div>
+          <p className={styles.stackMeta}>
+            Generated by {workspace.activeStack.generator} on <time dateTime={workspace.activeStack.createdAt}>{generatedDate}</time>
+          </p>
+          <div className={styles.changeStats} aria-label="Review Stack change totals">
+            <strong>{commits.length} review units</strong>
+            <span>{uniqueFileCount} changed files</span>
+            <span className={styles.additions}>+{additions}</span>
+            <span className={styles.deletions}>−{deletions}</span>
           </div>
         </div>
-        <div className="summary-progress">
+
+        <div className={styles.progressGroup}>
           <div>
-            <span>Senior <strong>{progress.seniorApproved}/{progress.seniorTotal}</strong></span>
-            <ProgressBar progress={progress.seniorTotal === 0 ? 100 : (progress.seniorApproved / progress.seniorTotal) * 100} />
+            <span>Senior review <strong>{progress.seniorApproved}/{progress.seniorTotal}</strong></span>
+            <ProgressBar
+              progress={progress.seniorTotal === 0 ? 100 : (progress.seniorApproved / progress.seniorTotal) * 100}
+            />
           </div>
           <div>
-            <span>Agent <strong>{progress.agentChecked}/{progress.agentTotal}</strong></span>
-            <ProgressBar progress={progress.agentTotal === 0 ? 100 : (progress.agentChecked / progress.agentTotal) * 100} />
+            <span>Agent checks <strong>{progress.agentChecked}/{progress.agentTotal}</strong></span>
+            <ProgressBar
+              progress={progress.agentTotal === 0 ? 100 : (progress.agentChecked / progress.agentTotal) * 100}
+            />
           </div>
-          {progress.seniorComplete ? (
-            <div role="status">
-              <strong>Senior scope complete</strong>
-              <span>
-                {progress.overallReady
-                  ? 'All required review evidence is complete.'
-                  : `${progress.agentTotal - progress.agentChecked} agent checks and ${progress.humanEscalations} human escalations remain.`}
-              </span>
-            </div>
-          ) : null}
-        </div>
-        <div className="summary-actions">
-          <Button leadingVisual={CodeIcon}>Original diff</Button>
-          {stackLifecycle === 'draft' ? (
-            <Button variant="primary" disabled={activating} onClick={activateStack}>
-              {activating ? 'Activating…' : 'Make Active'}
-            </Button>
-          ) : null}
-          <Button trailingVisual={ChevronDownIcon}>Revision 4</Button>
         </div>
       </section>
 
-      <div className={`review-layout${stackVisible ? '' : ' stack-collapsed'}`}>
-        {stackVisible ? (
-          <aside className="stack-panel" aria-label="Review Stack commits">
-            <div className="stack-panel-controls">
-              <div className="segmented" aria-label="Review queue mode">
-                {(['mine', 'senior', 'all'] as const).map((mode) => (
-                  <button
-                    type="button"
-                    className={queueMode === mode ? 'active' : ''}
-                    key={mode}
-                    onClick={() => setQueueMode(mode)}
-                  >
-                    {mode === 'mine' ? 'My queue' : mode === 'senior' ? 'Senior' : 'All'}
-                  </button>
-                ))}
-              </div>
-              <div className="stack-filter-row">
-                <span>{visibleCommits.length} review units</span>
-                <button type="button">Filters <Octicon icon={ChevronDownIcon} /></button>
-              </div>
-            </div>
-            <div className="commit-list">
-              {visibleCommits.map((commit) => (
-                <ReframedCommitRow
-                  commit={commit}
-                  key={commit.id}
-                  selected={commit.id === selectedCommit.id}
-                  onSelect={() => selectCommit(commit)}
-                />
-              ))}
-            </div>
-            <div className="keyboard-hint"><kbd>j</kbd><kbd>k</kbd> navigate · <kbd>f</kbd> panel</div>
-          </aside>
-        ) : null}
+      {progress.seniorComplete ? (
+        <div className={styles.progressNotice} role="status">
+          <CheckCircleFillIcon size={16} />
+          <strong>Senior scope complete</strong>
+          <span>
+            {progress.overallReady
+              ? 'All required review evidence is complete.'
+              : `${progress.agentTotal - progress.agentChecked} agent checks and ${progress.humanEscalations} human escalations remain.`}
+          </span>
+        </div>
+      ) : null}
 
-        <main className="diff-workspace">
-          <div className="commit-toolbar">
-            <div>
-              <div className="commit-toolbar-title">
-                <Octicon icon={GitCommitIcon} />
-                <strong>{selectedCommit.sequence}. {selectedCommit.title}</strong>
-              </div>
-              <span>{selectedCommit.files.length} files · {getChangedLineCount(selectedCommit)} changed lines</span>
-            </div>
-            <div className="button-row">
-              <IconButton aria-label="Previous review unit" icon={ArrowLeftIcon} />
-              <IconButton aria-label="Next review unit" icon={SkipIcon} />
-            </div>
-          </div>
-          <div className="diff-body">
-            <FileTree files={selectedCommit.files} activePath={activeFile.path} onSelect={setActiveFilePath} />
-            <div className="diff-scroll-area">
-              <DiffViewer file={activeFile} />
-            </div>
-          </div>
-        </main>
+      <nav className={styles.filterBar} aria-label="Review queue filter">
+        {([
+          ['senior', 'Senior', seniorCommits.length],
+          ['agent', 'Agent', agentCommits.length],
+          ['all', 'All', commits.length],
+        ] as const).map(([mode, label, count]) => (
+          <button
+            type="button"
+            className={queueMode === mode ? styles.activeFilter : undefined}
+            key={mode}
+            aria-pressed={queueMode === mode}
+            onClick={() => setQueueMode(mode)}
+          >
+            {label} <span>{count}</span>
+          </button>
+        ))}
+        <span className={styles.visibleCount}>{visibleCommits.length} visible review units</span>
+      </nav>
 
-        <ContextPanel commit={selectedCommit} />
+      <div className={styles.commitStream}>
+        {visibleCommits.map((commit) => <CommitSection commit={commit} key={commit.id} />)}
       </div>
-    </div>
+
+      <p className={styles.fixtureNote}>
+        Local fixture preview: authenticated browser actions are not wired yet.
+      </p>
+    </main>
   )
 }

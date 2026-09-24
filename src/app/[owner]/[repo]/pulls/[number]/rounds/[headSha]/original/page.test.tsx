@@ -47,8 +47,9 @@ describe('PR Diff route identity', () => {
     expect(html).toContain('Upgrade Qualcomm AI Engine Direct SDK to v2.24')
     expect(html).toContain('#29')
     expect(html).toContain('e931a04')
-    expect(html).toContain('PR Diff')
-    expect(html).toContain('aria-current="page"')
+    expect(html).toContain('Review Stack')
+    expect(html).toContain('Directions')
+    expect(html).not.toContain('PR Diff')
     expect(html).not.toContain('Add QNN HTP FP16 precision quantization')
   })
 

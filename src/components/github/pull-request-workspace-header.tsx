@@ -44,18 +44,13 @@ export function PullRequestWorkspaceHeader({
   const selectedStackHref = selectedRound.activeStackId
     ? `${prBase}/rounds/${selectedRound.headSha}/stack/${selectedRound.activeStackId}`
     : `${selectedOverviewHref}#active-stack`
-  const selectedOriginalHref = `${prBase}/rounds/${selectedRound.headSha}/original${
-    selectedRound.activeStackId ? `?stack=${selectedRound.activeStackId}` : ''
-  }`
   const activeTab = pathname.includes('/stack/')
     ? 'stack'
-    : pathname.endsWith('/original')
-      ? 'diff'
-      : pathname.endsWith('/directions')
-        ? 'directions'
-        : pathname.endsWith('/overview')
-          ? 'overview'
-          : null
+    : pathname.endsWith('/directions')
+      ? 'directions'
+      : pathname.endsWith('/overview')
+        ? 'overview'
+        : null
 
   useEffect(() => {
     const closeOnOutsidePointer = (event: PointerEvent) => {
@@ -197,14 +192,6 @@ export function PullRequestWorkspaceHeader({
           aria-current={activeTab === 'stack' ? 'page' : undefined}
         >
           <DiffIcon size={16} /> Review Stack
-        </Link>
-        <Link
-          href={selectedOriginalHref}
-          className={activeTab === 'diff' ? styles.activeNavLink : styles.navLink}
-          aria-current={activeTab === 'diff' ? 'page' : undefined}
-          title="Source diff for this Head SHA, equivalent to the original GitHub PR diff"
-        >
-          PR Diff
         </Link>
         <Link
           href={`${prBase}/rounds/${selectedRound.headSha}/directions`}

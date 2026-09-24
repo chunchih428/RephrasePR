@@ -194,9 +194,6 @@ export function PullRequestOverview({
                 </Text>
               </div>
               <div className={styles.noActiveStackActions}>
-                <Link href={`${prBase}/rounds/${selectedRound.headSha}/original`}>
-                  <Button size="small">Open PR Diff</Button>
-                </Link>
                 <Link href="/tasks/task_fixture_waiting">
                   <Button size="small" variant="primary" trailingVisual={ArrowRightIcon}>
                     Generate Review Stack

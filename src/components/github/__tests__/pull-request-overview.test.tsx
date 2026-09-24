@@ -76,8 +76,8 @@ describe('PullRequestOverview component', () => {
     // Persistent navigation exposes only implemented core workspaces.
     expect(html).toContain('Overview')
     expect(html).toContain('Review Stack')
-    expect(html).toContain('PR Diff')
     expect(html).toContain('Directions')
+    expect(html).not.toContain('PR Diff')
     expect(html).not.toContain('Original Diff')
     expect(html).not.toContain('Staged PRs')
 
@@ -128,7 +128,6 @@ describe('PullRequestOverview component', () => {
 
     // Every selected-version workspace route uses the selected SHA.
     expect(html).toContain('/rounds/b27c910/stack/stack-r2')
-    expect(html).toContain('/rounds/b27c910/original?stack=stack-r2')
     expect(html).toContain('/rounds/b27c910/compare')
     expect(html).toContain('/rounds/b27c910/directions')
     expect(html).not.toContain('Round &amp; Head SHA Switcher')
@@ -164,7 +163,6 @@ describe('PullRequestOverview component', () => {
       />,
     )
     expect(priorShaHtml).toContain('/rounds/c4190fa/stack/stack-sdk-r1')
-    expect(priorShaHtml).toContain('/rounds/c4190fa/original?stack=stack-sdk-r1')
     expect(priorShaHtml).toContain('/rounds/c4190fa/directions')
     expect(priorShaHtml).toContain('Review Stack ready')
     expect(priorShaHtml).not.toContain('Historical')

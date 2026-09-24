@@ -55,7 +55,7 @@ export const fixtureWorkspace: PullRequestWorkspace = {
   ],
   activeStack: {
     id: 'stack-r4',
-    title: 'Provider boundary · revision 4',
+    title: 'Provider boundary',
     generator: 'Local Codex · gpt-5.6',
     createdAt: '2026-09-20T12:48:00.000Z',
     verifiedTree: true,
