@@ -120,6 +120,7 @@ describe('PullRequestOverview component', () => {
 
     expect(html).toContain('aria-label="Selected review version"')
     expect(html).toContain('Review version')
+    expect(html).toContain('aria-expanded="false"')
     expect(html).toContain('c31d4a7')
     expect(html).toContain('b27c910')
     expect(html).toContain('a91f202')

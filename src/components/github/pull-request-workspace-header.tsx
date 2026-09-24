@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import {usePathname} from 'next/navigation'
-import {useEffect, useRef} from 'react'
+import {useEffect, useRef, useState} from 'react'
 
 import type {PullRequestOverviewData} from '@/fixtures/github/types'
 import {
@@ -35,6 +35,7 @@ export function PullRequestWorkspaceHeader({
 }: PullRequestWorkspaceHeaderProps) {
   const pathname = usePathname() ?? ''
   const versionMenuRef = useRef<HTMLDetailsElement>(null)
+  const [isVersionMenuOpen, setIsVersionMenuOpen] = useState(false)
   const {pullRequest, rounds, currentHeadSha} = data
   const prBase = `/${owner}/${repo}/pulls/${number}`
   const currentRound = rounds.find((round) => round.state === 'current') ?? rounds[0]
@@ -56,13 +57,13 @@ export function PullRequestWorkspaceHeader({
     const closeOnOutsidePointer = (event: PointerEvent) => {
       const target = event.target
       if (target instanceof Node && !versionMenuRef.current?.contains(target)) {
-        versionMenuRef.current?.removeAttribute('open')
+        setIsVersionMenuOpen(false)
       }
     }
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && versionMenuRef.current?.open) {
-        versionMenuRef.current.removeAttribute('open')
-        versionMenuRef.current.querySelector('summary')?.focus()
+      if (event.key === 'Escape' && isVersionMenuOpen) {
+        setIsVersionMenuOpen(false)
+        versionMenuRef.current?.querySelector('summary')?.focus()
       }
     }
 
@@ -72,7 +73,7 @@ export function PullRequestWorkspaceHeader({
       document.removeEventListener('pointerdown', closeOnOutsidePointer)
       document.removeEventListener('keydown', closeOnEscape)
     }
-  }, [])
+  }, [isVersionMenuOpen])
 
   return (
     <>
@@ -129,10 +130,15 @@ export function PullRequestWorkspaceHeader({
       <section className={styles.versionContextBar} aria-label="Selected review version">
         <div className={styles.versionSelectorGroup}>
           <span className={styles.versionContextLabel}>Review version</span>
-          <details ref={versionMenuRef} className={styles.versionMenu}>
+          <details ref={versionMenuRef} className={styles.versionMenu} open={isVersionMenuOpen}>
             <summary
               className={styles.versionMenuTrigger}
               aria-label={`Select review version. Selected ${selectedRound.headSha.slice(0, 7)}`}
+              aria-expanded={isVersionMenuOpen}
+              onClick={(event) => {
+                event.preventDefault()
+                setIsVersionMenuOpen((isOpen) => !isOpen)
+              }}
             >
               <GitCommitIcon size={16} />
               <code>{selectedRound.headSha.slice(0, 7)}</code>
@@ -147,7 +153,7 @@ export function PullRequestWorkspaceHeader({
                     href={`${prBase}/overview?head=${encodeURIComponent(round.headSha)}`}
                     className={`${styles.versionMenuItem} ${isSelected ? styles.selectedVersionMenuItem : ''}`}
                     aria-current={isSelected ? 'page' : undefined}
-                    onClick={() => versionMenuRef.current?.removeAttribute('open')}
+                    onClick={() => setIsVersionMenuOpen(false)}
                   >
                     <span className={styles.versionMenuItemMain}>
                       <code>{round.headSha.slice(0, 7)}</code>

@@ -398,7 +398,7 @@
 
 .versionContextBar {
   position: relative;
-  z-index: 2;
+  z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -469,6 +469,7 @@
 
 .versionMenuList {
   position: absolute;
+  z-index: 40;
   top: calc(100% + 6px);
   left: 0;
   width: min(460px, calc(100vw - 48px));
