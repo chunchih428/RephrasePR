@@ -147,7 +147,6 @@ export class AgentTaskService {
     }
     const task = this.store.verifyTaskToken(input.taskId, token)
     await this.reconcileTask(task)
-    const idempotencyKey = requireIdempotencyKey(input.idempotencyKey)
     if (!/^[^/\\\u0000-\u001f\u007f]{1,160}\.reviewstack$/i.test(input.originalName)) {
       throw new AgentTaskError('INVALID_REQUEST', 'The result filename must end in .reviewstack.')
     }
@@ -157,6 +156,33 @@ export class AgentTaskService {
     if (input.body.byteLength > REVIEWSTACK_LIMITS.compressedBytes) {
       throw new AgentTaskError('PAYLOAD_TOO_LARGE', 'The result bundle exceeds the upload limit.')
     }
+    return this.reserveResultForTask(task, input)
+  }
+
+  /** Server-only hosted-agent handoff. The result remains untrusted and uses the same quarantine. */
+  async submitHostedResult(input: {
+    taskId: string
+    idempotencyKey: string
+    originalName: string
+    body: Buffer
+  }) {
+    this.assertTaskId(input.taskId)
+    const task = this.store.getTask(input.taskId)
+    if (!task) throw new AgentTaskError('TASK_NOT_FOUND', 'Agent task not found.')
+    if (!/^[^/\\\u0000-\u001f\u007f]{1,160}\.reviewstack$/i.test(input.originalName)) {
+      throw new AgentTaskError('INVALID_REQUEST', 'The result filename must end in .reviewstack.')
+    }
+    if (input.body.byteLength === 0 || input.body.byteLength > REVIEWSTACK_LIMITS.compressedBytes) {
+      throw new AgentTaskError('PAYLOAD_TOO_LARGE', 'The hosted result bundle has an invalid size.')
+    }
+    return this.reserveResultForTask(task, input)
+  }
+
+  private async reserveResultForTask(
+    task: AgentTaskRecord,
+    input: {taskId: string; idempotencyKey: string | null; originalName: string; body: Buffer},
+  ) {
+    const idempotencyKey = requireIdempotencyKey(input.idempotencyKey)
     const bundleSha256 = createHash('sha256').update(input.body).digest('hex')
     const target = targetFor(task)
     const reserved = await this.store.reserveResult({

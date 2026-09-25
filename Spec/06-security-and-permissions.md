@@ -17,6 +17,7 @@ Treat these inputs as untrusted:
 - Uploaded `.reviewstack` bundles.
 - Agent task results and claimed validation.
 - Markdown, comments, filenames, and patches.
+- Repository content sent to a hosted model and every hosted-model response.
 
 The system trusts Git object calculations only after its own isolated verification.
 
@@ -83,6 +84,8 @@ Exact GitHub-role mapping remains configurable. Deny by default when current acc
 - Encrypt databases, object storage, backups, and internal transport.
 - Use short-lived signed artifact access bound to authorization checks.
 - Redact credentials and signed references from logs and errors.
+- Personal provider API keys are permitted only in local development as server environment variables. They are never exposed through browser configuration, persisted job payloads, task bundles, URLs, logs, diagnostics, or source-bearing prompts.
+- Hosted source egress is disabled outside the local tier until repository-owner consent, provider retention policy, tenant isolation, encrypted credential storage, budgets, audit, and incident controls are implemented.
 
 ## 9. Audit requirements
 

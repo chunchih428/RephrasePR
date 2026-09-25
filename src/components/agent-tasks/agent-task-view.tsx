@@ -1,7 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import {useState} from 'react'
+import {useEffect, useState} from 'react'
+import {useRouter} from 'next/navigation'
 
 import {Button, Heading, Label, Text} from '@/components/github/ui'
 import {
@@ -39,7 +40,14 @@ function MilestoneIcon({milestone}: {milestone: AgentTaskMilestone}) {
 }
 
 export function AgentTaskView({task}: {task: AgentTaskViewModel}) {
+  const router = useRouter()
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
+
+  useEffect(() => {
+    if (!task.autoRefresh) return
+    const timer = window.setInterval(() => router.refresh(), 2000)
+    return () => window.clearInterval(timer)
+  }, [router, task.autoRefresh])
 
   async function copyCommand() {
     try {
@@ -50,6 +58,10 @@ export function AgentTaskView({task}: {task: AgentTaskViewModel}) {
     }
   }
 
+  const visibleState = task.hostedExecution && task.autoRefresh
+    ? 'Generating with Gemini'
+    : stateCopy[task.state]
+
   return (
     <main className={styles.page}>
       <header className={styles.header}>
@@ -57,11 +69,13 @@ export function AgentTaskView({task}: {task: AgentTaskViewModel}) {
           <Text className={styles.eyebrow}>Agent task · {task.id}</Text>
           <Heading as="h1" className={styles.title}>Generate Review Stack</Heading>
           <Text className={styles.muted}>
-            External agents report milestones; Review Stack never claims to control their progress.
+            {task.hostedExecution
+              ? `Gemini runs in an isolated local worker using ${task.hostedExecution.model}; every result is independently validated.`
+              : 'External agents report milestones; Review Stack never claims to control their progress.'}
           </Text>
         </div>
         <div className={styles.headerActions}>
-          <Label variant={stateVariant(task.state)}>{stateCopy[task.state]}</Label>
+          <Label variant={stateVariant(task.state)}>{visibleState}</Label>
           {task.revisionUrl ? (
             <Link href={task.revisionUrl}>
               <Button variant="primary">Preview revision</Button>

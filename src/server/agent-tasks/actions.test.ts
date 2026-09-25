@@ -1,10 +1,15 @@
-import {describe, expect, it} from 'vitest'
+import {afterEach, describe, expect, it, vi} from 'vitest'
 
 import {fixtureQnnRound} from '@/server/github/fixture/fixture-data'
-import {createReviewStackGenerationTask} from './actions'
+import {
+  createHostedReviewStackGenerationTask,
+  createReviewStackGenerationTask,
+} from './actions'
 import {getFixtureAgentTaskRuntime} from './fixture-runtime'
 
 describe('createReviewStackGenerationTask', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
   it('creates a real exact-target generate_stack task without exposing the fixture credential', async () => {
     const result = await createReviewStackGenerationTask({
       reviewRoundId: fixtureQnnRound.id,
@@ -22,5 +27,16 @@ describe('createReviewStackGenerationTask', () => {
       baseSha: fixtureQnnRound.baseSha,
       originalHeadSha: fixtureQnnRound.originalHeadSha,
     })
+  })
+
+  it('fails closed before task creation when the local Gemini credential is absent', async () => {
+    vi.stubEnv('REVIEW_STACK_DEPLOYMENT_TIER', 'local')
+    vi.stubEnv('REVIEW_STACK_HOSTED_AGENT_MODE', 'gemini')
+    vi.stubEnv('GEMINI_API_KEY', '')
+
+    await expect(createHostedReviewStackGenerationTask({
+      reviewRoundId: fixtureQnnRound.id,
+      idempotencyKey: 'hosted-stack-generate-0001',
+    })).rejects.toMatchObject({diagnostic: {code: 'HOSTED_AGENT_NOT_CONFIGURED'}})
   })
 })

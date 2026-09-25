@@ -44,6 +44,13 @@
   color: var(--fgColor-muted, #59636e);
 }
 
+.actionContent .providerStatus {
+  margin-top: 10px;
+  color: var(--fgColor-muted, #59636e);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .binding,
 .formatCard {
   padding: 18px 20px;

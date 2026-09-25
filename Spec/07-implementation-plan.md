@@ -4,7 +4,7 @@
 
 Build vertical slices. Each slice must end with a runnable user-visible workflow, meaningful verification, and a short demo. Add detailed schema/API/component design only when beginning that slice.
 
-Do not start GitHub write operations, staged PR creation, or server-hosted AI while implementing the initial plan.
+Do not start GitHub write operations or staged PR creation while implementing the initial plan. A local-only hosted-agent experiment is allowed under ADR-004, but it remains disabled outside the local deployment tier and does not satisfy any production release gate.
 
 ## 2. Slice 0 — Repository and quality foundation
 
@@ -202,3 +202,4 @@ Completing functional slices does not by itself authorize production launch. Bef
 - Archive scan coverage, findings, DAST/manual test evidence, backup/restore evidence, residual-risk approvals, release SHA, and artifact digest.
 - Do not release with unresolved Critical or High findings or incomplete security coverage.
 - Do not expose real private source until authentication, current repository authorization, upload quarantine, Git worker isolation, production storage/jobs, monitoring, and incident response gates pass.
+- Do not enable hosted-agent source egress in staging or production until organization consent, provider retention review, production secret management, durable job execution, cost quotas, source-egress audit, and an updated threat model are complete.

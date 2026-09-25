@@ -111,6 +111,8 @@ Responsibilities:
 
 It does not run arbitrary uploaded agent code.
 
+In local development, ADR-004 permits an optional first-party hosted Agent Profile. It runs as an isolated child worker, sends an exact public Base-to-Head diff to the selected provider, accepts only a schema-constrained semantic plan, builds patches deterministically from authoritative Git objects, and submits the result through the normal quarantine path. This local worker is not production job infrastructure.
+
 ### 5.5 Git workers
 
 Responsibilities:

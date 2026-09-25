@@ -10,7 +10,7 @@ import {Button, Heading, Label, Text} from '@primer/react'
 import {useRouter} from 'next/navigation'
 import {useState} from 'react'
 
-import {createReviewStackGenerationTask} from '@/server/agent-tasks/actions'
+import {createHostedReviewStackGenerationTask} from '@/server/agent-tasks/actions'
 import {BundleUploadModal} from './bundle-upload-modal'
 import styles from './empty-review-stack.module.css'
 
@@ -21,6 +21,9 @@ interface EmptyReviewStackProps {
   reviewRoundId: string
   baseSha: string
   headSha: string
+  hostedAgent:
+    | {available: true; provider: 'gemini'; model: string}
+    | {available: false; provider: 'gemini'; message: string}
 }
 
 export function EmptyReviewStack({
@@ -30,6 +33,7 @@ export function EmptyReviewStack({
   reviewRoundId,
   baseSha,
   headSha,
+  hostedAgent,
 }: EmptyReviewStackProps) {
   const router = useRouter()
   const [uploadOpen, setUploadOpen] = useState(false)
@@ -40,7 +44,7 @@ export function EmptyReviewStack({
     setGenerationError('')
     setGenerationState('creating')
     try {
-      const task = await createReviewStackGenerationTask({
+      const task = await createHostedReviewStackGenerationTask({
         reviewRoundId,
         idempotencyKey: crypto.randomUUID(),
       })
@@ -96,16 +100,21 @@ export function EmptyReviewStack({
         <section className={styles.actionCard} aria-labelledby="generate-stack-title">
           <div className={styles.actionIcon}><CopilotIcon size={22} /></div>
           <div className={styles.actionContent}>
-            <Heading as="h2" id="generate-stack-title">Generate with an AI agent</Heading>
+            <Heading as="h2" id="generate-stack-title">Generate automatically with Gemini</Heading>
             <p>
-              Create a scoped <code>generate_stack</code> task for Codex, Gemini, or another compatible agent. Agent output must pass the same independent validation as an upload.
+              Run a SHA-bound task in an isolated background worker. The public PR diff is sent to Gemini for semantic planning; deterministic patches still pass the same independent validation as an upload.
+            </p>
+            <p className={styles.providerStatus}>
+              {hostedAgent.available
+                ? `Ready · ${hostedAgent.model} · server-only credential`
+                : hostedAgent.message}
             </p>
           </div>
           <Button
-            disabled={generationState === 'creating'}
+            disabled={generationState === 'creating' || !hostedAgent.available}
             onClick={createGenerationTask}
           >
-            {generationState === 'creating' ? 'Creating task…' : 'Create generation task'}
+            {generationState === 'creating' ? 'Starting Gemini…' : 'Generate in background'}
           </Button>
           {generationError ? <p className={styles.error} role="alert">{generationError}</p> : null}
         </section>

@@ -31,8 +31,11 @@ An agent may implement any subset. The user selects the agent; the product filte
 1. CLI/SKILL pulls a task and pushes a result.
 2. User downloads a task bundle and uploads a result bundle.
 3. Registered remote agent accepts a scoped task and returns a result.
+4. Optional first-party hosted Agent Profile executes the same task contract and submits the same result bundle.
 
 All paths normalize into the same Task and Result records.
+
+Provider credentials are server-side configuration, never task fields. Provider-specific execution metadata may appear in internal job state, but Stack publication remains provider-neutral and requires the same deterministic validation.
 
 ## 5. Common task envelope
 

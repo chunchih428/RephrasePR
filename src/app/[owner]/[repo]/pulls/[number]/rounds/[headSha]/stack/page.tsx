@@ -2,6 +2,7 @@ import {redirect, notFound} from 'next/navigation'
 
 import {EmptyReviewStack} from '@/components/empty-review-stack'
 import {loadPullRequestOverviewData} from '@/server/github/overview-data'
+import {hostedAgentAvailability} from '@/server/hosted-agents/configuration'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,6 +28,7 @@ export default async function EmptyStackPage({
       reviewRoundId={round.id}
       baseSha={data.pullRequest.baseSha}
       headSha={data.pullRequest.headSha}
+      hostedAgent={hostedAgentAvailability()}
     />
   )
 }

@@ -3,6 +3,8 @@ import React from 'react'
 import {renderToString} from 'react-dom/server'
 import {describe, expect, it, vi} from 'vitest'
 
+vi.mock('next/navigation', () => ({useRouter: () => ({refresh: vi.fn()})}))
+
 vi.mock('@primer/react', () => ({
   Button: (props: ComponentProps<'button'> & {leadingVisual?: unknown; trailingVisual?: unknown}) => {
     const domProps = {...props}

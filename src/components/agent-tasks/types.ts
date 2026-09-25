@@ -32,6 +32,12 @@ export interface AgentTaskViewModel {
   createdAt: string
   expiresAt: string
   cliCommand: string
+  hostedExecution?: {
+    provider: 'gemini'
+    model: string
+    stage: 'queued' | 'preparing-source' | 'planning' | 'packaging' | 'ready' | 'submitted' | 'failed'
+  }
+  autoRefresh?: boolean
   milestones: AgentTaskMilestone[]
   diagnostic?: AgentTaskDiagnostic
   revisionUrl?: string
