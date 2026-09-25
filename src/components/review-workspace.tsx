@@ -567,15 +567,19 @@ function FileDiffReview({
                     </span>
                     <code role="cell">{line.content || ' '}</code>
                   </div>
-                  {lineComments.map((comment) => (
-                    <PendingCommentCard
-                      comment={comment}
-                      key={comment.id}
-                      onRemove={() => onRemoveComment(comment.id)}
-                    />
-                  ))}
+                  {lineComments.length > 0 ? (
+                    <div className={`${styles.inlineCommentThreads} ${styles[`thread_${line.kind}`]}`}>
+                      {lineComments.map((comment) => (
+                        <PendingCommentCard
+                          comment={comment}
+                          key={comment.id}
+                          onRemove={() => onRemoveComment(comment.id)}
+                        />
+                      ))}
+                    </div>
+                  ) : null}
                   {activeLine === index ? (
-                    <div className={styles.inlineComposer} ref={inlineComposerRef}>
+                    <div className={`${styles.inlineComposer} ${styles[`thread_${line.kind}`]}`} ref={inlineComposerRef}>
                       <InlineCommentComposer
                         ariaLabel={`Comment on ${file.path} line ${lineLabel}`}
                         lineLabel={lineLabel}

@@ -368,7 +368,7 @@ Do not put one aggregate completion checkbox at the left of a commit option. Age
 - A per-file `Viewed` control. Viewed is personal reading progress and never changes Agent or Senior review state.
 - Line selection creates a pending inline comment/evidence item bound to the exact file, side, line, commit, Stack, and Head SHA.
 - Activating a line comment opens a GitHub-like Write/Preview composer beneath that line. Cancel, a second activation of the same line, Escape, or an outside pointer action dismisses an unsubmitted composer.
-- After submission, render the pending comment as a collapsible conversation at its line anchor with author, pending state, reply affordance, and an explicit withdraw action. The conversation begins in the code-content column and must not cover the old/new line-number gutters. Pending comments remain local review drafts until the review is submitted and acknowledged.
+- After submission, render the pending comment as a collapsible conversation at its line anchor with author, pending state, reply affordance, and an explicit withdraw action. Preserve the old/new line-number gutters, start an accented anchor band immediately to their right, and inset the conversation card within that band instead of aligning the card itself to the code text. Pending comments remain local review drafts until the review is submitted and acknowledged.
 - Do not repeat a file-level comment composer below every file; feedback is either anchored to an exact line or submitted once at Rephrased Commit level.
 - A commit-level review composer after the files. It supports comment, Senior approve where authorized, and request changes.
 
