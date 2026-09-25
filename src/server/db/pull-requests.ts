@@ -1,4 +1,5 @@
 import {prisma} from './prisma'
+import type {PullRequest} from '@/generated/prisma'
 import {createSvgAvatar} from '@/fixtures/github/avatar'
 import type {GitHubPullRequestSummary, PullRequestState} from '@/fixtures/github/types'
 
@@ -25,7 +26,7 @@ export async function getPullRequestsFromDb(
 
     if (!repository) return null
 
-    return repository.pullRequests.map((pr) => {
+    return repository.pullRequests.map((pr: PullRequest) => {
       const state = pr.state.toLowerCase() as PullRequestState
       return {
         number: pr.githubNumber,
