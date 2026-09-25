@@ -66,6 +66,8 @@ describe('ReviewWorkspace', () => {
   })
 
   it('renders one focused commit review with file, line, and commit comment affordances', () => {
+    const selectedCommit = fixtureWorkspace.activeStack.commits.find((commit) => commit.id === 'commit-boundary')!
+    const changedFilesLabel = `${selectedCommit.files.length} changed files`
     const html = renderToString(
       <ReviewWorkspace workspace={fixtureWorkspace} initialCommitId="commit-boundary" />,
     ).replaceAll('<!-- -->', '')
@@ -81,14 +83,16 @@ describe('ReviewWorkspace', () => {
     expect(html).toContain('+72')
     expect(html).toContain('−4')
     expect(html).toContain('src/payments/provider.ts')
-    expect(html).toContain('aria-label="Add comment on line 1"')
-    expect(html.indexOf('role="cell">1</span>')).toBeLessThan(html.indexOf('aria-label="Add comment on line 1"'))
+    expect(html).toContain('aria-label="Add comment on line R1"')
+    expect(html.indexOf('role="cell">1</span>')).toBeLessThan(html.indexOf('aria-label="Add comment on line R1"'))
     expect(html).not.toContain('Comment on this file')
     expect(html).not.toContain('Add file comment')
     expect(html).toContain('Submit review for this Rephrased Commit')
     expect(html).toContain('Approve commit')
     expect(html).toContain('Viewed')
     expect(html).toContain('authenticated submission is not wired')
+    expect(html.lastIndexOf('Approved')).toBeLessThan(html.lastIndexOf(changedFilesLabel))
+    expect(html.lastIndexOf(changedFilesLabel)).toBeLessThan(html.indexOf('Review context and focused questions'))
   })
 
   it('anchors every commit navigation target to the selected Rephrased Commit heading', () => {

@@ -2,14 +2,27 @@
 
 import {
   AlertIcon,
+  BoldIcon,
   CheckIcon,
   ChevronDownIcon,
+  ChevronRightIcon,
   CodeReviewIcon,
+  CodeIcon,
   EyeIcon,
   FileDiffIcon,
+  HeadingIcon,
+  ItalicIcon,
   KebabHorizontalIcon,
+  LinkIcon,
+  ListOrderedIcon,
+  ListUnorderedIcon,
+  MentionIcon,
+  PaperclipIcon,
   PlusIcon,
+  QuoteIcon,
+  SmileyIcon,
   ShieldCheckIcon,
+  TasklistIcon,
 } from '@primer/octicons-react'
 import {Button, IconButton, Label, ProgressBar, Textarea} from '@primer/react'
 import Link from 'next/link'
@@ -283,57 +296,121 @@ function CommitSelector({commits, selectedCommit}: {commits: ReframedCommit[]; s
   )
 }
 
-function CommentComposer({
+type MarkdownInsertion = {
+  label: string
+  prefix: string
+  suffix?: string
+  placeholder?: string
+  icon: typeof BoldIcon
+}
+
+const markdownInsertions: MarkdownInsertion[] = [
+  {label: 'Heading', prefix: '### ', icon: HeadingIcon},
+  {label: 'Bold', prefix: '**', suffix: '**', placeholder: 'bold text', icon: BoldIcon},
+  {label: 'Italic', prefix: '_', suffix: '_', placeholder: 'italic text', icon: ItalicIcon},
+  {label: 'Quote', prefix: '> ', icon: QuoteIcon},
+  {label: 'Code', prefix: '`', suffix: '`', placeholder: 'code', icon: CodeIcon},
+  {label: 'Link', prefix: '[', suffix: '](url)', placeholder: 'link text', icon: LinkIcon},
+  {label: 'Bulleted list', prefix: '- ', icon: ListUnorderedIcon},
+  {label: 'Numbered list', prefix: '1. ', icon: ListOrderedIcon},
+  {label: 'Task list', prefix: '- [ ] ', icon: TasklistIcon},
+  {label: 'Mention', prefix: '@', placeholder: 'username', icon: MentionIcon},
+]
+
+function InlineCommentComposer({
   ariaLabel,
-  buttonLabel,
+  lineLabel,
   onAdd,
-  placeholder,
-  rows = 5,
+  onCancel,
 }: {
   ariaLabel: string
-  buttonLabel: string
+  lineLabel: string
   onAdd: (body: string) => void
-  placeholder: string
-  rows?: number
+  onCancel: () => void
 }) {
   const [body, setBody] = useState('')
   const [mode, setMode] = useState<'write' | 'preview'>('write')
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+
+  function insertMarkdown({prefix, suffix = '', placeholder = ''}: MarkdownInsertion) {
+    const textarea = textareaRef.current
+    if (!textarea) return
+
+    const start = textarea.selectionStart
+    const end = textarea.selectionEnd
+    const selection = body.slice(start, end) || placeholder
+    const next = `${body.slice(0, start)}${prefix}${selection}${suffix}${body.slice(end)}`
+    const selectionStart = start + prefix.length
+    const selectionEnd = selectionStart + selection.length
+    setBody(next)
+    requestAnimationFrame(() => {
+      textarea.focus()
+      textarea.setSelectionRange(selectionStart, selectionEnd)
+    })
+  }
+
+  function submit() {
+    const value = body.trim()
+    if (!value) return
+    onAdd(value)
+    setBody('')
+    setMode('write')
+  }
 
   return (
-    <div className={styles.commentComposer}>
-      <div className={styles.composerTabs} role="tablist" aria-label={`${ariaLabel} editor mode`}>
-        <button type="button" role="tab" aria-selected={mode === 'write'} onClick={() => setMode('write')}>Write</button>
-        <button type="button" role="tab" aria-selected={mode === 'preview'} onClick={() => setMode('preview')}>Preview</button>
+    <div className={styles.inlineCommentCard}>
+      <div className={styles.inlineCommentHeading}>
+        <span className={styles.commentAvatar} aria-hidden="true">J</span>
+        <strong>Add a comment on line {lineLabel}</strong>
       </div>
-      {mode === 'write' ? (
-        <Textarea
-          aria-label={ariaLabel}
-          block
-          className={styles.commentTextarea}
-          onChange={(event) => setBody(event.target.value)}
-          placeholder={placeholder}
-          resize="vertical"
-          rows={rows}
-          value={body}
-        />
-      ) : (
-        <div className={styles.commentPreview}>{body.trim() || 'Nothing to preview.'}</div>
-      )}
-      <div className={styles.composerFooter}>
-        <span>Markdown text is supported</span>
-        <Button
-          size="small"
-          disabled={!body.trim()}
-          onClick={() => {
-            const value = body.trim()
-            if (!value) return
-            onAdd(value)
-            setBody('')
-            setMode('write')
-          }}
-        >
-          {buttonLabel}
-        </Button>
+      <div className={styles.commentComposer}>
+        <div className={styles.composerToolbar}>
+          <div className={styles.composerTabs} role="tablist" aria-label={`${ariaLabel} editor mode`}>
+            <button type="button" role="tab" aria-selected={mode === 'write'} onClick={() => setMode('write')}>Write</button>
+            <button type="button" role="tab" aria-selected={mode === 'preview'} onClick={() => setMode('preview')}>Preview</button>
+          </div>
+          <div className={styles.markdownToolbar} aria-label="Markdown formatting">
+            {markdownInsertions.map((insertion) => {
+              const Icon = insertion.icon
+              return (
+                <button
+                  aria-label={insertion.label}
+                  disabled={mode !== 'write'}
+                  key={insertion.label}
+                  onClick={() => insertMarkdown(insertion)}
+                  title={insertion.label}
+                  type="button"
+                >
+                  <Icon size={16} />
+                </button>
+              )
+            })}
+          </div>
+        </div>
+        {mode === 'write' ? (
+          <Textarea
+            aria-label={ariaLabel}
+            autoFocus
+            block
+            className={styles.commentTextarea}
+            onChange={(event) => setBody(event.target.value)}
+            placeholder="Leave a comment"
+            ref={textareaRef}
+            resize="vertical"
+            rows={6}
+            value={body}
+          />
+        ) : (
+          <div className={styles.commentPreview}>{body.trim() || 'Nothing to preview.'}</div>
+        )}
+      </div>
+      <div className={styles.inlineComposerFooter}>
+        <span><PaperclipIcon size={16} /> Paste, drop, or click to add files</span>
+        <div className={styles.inlineComposerActions}>
+          <Button size="small" onClick={onCancel}>Cancel</Button>
+          <Button size="small" disabled={!body.trim()} onClick={submit}>Comment</Button>
+          <Button size="small" variant="primary" disabled={!body.trim()} onClick={submit}>Start a review</Button>
+        </div>
       </div>
     </div>
   )
@@ -346,24 +423,64 @@ function PendingCommentCard({
   comment: PendingComment
   onRemove: () => void
 }) {
+  const [isOpen, setIsOpen] = useState(true)
+  const [reply, setReply] = useState('')
+  const [replies, setReplies] = useState<string[]>([])
+
+  function submitReply(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const value = reply.trim()
+    if (!value) return
+    setReplies((current) => [...current, value])
+    setReply('')
+  }
+
   return (
-    <div className={styles.pendingComment}>
-      <div className={styles.pendingCommentHeader}>
-        <div className={styles.pendingCommentIdentity}>
-          <Label variant="attention">Pending</Label>
-          <strong>{`Line ${comment.lineLabel}`}</strong>
+    <article className={styles.pendingComment}>
+      <button
+        aria-expanded={isOpen}
+        className={styles.pendingThreadToggle}
+        onClick={() => setIsOpen((current) => !current)}
+        type="button"
+      >
+        {isOpen ? <ChevronDownIcon size={16} /> : <ChevronRightIcon size={16} />}
+        <span>Comment on line <strong>{comment.lineLabel}</strong></span>
+      </button>
+      {isOpen ? (
+        <div className={styles.pendingThreadBody}>
+          <div className={styles.pendingCommentHeader}>
+            <div className={styles.pendingCommentIdentity}>
+              <span className={styles.commentAvatar} aria-hidden="true">J</span>
+              <strong>You</strong>
+              <span>just now</span>
+            </div>
+            <div className={styles.pendingCommentActions}>
+              <Label variant="attention">Pending</Label>
+              <details>
+                <summary aria-label={`Actions for pending comment on line ${comment.lineLabel}`}>
+                  <KebabHorizontalIcon size={16} />
+                </summary>
+                <div className={styles.pendingCommentMenu}>
+                  <button type="button" onClick={onRemove}>Withdraw pending comment</button>
+                </div>
+              </details>
+            </div>
+          </div>
+          <p>{comment.body}</p>
+          {replies.map((item, index) => <p className={styles.pendingReply} key={`${index}-${item}`}>{item}</p>)}
+          <button className={styles.reactionButton} aria-label="Add reaction" type="button"><SmileyIcon size={16} /></button>
+          <form className={styles.replyComposer} onSubmit={submitReply}>
+            <input
+              aria-label={`Reply to comment on line ${comment.lineLabel}`}
+              onChange={(event) => setReply(event.target.value)}
+              placeholder="Write a reply"
+              value={reply}
+            />
+            {reply.trim() ? <Button size="small" type="submit">Reply</Button> : null}
+          </form>
         </div>
-        <Button
-          aria-label={`Withdraw pending comment on line ${comment.lineLabel}`}
-          size="small"
-          variant="invisible"
-          onClick={onRemove}
-        >
-          Withdraw
-        </Button>
-      </div>
-      <p>{comment.body}</p>
-    </div>
+      ) : null}
+    </article>
   )
 }
 
@@ -445,7 +562,7 @@ function FileDiffReview({
           <div className={styles.codeTable} role="table" aria-label={`Code changes in ${file.path}`}>
             <div className={styles.hunkHeader}>@@ review unit change @@</div>
             {file.lines.map((line, index) => {
-              const lineLabel = String(line.newLine ?? line.oldLine ?? index + 1)
+              const lineLabel = `${line.newLine !== null ? 'R' : 'L'}${line.newLine ?? line.oldLine ?? index + 1}`
               const lineKey = `${index}:${line.oldLine ?? ''}:${line.newLine ?? ''}:${line.kind}`
               const lineComments = comments.filter((comment) => comment.lineKey === lineKey)
               return (
@@ -478,17 +595,15 @@ function FileDiffReview({
                   ))}
                   {activeLine === index ? (
                     <div className={styles.inlineComposer} ref={inlineComposerRef}>
-                      <CommentComposer
+                      <InlineCommentComposer
                         ariaLabel={`Comment on ${file.path} line ${lineLabel}`}
-                        buttonLabel="Add review comment"
-                        placeholder={`Leave a comment on line ${lineLabel}`}
-                        rows={3}
+                        lineLabel={lineLabel}
                         onAdd={(body) => {
                           onAddComment({scope: 'line', body, filePath: file.path, lineKey, lineLabel})
                           setActiveLine(null)
                         }}
+                        onCancel={() => setActiveLine(null)}
                       />
-                      <Button size="small" variant="invisible" onClick={() => setActiveLine(null)}>Cancel</Button>
                     </div>
                   ) : null}
                 </Fragment>
@@ -631,15 +746,6 @@ function CommitReview({commit}: {commit: ReframedCommit}) {
           </div>
         </div>
         <CommitFacts commit={commit} />
-        <details className={styles.reviewContext}>
-          <summary>Review context and focused questions</summary>
-          <div className={styles.contextGrid}>
-            <section><h2>Why it is ordered here</h2><p>{commit.orderingReason}</p></section>
-            <section><h2>Classification</h2><p>{commit.classificationReason}</p><span>Agent confidence {Math.round(commit.confidence * 100)}%</span></section>
-            <section><h2>Dependencies</h2><p>{commit.dependencies.length > 0 ? commit.dependencies.map((dependency) => dependency.replace('commit-', '')).join(', ') : 'None'}</p></section>
-            <section><h2>Review questions</h2><ol>{commit.reviewQuestions.map((question) => <li key={question}>{question}</li>)}</ol></section>
-          </div>
-        </details>
       </header>
 
       <div className={styles.filesToolbar}>
@@ -654,6 +760,16 @@ function CommitReview({commit}: {commit: ReframedCommit}) {
           </Button>
         </div>
       </div>
+
+      <details className={styles.reviewContext}>
+        <summary>Review context and focused questions</summary>
+        <div className={styles.contextGrid}>
+          <section><h2>Why it is ordered here</h2><p>{commit.orderingReason}</p></section>
+          <section><h2>Classification</h2><p>{commit.classificationReason}</p><span>Agent confidence {Math.round(commit.confidence * 100)}%</span></section>
+          <section><h2>Dependencies</h2><p>{commit.dependencies.length > 0 ? commit.dependencies.map((dependency) => dependency.replace('commit-', '')).join(', ') : 'None'}</p></section>
+          <section><h2>Review questions</h2><ol>{commit.reviewQuestions.map((question) => <li key={question}>{question}</li>)}</ol></section>
+        </div>
+      </details>
 
       <div className={styles.fileDiffStream}>
         {commit.files.map((file) => (

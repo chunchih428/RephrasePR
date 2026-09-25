@@ -367,14 +367,16 @@ Do not put one aggregate completion checkbox at the left of a commit option. Age
 - Previous/next file and hunk.
 - A per-file `Viewed` control. Viewed is personal reading progress and never changes Agent or Senior review state.
 - Line selection creates a pending inline comment/evidence item bound to the exact file, side, line, commit, Stack, and Head SHA.
+- Activating a line comment opens a GitHub-like Write/Preview composer beneath that line. Cancel, a second activation of the same line, Escape, or an outside pointer action dismisses an unsubmitted composer.
+- After submission, render the pending comment as a collapsible conversation at its line anchor with author, pending state, reply affordance, and an explicit withdraw action. Pending comments remain local review drafts until the review is submitted and acknowledged.
 - Do not repeat a file-level comment composer below every file; feedback is either anchored to an exact line or submitted once at Rephrased Commit level.
 - A commit-level review composer after the files. It supports comment, Senior approve where authorized, and request changes.
 
 Commit context is shown in the main reading flow in this order: purpose, ordering reason, classification, risk/dependencies, focused questions, evidence, and Directions.
 
-Immediately below the selected commit title, show prominent recorded-state cards for Agent review, Senior review, and approval. Agent and Senior completion use separate checkbox-style marks derived from review evidence; they are not personal `Viewed` controls. Approval remains an explicit separate state, and an Agent Check never implies approval. In the title metadata row, place the immutable risk label immediately before the review-level label using the same badge treatment, followed by compact addition/deletion totals. Changed-line totals are computed from the selected commit's file evidence rather than presentation constants.
+Immediately below the selected commit title, show prominent recorded-state cards for Agent review, Senior review, and approval, followed directly by the changed-files toolbar. Agent and Senior completion use separate checkbox-style marks derived from review evidence; they are not personal `Viewed` controls. Approval remains an explicit separate state, and an Agent Check never implies approval. In the title metadata row, place the immutable risk label immediately before the review-level label using the same badge treatment, followed by compact addition/deletion totals. Changed-line totals are computed from the selected commit's file evidence rather than presentation constants.
 
-Pending inline, file, and commit comments are submitted together with the commit review. Drafts must not be presented as persisted until the server acknowledges them.
+Pending inline and commit comments are submitted together with the commit review. Drafts must not be presented as persisted until the server acknowledges them.
 
 ### Primary actions by state
 
