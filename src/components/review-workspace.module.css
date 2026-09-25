@@ -18,9 +18,9 @@
 
 .stackSummary {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
-  gap: 40px;
-  padding: 24px;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
+  gap: 32px;
+  padding: 20px 24px;
   border: 1px solid var(--borderColor-default, #d0d7de);
   border-radius: 8px;
   background: var(--bgColor-default, #ffffff);
@@ -43,32 +43,6 @@
   line-height: 1.4;
 }
 
-.stackMeta {
-  margin: 6px 0 0;
-  color: var(--fgColor-muted, #59636e);
-  font-size: 13px;
-}
-
-.changeStats {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 18px;
-  color: var(--fgColor-muted, #59636e);
-  font-size: 13px;
-}
-
-.changeStats > * + *::before {
-  content: '·';
-  margin-right: 10px;
-  color: var(--fgColor-muted, #59636e);
-}
-
-.changeStats strong {
-  color: var(--fgColor-default, #1f2328);
-}
-
 .additions {
   color: var(--fgColor-success, #1a7f37);
 }
@@ -77,39 +51,21 @@
   color: var(--fgColor-danger, #cf222e);
 }
 
-.progressGroup {
+.stackReviewStatus {
   display: grid;
-  gap: 16px;
+  gap: 7px;
   align-content: center;
 }
 
-.progressGroup > div > span {
+.stackReviewStatus > span {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 6px;
   color: var(--fgColor-muted, #59636e);
   font-size: 13px;
 }
 
-.progressGroup strong {
-  color: var(--fgColor-default, #1f2328);
-}
-
-.progressNotice {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 10px 14px;
-  border: 1px solid var(--borderColor-success-muted, #aceebb);
-  border-radius: 6px;
-  background: var(--bgColor-success-muted, #dafbe1);
-  color: var(--fgColor-success, #1a7f37);
-  font-size: 13px;
-}
-
-.progressNotice span {
+.stackReviewStatus strong {
   color: var(--fgColor-default, #1f2328);
 }
 
@@ -349,7 +305,7 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  margin-top: 10px;
+  margin: 0;
   color: var(--fgColor-muted, #59636e);
   font-size: 12px;
 }
@@ -492,14 +448,11 @@
 }
 
 .filesToolbar {
-  position: sticky;
-  z-index: 5;
-  top: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-  margin-bottom: 14px;
+  margin-top: 14px;
   padding: 10px 12px;
   border: 1px solid var(--borderColor-default, #d0d7de);
   border-radius: 6px;
@@ -507,11 +460,24 @@
 }
 
 .filesToolbar > div,
+.filesToolbarSummary,
 .filesToolbarActions,
 .filesToolbarActions > span {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.filesToolbarSummary {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+.toolbarDivider {
+  width: 1px;
+  height: 20px;
+  margin: 0 2px;
+  background: var(--borderColor-muted, #d8dee4);
 }
 
 .filesToolbar {
@@ -611,7 +577,7 @@
 
 .codeTable {
   overflow-x: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
   font-size: 12px;
 }
 
@@ -678,7 +644,7 @@
   border-top: 1px solid var(--borderColor-muted, #d8dee4);
   border-bottom: 1px solid var(--borderColor-muted, #d8dee4);
   background: var(--bgColor-success-muted, #dafbe1);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: inherit;
 }
 
 .inlineCommentCard {
@@ -821,12 +787,12 @@
 
 .pendingComment {
   overflow: visible;
-  margin: 10px 16px 10px 122px;
+  margin: 10px 16px 10px 142px;
   border: 1px solid var(--borderColor-default, #d0d7de);
   border-radius: 7px;
   background: var(--bgColor-default, #ffffff);
   box-shadow: var(--shadow-resting-small, 0 1px 2px rgba(31, 35, 40, 0.08));
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: inherit;
 }
 
 .pendingThreadToggle {
@@ -1136,10 +1102,6 @@
 
   .inlineComposer {
     padding-left: 16px;
-  }
-
-  .pendingComment {
-    margin-left: 16px;
   }
 
   .composerToolbar,
