@@ -82,7 +82,7 @@ export const qnnWorkspace: PullRequestWorkspace = {
         classificationReason:
           'Alters hardware backend device configuration and numerical precision representation.',
         risk: 'high',
-        status: 'senior-approved',
+        status: 'needs-senior-review',
         crossRoundState: 'unchanged',
         dependencies: [],
         reviewQuestions: [

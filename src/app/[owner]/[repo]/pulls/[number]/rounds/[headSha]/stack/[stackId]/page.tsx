@@ -1,10 +1,35 @@
 import {ReviewWorkspace} from '@/components/review-workspace'
+import type {PullRequestWorkspace} from '@/domain/review-stack'
 import {qnnPr29Workspace, qnnWorkspace} from '@/fixtures/qnn-workspace'
 import {fixtureWorkspace} from '@/fixtures/workspace'
 import {readVerifiedWorkspace} from '@/server/reviewstack/attempt-store'
+import {submitRephrasedCommitReview} from '@/server/review-routing/actions'
+import {getFixtureReviewRoutingRuntime} from '@/server/review-routing/fixture-runtime'
+import {fixtureIdentityEntries} from '@/server/github/fixture/fixture-data'
 import {notFound} from 'next/navigation'
 
 export const dynamic = 'force-dynamic'
+
+function reviewStateFor(commitIds: readonly string[]) {
+  const runtime = getFixtureReviewRoutingRuntime()
+  const actorId = fixtureIdentityEntries[0]?.identity.providerUserId
+  if (!runtime || !actorId) return {}
+  return Object.fromEntries(commitIds.flatMap((commitId) => {
+    const record = runtime.store.getRecord(actorId, commitId)
+    return record ? [[commitId, {status: record.state, version: record.version}]] : []
+  }))
+}
+
+function fixtureReviewWorkspace(workspace: PullRequestWorkspace, initialCommitId?: string) {
+  return (
+    <ReviewWorkspace
+      initialCommitId={initialCommitId}
+      initialReviewStates={reviewStateFor(workspace.activeStack.commits.map((item) => item.id))}
+      submitReview={submitRephrasedCommitReview}
+      workspace={workspace}
+    />
+  )
+}
 
 export default async function StackPage({
   params,
@@ -23,7 +48,7 @@ export default async function StackPage({
     number === String(fixtureWorkspace.pullRequest.number) &&
     headSha === fixtureWorkspace.rounds[0]?.headSha
   ) {
-    return <ReviewWorkspace workspace={fixtureWorkspace} initialCommitId={commit} />
+    return fixtureReviewWorkspace(fixtureWorkspace, commit)
   }
   if (
     owner === 'onnxruntime' &&
@@ -32,7 +57,7 @@ export default async function StackPage({
     headSha === qnnWorkspace.rounds[0]?.headSha &&
     stackId === qnnWorkspace.activeStack.id
   ) {
-    return <ReviewWorkspace workspace={qnnWorkspace} initialCommitId={commit} />
+    return fixtureReviewWorkspace(qnnWorkspace, commit)
   }
   if (
     owner === qnnPr29Workspace.repository.owner &&

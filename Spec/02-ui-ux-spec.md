@@ -362,6 +362,7 @@ Do not put one aggregate completion checkbox at the left of a commit option. Age
 - Back navigation to the Reframed Commit index and the selected commit's title/context.
 - Search/filter controls and a vertical file-diff stream scoped to the selected commit.
 - Unified/split toggle.
+- Split view is a real two-pane Base/Rephrased Commit diff. Deletions render only on the Base side, additions only on the Rephrased Commit side, context appears on both sides, and each comment anchor remains attached to its original side and line.
 - Ignore whitespace.
 - Collapse unchanged lines.
 - Previous/next file and hunk.
@@ -369,14 +370,14 @@ Do not put one aggregate completion checkbox at the left of a commit option. Age
 - Line selection creates a pending inline comment/evidence item bound to the exact file, side, line, commit, Stack, and Head SHA.
 - Activating a line comment opens a GitHub-like Write/Preview composer beneath that line. Cancel, a second activation of the same line, Escape, or an outside pointer action dismisses an unsubmitted composer.
 - After submission, render the pending comment as a collapsible conversation at its line anchor with author, pending state, reply affordance, and an explicit withdraw action. Preserve the old/new line-number gutters, start an accented anchor band immediately to their right, and inset the conversation card within that band instead of aligning the card itself to the code text. Pending comments remain local review drafts until the review is submitted and acknowledged.
-- Do not repeat a file-level comment composer below every file; feedback is either anchored to an exact line or submitted once at Rephrased Commit level.
-- A commit-level review composer after the files. It supports comment, Senior approve where authorized, and request changes.
+- Do not repeat an always-visible file-level comment composer below every file. A comment icon in each file header opens one on-demand composer anchored to that exact file.
+- The Rephrased Commit review composer is not a fixed page section. The changed-files toolbar's `Submit review` action opens it as a modal dialog; outside pointer, Escape, Cancel, or Close dismisses it when no submission is in flight. It contains only `Comment` and authorized `Approve` decisions.
 
 Commit context is shown in the main reading flow in this order: purpose, ordering reason, classification, risk/dependencies, focused questions, evidence, and Directions.
 
-Immediately below the selected commit purpose, show one changed-files toolbar containing the file count, immutable risk label, review-level label, compact addition/deletion totals, personal Viewed progress, and the review action. Place the prominent recorded-state cards for Agent review, Senior review, and approval immediately after this toolbar. Agent and Senior completion use separate checkbox-style marks derived from review evidence; they are not personal `Viewed` controls. Approval remains an explicit separate state, and an Agent Check never implies approval. Changed-line totals are computed from the selected commit's file evidence rather than presentation constants.
+Immediately below the selected commit purpose, show one changed-files toolbar containing the file count followed immediately by compact addition/deletion totals, then immutable risk and review-level labels, personal Viewed progress, and the review action. Place the prominent recorded-state cards for Agent review, Senior review, and approval immediately after this toolbar. Agent and Senior completion use separate checkbox-style marks derived from review evidence; they are not personal `Viewed` controls. Approval remains an explicit separate state, and an Agent Check never implies approval. Changed-line totals are computed from the selected commit's file evidence rather than presentation constants.
 
-Pending inline and commit comments are submitted together with the commit review. Drafts must not be presented as persisted until the server acknowledges them.
+Pending inline, file, and commit comments are submitted together with the commit review. Drafts must not be presented as persisted until the server acknowledges them. Senior approval is likewise derived from the authorized, exact-target Review Record returned by the server; the client must not hardcode or optimistically invent an approved state.
 
 ### Primary actions by state
 

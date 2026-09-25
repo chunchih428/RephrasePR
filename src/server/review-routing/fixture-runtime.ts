@@ -1,5 +1,9 @@
 import {fixtureWorkspace} from '@/fixtures/workspace'
-import {fixtureReviewStackRound} from '@/server/github/fixture/fixture-data'
+import {qnnWorkspace} from '@/fixtures/qnn-workspace'
+import {
+  fixtureQnnRound,
+  fixtureReviewStackRound,
+} from '@/server/github/fixture/fixture-data'
 import {getFixtureGitHubRuntime} from '@/server/github/fixture/fixture-runtime'
 import {InMemoryReviewRoutingStore} from './in-memory-store'
 import {ReviewRoutingService} from './service'
@@ -7,18 +11,22 @@ import type {ReviewRoutingTarget, ReviewRoutingTargetPort} from './types'
 
 class FixtureReviewRoutingTargetAdapter implements ReviewRoutingTargetPort {
   async findCommit(reframedCommitId: string): Promise<ReviewRoutingTarget | null> {
-    const commit = fixtureWorkspace.activeStack.commits.find((item) => item.id === reframedCommitId)
-    if (!commit) return null
+    const fixture = [
+      {workspace: fixtureWorkspace, round: fixtureReviewStackRound},
+      {workspace: qnnWorkspace, round: fixtureQnnRound},
+    ].find(({workspace}) => workspace.activeStack.commits.some((item) => item.id === reframedCommitId))
+    const commit = fixture?.workspace.activeStack.commits.find((item) => item.id === reframedCommitId)
+    if (!fixture || !commit) return null
     return {
-      repository: fixtureReviewStackRound.repository,
-      pullRequestNumber: fixtureReviewStackRound.pullRequestNumber,
-      reviewRoundId: fixtureReviewStackRound.id,
-      baseSha: fixtureReviewStackRound.baseSha,
-      originalHeadSha: fixtureReviewStackRound.originalHeadSha,
+      repository: fixture.round.repository,
+      pullRequestNumber: fixture.round.pullRequestNumber,
+      reviewRoundId: fixture.round.id,
+      baseSha: fixture.round.baseSha,
+      originalHeadSha: fixture.round.originalHeadSha,
       isCurrentRound: true,
-      stackRevisionId: fixtureWorkspace.activeStack.id,
-      stackIsActive: fixtureWorkspace.activeStack.lifecycle === 'active',
-      stackIsVerified: fixtureWorkspace.activeStack.verifiedTree,
+      stackRevisionId: fixture.workspace.activeStack.id,
+      stackIsActive: fixture.workspace.activeStack.lifecycle === 'active',
+      stackIsVerified: fixture.workspace.activeStack.verifiedTree,
       reframedCommitId: commit.id,
       originalLevel: commit.level,
     }
@@ -29,9 +37,10 @@ export function createFixtureReviewRoutingRuntime(now: () => Date = () => new Da
   const github = getFixtureGitHubRuntime()
   if (!github) return null
   const store = new InMemoryReviewRoutingStore(now)
+  const targets = new FixtureReviewRoutingTargetAdapter()
   const service = new ReviewRoutingService(
     github.authorization,
-    new FixtureReviewRoutingTargetAdapter(),
+    targets,
     {
       async canSeniorReview(identity) {
         return identity.providerUserId === '1001'
@@ -39,7 +48,7 @@ export function createFixtureReviewRoutingRuntime(now: () => Date = () => new Da
     },
     store,
   )
-  return Object.freeze({service, store})
+  return Object.freeze({service, store, targets})
 }
 
 let runtime: ReturnType<typeof createFixtureReviewRoutingRuntime> | undefined

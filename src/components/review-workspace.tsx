@@ -6,6 +6,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  CommentDiscussionIcon,
   CodeReviewIcon,
   CodeIcon,
   EyeIcon,
@@ -22,6 +23,7 @@ import {
   QuoteIcon,
   SmileyIcon,
   TasklistIcon,
+  XIcon,
 } from '@primer/octicons-react'
 import {Button, IconButton, Label, ProgressBar, Textarea} from '@primer/react'
 import Link from 'next/link'
@@ -40,6 +42,8 @@ import styles from './review-workspace.module.css'
 interface ReviewWorkspaceProps {
   workspace: PullRequestWorkspace
   initialCommitId?: string
+  initialReviewStates?: Record<string, HumanReviewViewState>
+  submitReview?: SubmitReview
 }
 
 type ReviewLaneState = {
@@ -47,7 +51,7 @@ type ReviewLaneState = {
   tone: 'complete' | 'pending' | 'attention' | 'muted'
 }
 
-type PendingComment = {
+type PendingLineComment = {
   id: string
   scope: 'line'
   body: string
@@ -56,7 +60,41 @@ type PendingComment = {
   lineLabel: string
 }
 
-type ReviewDecision = 'comment' | 'approve' | 'changes_requested'
+type PendingFileComment = {
+  id: string
+  scope: 'file'
+  body: string
+  filePath: string
+}
+
+type PendingComment = PendingLineComment | PendingFileComment
+type PendingCommentInput = Omit<PendingLineComment, 'id'> | Omit<PendingFileComment, 'id'>
+
+type ReviewDecision = 'comment' | 'approve'
+
+type HumanReviewViewState = {
+  status: 'pending' | 'in_review' | 'approved' | 'changes_requested'
+  version: number
+  updatedAt?: string
+}
+
+type SubmitReview = (input: {
+  reframedCommitId: string
+  expectedVersion: number
+  idempotencyKey: string
+  decision: 'approve'
+}) => Promise<HumanReviewViewState>
+
+function applyHumanReviewState(
+  commit: ReframedCommit,
+  reviewState: HumanReviewViewState | undefined,
+): ReframedCommit {
+  if (!reviewState) return commit
+  return {
+    ...commit,
+    status: reviewState.status === 'approved' ? 'senior-approved' : 'needs-senior-review',
+  }
+}
 
 const levelCopy: Record<ReviewLevel, string> = {
   high: 'High-level',
@@ -298,14 +336,14 @@ const markdownInsertions: MarkdownInsertion[] = [
   {label: 'Mention', prefix: '@', placeholder: 'username', icon: MentionIcon},
 ]
 
-function InlineCommentComposer({
+function ReviewCommentComposer({
   ariaLabel,
-  lineLabel,
+  heading,
   onAdd,
   onCancel,
 }: {
   ariaLabel: string
-  lineLabel: string
+  heading: string
   onAdd: (body: string) => void
   onCancel: () => void
 }) {
@@ -342,7 +380,7 @@ function InlineCommentComposer({
     <div className={styles.inlineCommentCard}>
       <div className={styles.inlineCommentHeading}>
         <span className={styles.commentAvatar} aria-hidden="true">J</span>
-        <strong>Add a comment on line {lineLabel}</strong>
+        <strong>{heading}</strong>
       </div>
       <div className={styles.commentComposer}>
         <div className={styles.composerToolbar}>
@@ -407,6 +445,7 @@ function PendingCommentCard({
   const [isOpen, setIsOpen] = useState(true)
   const [reply, setReply] = useState('')
   const [replies, setReplies] = useState<string[]>([])
+  const anchorLabel = comment.scope === 'line' ? `line ${comment.lineLabel}` : `file ${comment.filePath}`
 
   function submitReply(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -425,7 +464,7 @@ function PendingCommentCard({
         type="button"
       >
         {isOpen ? <ChevronDownIcon size={16} /> : <ChevronRightIcon size={16} />}
-        <span>Comment on line <strong>{comment.lineLabel}</strong></span>
+        <span>Comment on <strong>{anchorLabel}</strong></span>
       </button>
       {isOpen ? (
         <div className={styles.pendingThreadBody}>
@@ -438,7 +477,7 @@ function PendingCommentCard({
             <div className={styles.pendingCommentActions}>
               <Label variant="attention">Pending</Label>
               <details>
-                <summary aria-label={`Actions for pending comment on line ${comment.lineLabel}`}>
+                <summary aria-label={`Actions for pending comment on ${anchorLabel}`}>
                   <KebabHorizontalIcon size={16} />
                 </summary>
                 <div className={styles.pendingCommentMenu}>
@@ -452,7 +491,7 @@ function PendingCommentCard({
           <button className={styles.reactionButton} aria-label="Add reaction" type="button"><SmileyIcon size={16} /></button>
           <form className={styles.replyComposer} onSubmit={submitReply}>
             <input
-              aria-label={`Reply to comment on line ${comment.lineLabel}`}
+              aria-label={`Reply to comment on ${anchorLabel}`}
               onChange={(event) => setReply(event.target.value)}
               placeholder="Write a reply"
               value={reply}
@@ -476,20 +515,22 @@ function FileDiffReview({
   comments: PendingComment[]
   file: ChangedFile
   isViewed: boolean
-  onAddComment: (comment: Omit<PendingComment, 'id'>) => void
+  onAddComment: (comment: PendingCommentInput) => void
   onRemoveComment: (commentId: string) => void
   onViewedChange: (viewed: boolean) => void
 }) {
   const [layout, setLayout] = useState<'unified' | 'split'>('unified')
   const [activeLine, setActiveLine] = useState<number | null>(null)
-  const inlineComposerRef = useRef<HTMLDivElement>(null)
+  const [fileComposerOpen, setFileComposerOpen] = useState(false)
+  const activeComposerRef = useRef<HTMLDivElement>(null)
+  const fileComments = comments.filter((comment) => comment.scope === 'file')
 
   useEffect(() => {
-    if (activeLine === null) return
+    if (activeLine === null && !fileComposerOpen) return
 
     const closeOnOutsidePointer = (event: PointerEvent) => {
       const target = event.target
-      if (!(target instanceof Node) || inlineComposerRef.current?.contains(target)) return
+      if (!(target instanceof Node) || activeComposerRef.current?.contains(target)) return
       if (target instanceof Element) {
         const trigger = target.closest<HTMLButtonElement>('button[data-line-comment-index]')
         if (
@@ -498,11 +539,16 @@ function FileDiffReview({
         ) {
           return
         }
+        if (target.closest<HTMLButtonElement>('button[data-file-comment-trigger]')) return
       }
       setActiveLine(null)
+      setFileComposerOpen(false)
     }
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setActiveLine(null)
+      if (event.key === 'Escape') {
+        setActiveLine(null)
+        setFileComposerOpen(false)
+      }
     }
 
     document.addEventListener('pointerdown', closeOnOutsidePointer)
@@ -511,7 +557,83 @@ function FileDiffReview({
       document.removeEventListener('pointerdown', closeOnOutsidePointer)
       document.removeEventListener('keydown', closeOnEscape)
     }
-  }, [activeLine, file.path])
+  }, [activeLine, file.path, fileComposerOpen])
+
+  function lineIdentity(line: ChangedFile['lines'][number], index: number) {
+    return {
+      label: `${line.newLine !== null ? 'R' : 'L'}${line.newLine ?? line.oldLine ?? index + 1}`,
+      key: `${index}:${line.oldLine ?? ''}:${line.newLine ?? ''}:${line.kind}`,
+      side: line.newLine !== null ? 'right' as const : 'left' as const,
+    }
+  }
+
+  function lineCommentTrigger(lineLabel: string, index: number) {
+    return (
+      <button
+        type="button"
+        className={styles.addLineComment}
+        aria-label={`Add comment on line ${lineLabel}`}
+        aria-expanded={activeLine === index}
+        data-line-comment-file={file.path}
+        data-line-comment-index={index}
+        onClick={() => {
+          setFileComposerOpen(false)
+          setActiveLine((current) => current === index ? null : index)
+        }}
+      >
+        <PlusIcon size={14} />
+      </button>
+    )
+  }
+
+  function lineFeedback(line: ChangedFile['lines'][number], index: number, split = false) {
+    const identity = lineIdentity(line, index)
+    const lineComments = comments.filter(
+      (comment): comment is PendingLineComment => comment.scope === 'line' && comment.lineKey === identity.key,
+    )
+    if (lineComments.length === 0 && activeLine !== index) return null
+
+    const content = (
+      <>
+        {lineComments.length > 0 ? (
+          <div className={`${split ? styles.splitCommentThreads : styles.inlineCommentThreads} ${styles[`thread_${line.kind}`]}`}>
+            {lineComments.map((comment) => (
+              <PendingCommentCard
+                comment={comment}
+                key={comment.id}
+                onRemove={() => onRemoveComment(comment.id)}
+              />
+            ))}
+          </div>
+        ) : null}
+        {activeLine === index ? (
+          <div
+            className={`${split ? styles.splitInlineComposer : styles.inlineComposer} ${styles[`thread_${line.kind}`]}`}
+            ref={activeComposerRef}
+          >
+            <ReviewCommentComposer
+              ariaLabel={`Comment on ${file.path} line ${identity.label}`}
+              heading={`Add a comment on line ${identity.label}`}
+              onAdd={(body) => {
+                onAddComment({scope: 'line', body, filePath: file.path, lineKey: identity.key, lineLabel: identity.label})
+                setActiveLine(null)
+              }}
+              onCancel={() => setActiveLine(null)}
+            />
+          </div>
+        ) : null}
+      </>
+    )
+
+    if (!split) return content
+    return (
+      <div className={styles.splitFeedbackRow}>
+        <div className={`${styles.splitFeedbackPane} ${styles[`splitFeedback_${identity.side}`]}`}>
+          {content}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className={styles.fileReviewColumn}>
@@ -531,9 +653,46 @@ function FileDiffReview({
               <input type="checkbox" checked={isViewed} onChange={(event) => onViewedChange(event.target.checked)} />
               Viewed
             </label>
+            <IconButton
+              aria-label={`Comment on file ${file.path}`}
+              aria-expanded={fileComposerOpen}
+              data-file-comment-trigger="true"
+              icon={CommentDiscussionIcon}
+              size="small"
+              variant="invisible"
+              onClick={() => {
+                setActiveLine(null)
+                setFileComposerOpen((current) => !current)
+              }}
+            />
             <IconButton aria-label={`Options for ${file.path}`} icon={KebabHorizontalIcon} size="small" variant="invisible" />
           </div>
         </header>
+
+        {fileComments.length > 0 ? (
+          <div className={styles.fileCommentThreads}>
+            {fileComments.map((comment) => (
+              <PendingCommentCard
+                comment={comment}
+                key={comment.id}
+                onRemove={() => onRemoveComment(comment.id)}
+              />
+            ))}
+          </div>
+        ) : null}
+        {fileComposerOpen ? (
+          <div className={styles.fileCommentComposer} ref={activeComposerRef}>
+            <ReviewCommentComposer
+              ariaLabel={`Comment on file ${file.path}`}
+              heading="Add a comment on this file"
+              onAdd={(body) => {
+                onAddComment({scope: 'file', body, filePath: file.path})
+                setFileComposerOpen(false)
+              }}
+              onCancel={() => setFileComposerOpen(false)}
+            />
+          </div>
+        ) : null}
 
         {file.lines.length === 0 ? (
           <div className={styles.unavailableHunk}>
@@ -543,61 +702,53 @@ function FileDiffReview({
           <div className={styles.codeTable} role="table" aria-label={`Code changes in ${file.path}`}>
             <div className={styles.hunkHeader}>@@ review unit change @@</div>
             {file.lines.map((line, index) => {
-              const lineLabel = `${line.newLine !== null ? 'R' : 'L'}${line.newLine ?? line.oldLine ?? index + 1}`
-              const lineKey = `${index}:${line.oldLine ?? ''}:${line.newLine ?? ''}:${line.kind}`
-              const lineComments = comments.filter((comment) => comment.lineKey === lineKey)
+              const identity = lineIdentity(line, index)
               return (
                 <Fragment key={`${index}-${line.content}`}>
                   <div className={`${styles.codeLine} ${styles[`line_${line.kind}`]}`} role="row">
                     <span className={styles.lineNumber} role="cell">{line.oldLine ?? ''}</span>
                     <span className={styles.lineNumber} role="cell">{line.newLine ?? ''}</span>
-                    <button
-                      type="button"
-                      className={styles.addLineComment}
-                      aria-label={`Add comment on line ${lineLabel}`}
-                      aria-expanded={activeLine === index}
-                      data-line-comment-file={file.path}
-                      data-line-comment-index={index}
-                      onClick={() => setActiveLine((current) => current === index ? null : index)}
-                    >
-                      <PlusIcon size={14} />
-                    </button>
+                    {lineCommentTrigger(identity.label, index)}
                     <span className={styles.lineSign} aria-hidden="true">
                       {line.kind === 'addition' ? '+' : line.kind === 'deletion' ? '−' : ' '}
                     </span>
                     <code role="cell">{line.content || ' '}</code>
                   </div>
-                  {lineComments.length > 0 ? (
-                    <div className={`${styles.inlineCommentThreads} ${styles[`thread_${line.kind}`]}`}>
-                      {lineComments.map((comment) => (
-                        <PendingCommentCard
-                          comment={comment}
-                          key={comment.id}
-                          onRemove={() => onRemoveComment(comment.id)}
-                        />
-                      ))}
-                    </div>
-                  ) : null}
-                  {activeLine === index ? (
-                    <div className={`${styles.inlineComposer} ${styles[`thread_${line.kind}`]}`} ref={inlineComposerRef}>
-                      <InlineCommentComposer
-                        ariaLabel={`Comment on ${file.path} line ${lineLabel}`}
-                        lineLabel={lineLabel}
-                        onAdd={(body) => {
-                          onAddComment({scope: 'line', body, filePath: file.path, lineKey, lineLabel})
-                          setActiveLine(null)
-                        }}
-                        onCancel={() => setActiveLine(null)}
-                      />
-                    </div>
-                  ) : null}
+                  {lineFeedback(line, index)}
                 </Fragment>
               )
             })}
           </div>
         ) : (
-          <div className={styles.splitNotice}>
-            Split view keeps the same line-comment anchors. The local fixture currently renders the unified hunk preview.
+          <div className={styles.splitCodeTable} role="table" aria-label={`Split code changes in ${file.path}`}>
+            <div className={styles.splitHunkHeader}>
+              <span>Base</span>
+              <span>Rephrased Commit</span>
+            </div>
+            {file.lines.map((line, index) => {
+              const identity = lineIdentity(line, index)
+              const oldVisible = line.kind !== 'addition'
+              const newVisible = line.kind !== 'deletion'
+              return (
+                <Fragment key={`split-${index}-${line.content}`}>
+                  <div className={styles.splitCodeLine} role="row">
+                    <div className={`${styles.splitPane} ${line.kind === 'deletion' ? styles.splitPaneDeletion : ''} ${!oldVisible ? styles.splitPaneEmpty : ''}`}>
+                      <span className={styles.splitLineNumber} role="cell">{line.oldLine ?? ''}</span>
+                      {identity.side === 'left' ? lineCommentTrigger(identity.label, index) : <span className={styles.splitCommentSpacer} />}
+                      <span className={styles.lineSign}>{line.kind === 'deletion' ? '−' : ' '}</span>
+                      <code role="cell">{oldVisible ? line.content || ' ' : ' '}</code>
+                    </div>
+                    <div className={`${styles.splitPane} ${line.kind === 'addition' ? styles.splitPaneAddition : ''} ${!newVisible ? styles.splitPaneEmpty : ''}`}>
+                      <span className={styles.splitLineNumber} role="cell">{line.newLine ?? ''}</span>
+                      {identity.side === 'right' ? lineCommentTrigger(identity.label, index) : <span className={styles.splitCommentSpacer} />}
+                      <span className={styles.lineSign}>{line.kind === 'addition' ? '+' : ' '}</span>
+                      <code role="cell">{newVisible ? line.content || ' ' : ' '}</code>
+                    </div>
+                  </div>
+                  {lineFeedback(line, index, true)}
+                </Fragment>
+              )
+            })}
           </div>
         )}
       </section>
@@ -605,46 +756,104 @@ function FileDiffReview({
   )
 }
 
-function CommitReviewComposer({
+function CommitReviewDialog({
   commit,
   comment,
   decision,
   pendingCommentCount,
+  reviewState,
+  submitReview,
+  onClose,
   onCommentChange,
   onDecisionChange,
+  onReviewStateChange,
 }: {
   commit: ReframedCommit
   comment: string
   decision: ReviewDecision
   pendingCommentCount: number
+  reviewState: HumanReviewViewState
+  submitReview?: SubmitReview
+  onClose: () => void
   onCommentChange: (value: string) => void
   onDecisionChange: (value: ReviewDecision) => void
+  onReviewStateChange: (state: HumanReviewViewState) => void
 }) {
-  const [notice, setNotice] = useState('')
-  const canSeniorApprove = commit.level !== 'low'
+  const [error, setError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const canSeniorApprove = commit.level !== 'low' && reviewState.status !== 'approved'
 
-  function submitReview(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !isSubmitting) onClose()
+    }
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [isSubmitting, onClose])
+
+  async function submitDecision(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const commentCount = pendingCommentCount + (comment.trim() ? 1 : 0)
-    setNotice(
-      `Previewed ${decision.replace('_', ' ')} with ${commentCount} pending ${commentCount === 1 ? 'comment' : 'comments'}. Fixture mode did not persist or send this review.`,
-    )
+    setError('')
+    if (decision === 'comment') {
+      setError('Comment persistence is not connected yet. Your inline, file, and overall comments remain pending in this browser session.')
+      return
+    }
+    if (!submitReview) {
+      setError('Authenticated approval submission is unavailable for this Review Stack.')
+      return
+    }
+    setIsSubmitting(true)
+    try {
+      const state = await submitReview({
+        reframedCommitId: commit.id,
+        expectedVersion: reviewState.version,
+        idempotencyKey: crypto.randomUUID(),
+        decision: 'approve',
+      })
+      onReviewStateChange(state)
+      onClose()
+    } catch (submissionError) {
+      setError(submissionError instanceof Error ? submissionError.message : 'The approval could not be recorded.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
-    <section className={styles.commitReviewComposer} id="commit-review" aria-labelledby="commit-review-heading">
-      <div className={styles.commentSectionHeading}>
-        <CodeReviewIcon size={20} />
-        <div>
-          <h2 id="commit-review-heading">Submit review for this Rephrased Commit</h2>
-          <span>{pendingCommentCount} pending inline comments</span>
-        </div>
-      </div>
-      <form onSubmit={submitReview}>
+    <div
+      className={styles.reviewDialogBackdrop}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !isSubmitting) onClose()
+      }}
+    >
+      <section
+        aria-labelledby="commit-review-heading"
+        aria-modal="true"
+        className={styles.commitReviewDialog}
+        id="commit-review"
+        role="dialog"
+      >
+        <header className={styles.reviewDialogHeader}>
+          <div className={styles.commentSectionHeading}>
+            <CodeReviewIcon size={20} />
+            <div>
+              <h2 id="commit-review-heading">Submit review for this Rephrased Commit</h2>
+              <span>{pendingCommentCount} pending {pendingCommentCount === 1 ? 'comment' : 'comments'}</span>
+            </div>
+          </div>
+          <IconButton aria-label="Close review dialog" disabled={isSubmitting} icon={XIcon} onClick={onClose} variant="invisible" />
+        </header>
+        <form onSubmit={submitDecision}>
         <div className={styles.commitCommentBox}>
           <div className={styles.composerTabs}><strong>Write</strong><span>Markdown text is supported</span></div>
           <Textarea
             aria-label="Overall comment for this Rephrased Commit"
+            autoFocus
             block
             className={styles.commitTextarea}
             onChange={(event) => onCommentChange(event.target.value)}
@@ -658,7 +867,7 @@ function CommitReviewComposer({
           <legend>Review decision</legend>
           <label>
             <input type="radio" name="review-decision" checked={decision === 'comment'} onChange={() => onDecisionChange('comment')} />
-            <span><strong>Comment</strong><small>Submit feedback without an approval decision.</small></span>
+            <span><strong>Comment</strong><small>Submit feedback without approving this Rephrased Commit.</small></span>
           </label>
           <label className={!canSeniorApprove ? styles.disabledChoice : undefined}>
             <input
@@ -670,33 +879,47 @@ function CommitReviewComposer({
             />
             <span>
               <strong>Approve commit</strong>
-              <small>{canSeniorApprove ? 'Record the Senior review decision.' : 'Low-level commits are completed by Agent review, not Senior approval.'}</small>
+              <small>{canSeniorApprove
+                ? 'Record an authorized Senior approval for this exact Review Round and Stack.'
+                : reviewState.status === 'approved'
+                  ? 'This Rephrased Commit is already approved.'
+                  : 'Low-level commits are completed by Agent review, not Senior approval.'}</small>
             </span>
-          </label>
-          <label>
-            <input type="radio" name="review-decision" checked={decision === 'changes_requested'} onChange={() => onDecisionChange('changes_requested')} />
-            <span><strong>Request changes</strong><small>Record that this commit needs changes before approval.</small></span>
           </label>
         </fieldset>
         <div className={styles.submitReviewRow}>
-          <span>Local fixture preview: authenticated submission is not wired and no GitHub mutation is sent.</span>
-          <Button type="submit" variant="primary">Submit review</Button>
+          <span>Approval is recorded in Review Stack only; it does not mutate the GitHub pull request.</span>
+          <Button disabled={isSubmitting || (decision === 'approve' && !canSeniorApprove)} type="submit" variant="primary">
+            {isSubmitting ? 'Submitting…' : decision === 'approve' ? 'Approve commit' : 'Submit comment'}
+          </Button>
         </div>
-        {notice ? <p className={styles.submissionNotice} role="status">{notice}</p> : null}
+        {error ? <p className={styles.submissionNotice} role="alert">{error}</p> : null}
       </form>
-    </section>
+      </section>
+    </div>
   )
 }
 
-function CommitReview({commit}: {commit: ReframedCommit}) {
+function CommitReview({
+  commit,
+  reviewState,
+  submitReview,
+  onReviewStateChange,
+}: {
+  commit: ReframedCommit
+  reviewState: HumanReviewViewState
+  submitReview?: SubmitReview
+  onReviewStateChange: (state: HumanReviewViewState) => void
+}) {
   const [viewedFiles, setViewedFiles] = useState<Set<string>>(() => new Set())
   const [pendingComments, setPendingComments] = useState<PendingComment[]>([])
   const [commitComment, setCommitComment] = useState('')
   const [decision, setDecision] = useState<ReviewDecision>('comment')
+  const [reviewDialogOpen, setReviewDialogOpen] = useState(false)
   const changedLines = getChangedLineStats(commit)
   const pendingCommentSequence = useRef(0)
 
-  function addPendingComment(comment: Omit<PendingComment, 'id'>) {
+  function addPendingComment(comment: PendingCommentInput) {
     pendingCommentSequence.current += 1
     setPendingComments((current) => [
       ...current,
@@ -722,25 +945,25 @@ function CommitReview({commit}: {commit: ReframedCommit}) {
           <div className={styles.filesToolbarSummary}>
             <FileDiffIcon size={16} />
             <strong>{commit.files.length} changed {commit.files.length === 1 ? 'file' : 'files'}</strong>
+            <span
+              className={styles.changedLineTotals}
+              aria-label={`${changedLines.total} changed lines`}
+              title={`${changedLines.total} changed lines across ${commit.files.length} ${commit.files.length === 1 ? 'file' : 'files'}`}
+            >
+              <span className={styles.additions}>+{changedLines.additions}</span>
+              <span className={styles.deletions}>−{changedLines.deletions}</span>
+            </span>
             <span className={styles.toolbarDivider} aria-hidden="true" />
             <div className={styles.commitTitleMeta}>
               <RiskLabel risk={commit.risk} />
               <ReviewLevelLabel level={commit.level} />
-              <span
-                className={styles.changedLineTotals}
-                aria-label={`${changedLines.total} changed lines`}
-                title={`${changedLines.total} changed lines across ${commit.files.length} ${commit.files.length === 1 ? 'file' : 'files'}`}
-              >
-                <span className={styles.additions}>+{changedLines.additions}</span>
-                <span className={styles.deletions}>−{changedLines.deletions}</span>
-              </span>
             </div>
           </div>
           <div className={styles.filesToolbarActions}>
             <span><EyeIcon size={16} /> {viewedFiles.size}/{commit.files.length} viewed</span>
             <Button
               variant="primary"
-              onClick={() => document.getElementById('commit-review')?.scrollIntoView({behavior: 'smooth', block: 'start'})}
+              onClick={() => setReviewDialogOpen(true)}
             >
               Submit review{pendingComments.length > 0 ? ` (${pendingComments.length})` : ''}
             </Button>
@@ -778,29 +1001,57 @@ function CommitReview({commit}: {commit: ReframedCommit}) {
         ))}
       </div>
 
-      <CommitReviewComposer
-        commit={commit}
-        comment={commitComment}
-        decision={decision}
-        pendingCommentCount={pendingComments.length}
-        onCommentChange={setCommitComment}
-        onDecisionChange={setDecision}
-      />
+      {reviewDialogOpen ? (
+        <CommitReviewDialog
+          commit={commit}
+          comment={commitComment}
+          decision={decision}
+          pendingCommentCount={pendingComments.length}
+          reviewState={reviewState}
+          submitReview={submitReview}
+          onClose={() => setReviewDialogOpen(false)}
+          onCommentChange={setCommitComment}
+          onDecisionChange={setDecision}
+          onReviewStateChange={onReviewStateChange}
+        />
+      ) : null}
     </>
   )
 }
 
-export function ReviewWorkspace({workspace, initialCommitId}: ReviewWorkspaceProps) {
-  const commits = workspace.activeStack.commits
+export function ReviewWorkspace({
+  workspace,
+  initialCommitId,
+  initialReviewStates = {},
+  submitReview,
+}: ReviewWorkspaceProps) {
+  const [reviewStates, setReviewStates] = useState<Record<string, HumanReviewViewState>>(initialReviewStates)
+  const commits = workspace.activeStack.commits.map((commit) => applyHumanReviewState(commit, reviewStates[commit.id]))
   const selectedCommit = commits.find((commit) => commit.id === initialCommitId) ?? commits[0]
+  const effectiveWorkspace = {
+    ...workspace,
+    activeStack: {...workspace.activeStack, commits},
+  }
 
   return (
     <main className={styles.page}>
-      <StackSummary workspace={workspace} />
+      <StackSummary workspace={effectiveWorkspace} />
       {selectedCommit ? (
         <section className={styles.commitReviewPane} aria-label={`Review ${selectedCommit.title}`}>
           <CommitSelector commits={commits} selectedCommit={selectedCommit} />
-          <CommitReview commit={selectedCommit} key={selectedCommit.id} />
+          <CommitReview
+            commit={selectedCommit}
+            key={selectedCommit.id}
+            reviewState={reviewStates[selectedCommit.id] ?? {
+              status: selectedCommit.status === 'senior-approved' ? 'approved' : 'pending',
+              version: 0,
+            }}
+            submitReview={submitReview}
+            onReviewStateChange={(state) => setReviewStates((current) => ({
+              ...current,
+              [selectedCommit.id]: state,
+            }))}
+          />
         </section>
       ) : null}
     </main>
