@@ -40,7 +40,7 @@
 
 .contextBar {
   position: relative;
-  z-index: 30;
+  z-index: 10;
   background-color: var(--bgColor-default, #ffffff);
   border: 1px solid var(--borderColor-default, #d0d7de);
   border-radius: 14px 14px 0 0;
