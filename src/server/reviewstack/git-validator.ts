@@ -52,6 +52,72 @@ async function ensureFixtureCache() {
   return cachePath
 }
 
+async function ensurePublicRepositoryCache(bundle: ValidatedBundle) {
+  const {owner, name} = bundle.manifest.repository
+  const cacheParent = path.join(dataRoot(), 'git-cache')
+  const cachePath = path.join(cacheParent, `${owner}--${name}.git`)
+  await mkdir(cacheParent, {recursive: true})
+
+  try {
+    runGit(['rev-parse', '--is-bare-repository'], {gitDirectory: cachePath})
+  } catch {
+    const temporaryCache = `${cachePath}.building-${randomUUID()}`
+    try {
+      runGit(['init', '--bare', temporaryCache], {cwd: process.cwd()})
+      runGit(
+        ['remote', 'add', 'origin', `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(name)}.git`],
+        {gitDirectory: temporaryCache},
+      )
+      try {
+        await rename(temporaryCache, cachePath)
+      } catch (error) {
+        if (!['EEXIST', 'ENOTEMPTY', 'EPERM'].includes((error as NodeJS.ErrnoException).code ?? '')) {
+          throw error
+        }
+      }
+    } finally {
+      await rm(temporaryCache, {recursive: true, force: true})
+    }
+  }
+
+  const pullRequestRef = `refs/reviewstack/pr-${bundle.manifest.pullRequestNumber}-head`
+  runGit(
+    [
+      '-c',
+      'protocol.version=2',
+      'fetch',
+      '--force',
+      '--no-tags',
+      '--filter=blob:none',
+      '--depth=1',
+      'origin',
+      bundle.manifest.baseSha,
+      `+refs/pull/${bundle.manifest.pullRequestNumber}/head:${pullRequestRef}`,
+    ],
+    {gitDirectory: cachePath},
+  )
+  const fetchedHead = runGit(['rev-parse', pullRequestRef], {gitDirectory: cachePath}).trim()
+  if (fetchedHead !== bundle.manifest.originalHeadSha) {
+    throw new BundleValidationError(
+      'SHA_BINDING_MISMATCH',
+      'The public pull-request ref no longer matches the uploaded Head SHA.',
+      {
+        expectedHeadSha: bundle.manifest.originalHeadSha,
+        fetchedHeadSha: fetchedHead,
+      },
+    )
+  }
+  return cachePath
+}
+
+function ensureGitCache(bundle: ValidatedBundle) {
+  if (
+    bundle.manifest.repository.owner === fixtureBinding.owner &&
+    bundle.manifest.repository.name === fixtureBinding.repository
+  ) return ensureFixtureCache()
+  return ensurePublicRepositoryCache(bundle)
+}
+
 function treeFor(cachePath: string, revision: string) {
   return runGit(['rev-parse', `${revision}^{tree}`], {gitDirectory: cachePath}).trim()
 }
@@ -92,7 +158,7 @@ export async function validateGitSequence(
   bundle: ValidatedBundle,
   stackId: string,
 ): Promise<GitValidationResult> {
-  const cachePath = await ensureFixtureCache()
+  const cachePath = await ensureGitCache(bundle)
   const expectedHeadTree = treeFor(cachePath, bundle.manifest.originalHeadSha)
   const baseTree = treeFor(cachePath, bundle.manifest.baseSha)
   const worktreesRoot = path.join(dataRoot(), 'worktrees')
