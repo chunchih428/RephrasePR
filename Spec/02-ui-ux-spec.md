@@ -372,7 +372,7 @@ Do not put one aggregate completion checkbox at the left of a commit option. Age
 
 Commit context is shown in the main reading flow in this order: purpose, ordering reason, classification, risk/dependencies, focused questions, evidence, and Directions.
 
-Immediately below the selected commit title, show prominent recorded-state cards for Agent review, Senior review, approval, risk, and changed lines. Agent and Senior completion use separate checkbox-style marks derived from review evidence; they are not personal `Viewed` controls. Approval remains an explicit separate state, and an Agent Check never implies approval. Risk comes from the immutable Reframed Commit record. Changed lines are computed from the selected commit's file addition/deletion evidence rather than presentation constants.
+Immediately below the selected commit title, show prominent recorded-state cards for Agent review, Senior review, and approval. Agent and Senior completion use separate checkbox-style marks derived from review evidence; they are not personal `Viewed` controls. Approval remains an explicit separate state, and an Agent Check never implies approval. In the title metadata row, place the immutable risk label immediately before the review-level label using the same badge treatment, followed by compact addition/deletion totals. Changed-line totals are computed from the selected commit's file evidence rather than presentation constants.
 
 Pending inline, file, and commit comments are submitted together with the commit review. Drafts must not be presented as persisted until the server acknowledges them.
 

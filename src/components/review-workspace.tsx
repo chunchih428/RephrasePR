@@ -77,6 +77,13 @@ function ReviewLevelLabel({level}: {level: ReviewLevel}) {
   )
 }
 
+function RiskLabel({risk}: {risk: ReframedCommit['risk']}) {
+  const label = `${risk[0].toUpperCase()}${risk.slice(1)} risk`
+  const variant = risk === 'high' ? 'danger' : risk === 'medium' ? 'attention' : 'success'
+
+  return <Label variant={variant}>{label}</Label>
+}
+
 function getAgentReviewState(commit: ReframedCommit): ReviewLaneState {
   if (commit.level !== 'low') return {label: 'Not required', tone: 'muted'}
   if (commit.status === 'agent-checked') return {label: 'Checked', tone: 'complete'}
@@ -140,9 +147,7 @@ function RecordedReviewCard({kind, state}: {kind: 'agent' | 'senior'; state: Rev
 }
 
 function CommitFacts({commit}: {commit: ReframedCommit}) {
-  const changedLines = getChangedLineStats(commit)
   const isApproved = commit.status === 'senior-approved'
-  const riskLabel = `${commit.risk[0].toUpperCase()}${commit.risk.slice(1)} risk`
 
   return (
     <section className={styles.commitFactsGrid} aria-label="Recorded Rephrased Commit status">
@@ -161,26 +166,6 @@ function CommitFacts({commit}: {commit: ReframedCommit}) {
               : commit.level === 'low'
                 ? 'Agent checks do not grant approval'
                 : 'No Senior approval is recorded'}
-          </small>
-        </div>
-      </article>
-      <article className={`${styles.commitFactCard} ${styles[`risk_${commit.risk}`]}`}>
-        <span className={styles.factIcon} aria-hidden="true"><ShieldCheckIcon size={16} /></span>
-        <div>
-          <span className={styles.commitFactLabel}>Risk</span>
-          <strong>{riskLabel}</strong>
-          <small>Recorded by this Stack Revision</small>
-        </div>
-      </article>
-      <article className={styles.commitFactCard}>
-        <span className={styles.factIcon} aria-hidden="true"><FileDiffIcon size={16} /></span>
-        <div>
-          <span className={styles.commitFactLabel}>Changed lines</span>
-          <strong>{changedLines.total}</strong>
-          <small>
-            <span className={styles.additions}>+{changedLines.additions}</span>{' '}
-            <span className={styles.deletions}>−{changedLines.deletions}</span>
-            {` across ${commit.files.length} ${commit.files.length === 1 ? 'file' : 'files'}`}
           </small>
         </div>
       </article>
@@ -571,6 +556,7 @@ function CommitReview({commit}: {commit: ReframedCommit}) {
   const [pendingComments, setPendingComments] = useState<PendingComment[]>([])
   const [commitComment, setCommitComment] = useState('')
   const [decision, setDecision] = useState<ReviewDecision>('comment')
+  const changedLines = getChangedLineStats(commit)
 
   function addPendingComment(comment: Omit<PendingComment, 'id'>) {
     setPendingComments((current) => [
@@ -587,7 +573,18 @@ function CommitReview({commit}: {commit: ReframedCommit}) {
             <span className={styles.commitEyebrow}>Rephrased Commit {commit.sequence}</span>
             <h1>{commit.title}</h1>
             <p>{commit.purpose}</p>
-            <div className={styles.commitTitleMeta}><ReviewLevelLabel level={commit.level} /></div>
+            <div className={styles.commitTitleMeta}>
+              <RiskLabel risk={commit.risk} />
+              <ReviewLevelLabel level={commit.level} />
+              <span
+                className={styles.changedLineTotals}
+                aria-label={`${changedLines.total} changed lines`}
+                title={`${changedLines.total} changed lines across ${commit.files.length} ${commit.files.length === 1 ? 'file' : 'files'}`}
+              >
+                <span className={styles.additions}>+{changedLines.additions}</span>
+                <span className={styles.deletions}>−{changedLines.deletions}</span>
+              </span>
+            </div>
           </div>
         </div>
         <CommitFacts commit={commit} />

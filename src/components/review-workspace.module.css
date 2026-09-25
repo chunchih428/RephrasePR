@@ -354,9 +354,18 @@
   font-size: 12px;
 }
 
+.changedLineTotals {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 2px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-weight: 600;
+}
+
 .commitFactsGrid {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin-top: 18px;
 }
@@ -432,18 +441,12 @@
   border-left-color: var(--borderColor-attention-emphasis, #bf8700);
 }
 
-.fact_attention,
-.risk_high {
+.fact_attention {
   border-left-color: var(--borderColor-danger-emphasis, #cf222e);
 }
 
-.fact_muted,
-.risk_low {
+.fact_muted {
   border-left-color: var(--borderColor-muted, #d8dee4);
-}
-
-.risk_medium {
-  border-left-color: var(--borderColor-attention-emphasis, #bf8700);
 }
 
 .reviewContext {
