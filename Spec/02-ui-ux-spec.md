@@ -121,6 +121,7 @@ Canonical routes:
 | `/:owner/:repo/pulls` | PR list and import |
 | `/:owner/:repo/pulls/:number/overview` | PR-level overview across rounds |
 | `.../rounds/:headSha/stack/:stackId` | Main Review Stack experience |
+| `.../rounds/:headSha/stack` | Empty Review Stack setup for a Round without an Active Stack |
 | `.../rounds/:headSha/original` | Original GitHub-equivalent diff |
 | `.../rounds/:headSha/compare` | Stack comparison |
 | `.../rounds/:headSha/directions` | Consolidated Review Directions |
@@ -610,6 +611,10 @@ Use icons plus text. Reserve red for invalid, failed, blocking, or lost-access s
 - No compatible registered agent.
 
 Each empty state explains why it is empty and offers one primary next action.
+
+For `No Review Stack for current round`, the Review Stack navigation remains valid and opens the SHA-bound setup page instead of a 404 or a fabricated Stack. The page shows the immutable repository, PR, Base SHA, and Head SHA, then offers both supported entry points: upload one constrained `.reviewstack` archive or create a scoped `generate_stack` task for a compatible AI agent.
+
+The upload affordance accepts only a ZIP archive named `*.reviewstack`, protocol `1.0`, no more than 10 MiB compressed, containing `manifest.json`, `agent-result.json`, and contiguous `commits/NNN.patch` members. The declared repository, PR, Base SHA, and Head SHA must exactly match the page target. Upload never implies success: the bundle remains quarantined until schema, member checksum, patch sequence, archive safety, patch application, and final-tree identity validation all pass.
 
 ### Errors
 

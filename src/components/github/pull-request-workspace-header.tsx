@@ -40,7 +40,7 @@ export function PullRequestWorkspaceHeader({
   const selectedOverviewHref = `${prBase}/overview?head=${encodeURIComponent(selectedRound.headSha)}`
   const selectedStackHref = selectedRound.activeStackId
     ? `${prBase}/rounds/${selectedRound.headSha}/stack/${selectedRound.activeStackId}`
-    : `${selectedOverviewHref}#active-stack`
+    : `${prBase}/rounds/${selectedRound.headSha}/stack`
   const activeTab = pathname.includes('/stack/')
     ? 'stack'
     : pathname.endsWith('/directions')

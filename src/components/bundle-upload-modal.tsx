@@ -27,6 +27,8 @@ interface BundleUploadModalProps {
   isOpen: boolean
   onClose: () => void
   onSuccess?: (details: {bundleName: string; size: number}) => void
+  showExampleBundle?: boolean
+  uploadEndpoint?: string
 }
 
 type UploadState = 'idle' | 'validating' | 'verified' | 'error'
@@ -45,7 +47,13 @@ interface AttemptResponse {
   error?: {code: string; message: string}
 }
 
-export function BundleUploadModal({isOpen, onClose, onSuccess}: BundleUploadModalProps) {
+export function BundleUploadModal({
+  isOpen,
+  onClose,
+  onSuccess,
+  showExampleBundle = true,
+  uploadEndpoint = '/api/fixture/review-stacks',
+}: BundleUploadModalProps) {
   const [dragOver, setDragOver] = useState(false)
   const [uploadState, setUploadState] = useState<UploadState>('idle')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
@@ -106,7 +114,7 @@ export function BundleUploadModal({isOpen, onClose, onSuccess}: BundleUploadModa
     abortRef.current = controller
     setUploadState('validating')
     try {
-      const upload = await fetch('/api/fixture/review-stacks', {
+      const upload = await fetch(uploadEndpoint, {
         method: 'POST',
         body: file,
         headers: {
@@ -248,9 +256,11 @@ export function BundleUploadModal({isOpen, onClose, onSuccess}: BundleUploadModa
                   onChange={onFileChange}
                 />
               </label>
-              <Link href="/api/fixture/review-stacks/example" className="inline-link">
-                Download the valid fixture bundle
-              </Link>
+              {showExampleBundle ? (
+                <Link href="/api/fixture/review-stacks/example" className="inline-link">
+                  Download the valid fixture bundle
+                </Link>
+              ) : null}
             </div>
           ) : null}
 

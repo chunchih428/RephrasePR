@@ -98,10 +98,9 @@ export function PullRequestOverview({
   const currentRound = rounds.find((round) => round.state === 'current') ?? rounds[0]
   const selectedRound =
     rounds.find((round) => round.headSha === selectedHeadSha) ?? currentRound ?? rounds[0]
-  const selectedOverviewHref = `${prBase}/overview?head=${encodeURIComponent(selectedRound.headSha)}`
   const selectedStackHref = selectedRound.activeStackId
     ? `${prBase}/rounds/${selectedRound.headSha}/stack/${selectedRound.activeStackId}`
-    : `${selectedOverviewHref}#active-stack`
+    : `${prBase}/rounds/${selectedRound.headSha}/stack`
   const selectedChangedUnits =
     selectedRound.changedUnits + selectedRound.addedUnits + selectedRound.removedUnits
 
@@ -217,9 +216,9 @@ export function PullRequestOverview({
                 </Text>
               </div>
               <div className={styles.noActiveStackActions}>
-                <Link href="/tasks/task_fixture_waiting">
+                <Link href={selectedStackHref}>
                   <Button size="small" variant="primary" trailingVisual={ArrowRightIcon}>
-                    Generate Review Stack
+                    Prepare Review Stack
                   </Button>
                 </Link>
               </div>

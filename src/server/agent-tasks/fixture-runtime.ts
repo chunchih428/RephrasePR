@@ -1,4 +1,5 @@
 import {fixtureQnnRound, fixtureReviewStackRound} from '@/server/github/fixture/fixture-data'
+import {findDynamicReviewRound} from '@/server/github/fixture/dynamic-round-registry'
 import {getFixtureGitHubRuntime} from '@/server/github/fixture/fixture-runtime'
 import {FixtureAgentResultValidationAdapter} from './fixture-validation'
 import {InMemoryAgentTaskStore} from './in-memory-store'
@@ -31,6 +32,8 @@ class FixtureAgentTaskTargetAdapter implements AgentTaskTargetPort {
         originalHeadSha: fixtureQnnRound.originalHeadSha,
       }
     }
+    const registered = findDynamicReviewRound(reviewRoundId)
+    if (registered) return registered
     const github = getFixtureGitHubRuntime()
     if (github) {
       const roundsMap = (github.reviewRounds as unknown as {rounds?: Map<string, {id: string; pullRequestId: string; baseSha: string; originalHeadSha: string}>})?.rounds
@@ -62,9 +65,10 @@ export function createFixtureAgentTaskRuntime(now: () => Date = () => new Date()
   const github = getFixtureGitHubRuntime()
   if (!github) return null
   const store = new InMemoryAgentTaskStore(now)
+  const targets = new FixtureAgentTaskTargetAdapter()
   const service = new AgentTaskService(
     github.authorization,
-    new FixtureAgentTaskTargetAdapter(),
+    targets,
     {
       async canActivate(identity) {
         return identity.providerUserId === '1001'
@@ -74,15 +78,18 @@ export function createFixtureAgentTaskRuntime(now: () => Date = () => new Date()
     store,
     now,
   )
-  return Object.freeze({service, store})
+  return Object.freeze({service, store, targets})
 }
 
-let runtime: ReturnType<typeof createFixtureAgentTaskRuntime> | undefined
+const runtimeKey = Symbol.for('review-stack.fixture.agent-task-runtime')
+type Runtime = NonNullable<ReturnType<typeof createFixtureAgentTaskRuntime>>
+type RuntimeGlobal = typeof globalThis & {[runtimeKey]?: Runtime}
 
 export function getFixtureAgentTaskRuntime(environment = process.env) {
   const tier = environment.REVIEW_STACK_DEPLOYMENT_TIER ?? 'local'
   const mode = environment.REVIEW_STACK_AGENT_MODE ?? (tier === 'local' ? 'fixture' : 'disabled')
   if (environment.NODE_ENV === 'production' || tier !== 'local' || mode !== 'fixture') return null
-  runtime ??= createFixtureAgentTaskRuntime()
-  return runtime
+  const root = globalThis as RuntimeGlobal
+  root[runtimeKey] ??= createFixtureAgentTaskRuntime() ?? undefined
+  return root[runtimeKey] ?? null
 }

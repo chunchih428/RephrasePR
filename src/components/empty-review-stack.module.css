@@ -1,0 +1,154 @@
+.page {
+  display: grid;
+  gap: 20px;
+  padding-top: 30px;
+  padding-bottom: 48px;
+}
+
+.hero,
+.binding,
+.actionCard,
+.formatCard {
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 8px;
+  background: var(--bgColor-default, #ffffff);
+}
+
+.hero {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px;
+}
+
+.heroIcon,
+.actionIcon {
+  display: grid;
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  place-items: center;
+  background: var(--bgColor-accent-muted, #ddf4ff);
+  color: var(--fgColor-accent, #0969da);
+}
+
+.title {
+  margin: 10px 0 6px;
+  font-size: 24px;
+  line-height: 1.25;
+}
+
+.description,
+.actionContent p {
+  color: var(--fgColor-muted, #59636e);
+}
+
+.binding,
+.formatCard {
+  padding: 18px 20px;
+}
+
+.sectionHeading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.sectionHeading h2,
+.actionContent h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.binding dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 24px;
+  margin: 0;
+}
+
+.binding dl div {
+  min-width: 0;
+}
+
+.binding dt {
+  margin-bottom: 3px;
+  color: var(--fgColor-muted, #59636e);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.binding dd {
+  overflow: hidden;
+  margin: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.actionsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.actionCard {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  padding: 20px;
+}
+
+.actionCard > button,
+.error {
+  grid-column: 2;
+  justify-self: start;
+}
+
+.actionContent p {
+  margin: 6px 0 0;
+  line-height: 1.5;
+}
+
+.error {
+  margin: 0;
+  color: var(--fgColor-danger, #d1242f);
+  font-size: 13px;
+}
+
+.formatGrid {
+  display: grid;
+  grid-template-columns: minmax(230px, 0.7fr) minmax(0, 1.3fr);
+  gap: 24px;
+}
+
+.formatGrid pre {
+  overflow-x: auto;
+  margin: 0;
+  padding: 14px;
+  border-radius: 6px;
+  background: var(--bgColor-muted, #f6f8fa);
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.formatGrid ul {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--fgColor-muted, #59636e);
+  line-height: 1.5;
+}
+
+.formatGrid li + li {
+  margin-top: 6px;
+}
+
+@media (max-width: 760px) {
+  .actionsGrid,
+  .binding dl,
+  .formatGrid {
+    grid-template-columns: 1fr;
+  }
+}

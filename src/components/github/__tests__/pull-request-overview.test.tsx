@@ -157,6 +157,7 @@ describe('PullRequestOverview component', () => {
     )
     expect(currentHtml).toContain('No Review Stack yet')
     expect(currentHtml).toContain('0/2')
+    expect(currentHtml).toContain('/rounds/e931a04/stack')
     expect(currentHtml).toContain('/rounds/e931a04/directions')
     expect(currentHtml).toContain('Previous Review Stack is stale')
     expect(currentHtml).not.toContain('/rounds/e931a04/stack/stack-sdk-r1')

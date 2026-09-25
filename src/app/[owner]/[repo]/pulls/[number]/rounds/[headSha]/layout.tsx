@@ -4,7 +4,7 @@ import type {ReactNode} from 'react'
 
 import {PullRequestWorkspaceHeader} from '@/components/github/pull-request-workspace-header'
 import styles from '@/components/github/pull-request-overview.module.css'
-import {getPullRequestOverviewData} from '@/fixtures/github'
+import {loadPullRequestOverviewData} from '@/server/github/overview-data'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,7 +16,7 @@ export default async function ReviewVersionLayout({
   params: Promise<{owner: string; repo: string; number: string; headSha: string}>
 }) {
   const {owner, repo, number, headSha} = await params
-  const data = getPullRequestOverviewData(owner, repo, number)
+  const data = await loadPullRequestOverviewData(owner, repo, number)
   if (!data || !data.rounds.some((round) => round.headSha === headSha)) notFound()
 
   return (
