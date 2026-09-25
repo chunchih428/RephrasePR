@@ -1,7 +1,15 @@
+import dns from 'node:dns'
 import {jsonResponse} from '@/server/github/http'
+import {getGitHubAuthToken} from '../token'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
+
+try {
+  dns.setDefaultResultOrder('ipv4first')
+} catch {
+  // ignore
+}
 
 export async function GET(request: Request) {
   const url = new URL(request.url)
@@ -24,16 +32,22 @@ export async function GET(request: Request) {
   }
 
   const githubUrl = `https://github.com/${owner}/${repo}`
+  const authToken = getGitHubAuthToken()
 
   try {
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 6000)
 
+    const headers: Record<string, string> = {
+      'User-Agent': 'ReviewStack-Verifier/1.0',
+    }
+    if (authToken) {
+      headers.Authorization = `Bearer ${authToken}`
+    }
+
     const ghRes = await fetch(githubUrl, {
       method: 'HEAD',
-      headers: {
-        'User-Agent': 'ReviewStack-Verifier/1.0',
-      },
+      headers,
       signal: controller.signal,
       cache: 'no-store',
     })

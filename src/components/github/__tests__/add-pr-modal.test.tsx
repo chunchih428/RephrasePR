@@ -22,7 +22,7 @@ describe('AddPrModal component', () => {
     expect(html).toBe('')
   })
 
-  it('renders modal dialog with input, search button, and instructions when open', () => {
+  it('renders modal dialog with input and instructions when open, without upstream chips or manual verify button', () => {
     const html = renderToString(
       <AddPrModal
         owner="onnxruntime"
@@ -36,7 +36,9 @@ describe('AddPrModal component', () => {
     expect(html).toContain('Import an upstream PR into your local Review Stack workspace.')
     expect(html).toContain('Pull Request Number:')
     expect(html).toContain('pr-number-input')
-    expect(html).toContain('Search / Verify')
+    expect(html).not.toContain('Search / Verify')
+    expect(html).not.toContain('Available Upstream PRs')
+    expect(html).not.toContain('PR Title')
     expect(html).toContain('Import PR')
   })
 

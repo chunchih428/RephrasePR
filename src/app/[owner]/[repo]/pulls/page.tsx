@@ -1,5 +1,6 @@
 import {PullRequestsView} from '@/components/github/pull-requests-view'
 import type {GitHubConnectionState} from '@/fixtures/github/types'
+import {getPullRequestsFromDb} from '@/server/db/pull-requests'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,11 +25,14 @@ export default async function PullRequestsPage({
   ]
   const initialState = stateParam && validStates.includes(stateParam) ? stateParam : 'connected'
 
+  const dbPullRequests = await getPullRequestsFromDb(owner, repo)
+
   return (
     <PullRequestsView
       owner={owner}
       repo={repo}
       initialState={initialState}
+      pullRequests={dbPullRequests ?? undefined}
     />
   )
 }

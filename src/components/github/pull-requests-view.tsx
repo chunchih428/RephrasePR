@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import {useMemo, useState, useSyncExternalStore} from 'react'
+import {useCallback, useEffect, useMemo, useState, useSyncExternalStore} from 'react'
 
 import {
   defaultPullRequests,
@@ -102,6 +102,57 @@ export function PullRequestsView({
   const [isChecking, setIsChecking] = useState(false)
   const [checkMessage, setCheckMessage] = useState<{tone: 'success' | 'danger'; text: string} | null>(null)
   const [discoveredPrs, setDiscoveredPrs] = useState<GitHubPullRequestSummary[]>([])
+  const [livePullRequests, setLivePullRequests] = useState<GitHubPullRequestSummary[] | null>(pullRequests ?? null)
+
+  const refreshDbPrs = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/db/pull-requests?owner=${encodeURIComponent(owner)}&repo=${encodeURIComponent(repo)}`)
+      if (res.ok) {
+        const data = await res.json()
+        if (Array.isArray(data.pullRequests)) {
+          setLivePullRequests(data.pullRequests)
+        }
+      }
+    } catch {
+      // Ignore network errors
+    }
+  }, [owner, repo])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+
+    // 1. Initial background fetch to ensure DB state is fresh
+    const initialTimer = setTimeout(refreshDbPrs, 0)
+
+    // 2. BroadcastChannel for cross-tab real-time sync
+    let channel: BroadcastChannel | null = null
+    try {
+      channel = new BroadcastChannel('review-stack:db-sync')
+      channel.onmessage = (event) => {
+        if (event.data?.type === 'pr-sync') {
+          refreshDbPrs()
+        }
+      }
+    } catch {
+      // BroadcastChannel fallback
+    }
+
+    // 3. Tab visibility / focus sync
+    const handleSync = () => refreshDbPrs()
+    window.addEventListener('focus', handleSync)
+    window.addEventListener('visibilitychange', handleSync)
+
+    // 4. Polling every 3 seconds for active sync across open tabs
+    const interval = setInterval(refreshDbPrs, 3000)
+
+    return () => {
+      clearTimeout(initialTimer)
+      window.removeEventListener('focus', handleSync)
+      window.removeEventListener('visibilitychange', handleSync)
+      clearInterval(interval)
+      channel?.close()
+    }
+  }, [refreshDbPrs])
 
   const repositoryFullName = `${owner}/${repo}`
 
@@ -172,6 +223,29 @@ export function PullRequestsView({
   }, [clearedPrsJson, repositoryFullName])
 
   const handleClearPr = (prNumber: number) => {
+    // 1. Delete from PostgreSQL database
+    try {
+      fetch('/api/db/pull-requests', {
+        method: 'DELETE',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({owner, repo, prNumber}),
+      }).catch(() => {})
+    } catch {
+      // Ignore network errors
+    }
+
+    // 2. Broadcast to other tabs
+    try {
+      const ch = new BroadcastChannel('review-stack:db-sync')
+      ch.postMessage({type: 'pr-sync'})
+      ch.close()
+    } catch {
+      // Ignore
+    }
+
+    // 3. Immediately update local state
+    setLivePullRequests((prev) => (prev ? prev.filter((p) => p.number !== prNumber) : null))
+
     try {
       if (typeof window !== 'undefined' && window.sessionStorage) {
         // 1. Add to cleared-pull-requests
@@ -231,13 +305,15 @@ export function PullRequestsView({
       null
     )
   }, [repositories, customRepoMeta, repositoryFullName])
+
+  const activePrSource = livePullRequests ?? pullRequests
   const rawPullRequests = useMemo(() => {
     const clearedSet = new Set(clearedPrNumbers)
-    if (pullRequests) {
-      const suppliedNumbers = new Set(pullRequests.map((p) => p.number))
+    if (activePrSource) {
+      const suppliedNumbers = new Set(activePrSource.map((p) => p.number))
       return [
         ...discoveredPrs.filter((p) => !suppliedNumbers.has(p.number)),
-        ...pullRequests,
+        ...activePrSource,
       ].filter((p) => !clearedSet.has(p.number))
     }
     const baseList = defaultPullRequests[repositoryFullName] ?? []
@@ -250,7 +326,7 @@ export function PullRequestsView({
     const customNumbers = new Set(customAndDiscovered.map((p) => p.number))
     const remainingBase = baseList.filter((p) => !customNumbers.has(p.number))
     return [...customAndDiscovered, ...remainingBase].filter((p) => !clearedSet.has(p.number))
-  }, [pullRequests, repositoryFullName, customPrList, clearedPrNumbers, discoveredPrs])
+  }, [activePrSource, repositoryFullName, customPrList, clearedPrNumbers, discoveredPrs])
 
   const handleCheckNewPrs = async () => {
     setIsChecking(true)
