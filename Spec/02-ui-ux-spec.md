@@ -367,7 +367,7 @@ Do not put one aggregate completion checkbox at the left of a commit option. Age
 - Previous/next file and hunk.
 - A per-file `Viewed` control. Viewed is personal reading progress and never changes Agent or Senior review state.
 - Line selection creates a pending inline comment/evidence item bound to the exact file, side, line, commit, Stack, and Head SHA.
-- A file-level comment composer after each selected file's diff.
+- Do not repeat a file-level comment composer below every file; feedback is either anchored to an exact line or submitted once at Rephrased Commit level.
 - A commit-level review composer after the files. It supports comment, Senior approve where authorized, and request changes.
 
 Commit context is shown in the main reading flow in this order: purpose, ordering reason, classification, risk/dependencies, focused questions, evidence, and Directions.

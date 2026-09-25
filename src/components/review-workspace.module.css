@@ -748,7 +748,14 @@
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 
-.pendingComment > div {
+.pendingCommentHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pendingCommentIdentity {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -759,7 +766,6 @@
   white-space: pre-wrap;
 }
 
-.fileCommentSection,
 .commitReviewComposer {
   margin-top: 22px;
   padding: 18px;

@@ -5,7 +5,6 @@ import {
   CheckIcon,
   ChevronDownIcon,
   CodeReviewIcon,
-  CommentIcon,
   EyeIcon,
   FileDiffIcon,
   KebabHorizontalIcon,
@@ -39,11 +38,11 @@ type ReviewLaneState = {
 
 type PendingComment = {
   id: string
-  scope: 'line' | 'file'
+  scope: 'line'
   body: string
   filePath: string
-  lineKey?: string
-  lineLabel?: string
+  lineKey: string
+  lineLabel: string
 }
 
 type ReviewDecision = 'comment' | 'approve' | 'changes_requested'
@@ -340,12 +339,28 @@ function CommentComposer({
   )
 }
 
-function PendingCommentCard({comment}: {comment: PendingComment}) {
+function PendingCommentCard({
+  comment,
+  onRemove,
+}: {
+  comment: PendingComment
+  onRemove: () => void
+}) {
   return (
     <div className={styles.pendingComment}>
-      <div>
-        <Label variant="attention">Pending</Label>
-        <strong>{comment.scope === 'line' ? `Line ${comment.lineLabel}` : 'File comment'}</strong>
+      <div className={styles.pendingCommentHeader}>
+        <div className={styles.pendingCommentIdentity}>
+          <Label variant="attention">Pending</Label>
+          <strong>{`Line ${comment.lineLabel}`}</strong>
+        </div>
+        <Button
+          aria-label={`Withdraw pending comment on line ${comment.lineLabel}`}
+          size="small"
+          variant="invisible"
+          onClick={onRemove}
+        >
+          Withdraw
+        </Button>
       </div>
       <p>{comment.body}</p>
     </div>
@@ -357,16 +372,48 @@ function FileDiffReview({
   file,
   isViewed,
   onAddComment,
+  onRemoveComment,
   onViewedChange,
 }: {
   comments: PendingComment[]
   file: ChangedFile
   isViewed: boolean
   onAddComment: (comment: Omit<PendingComment, 'id'>) => void
+  onRemoveComment: (commentId: string) => void
   onViewedChange: (viewed: boolean) => void
 }) {
   const [layout, setLayout] = useState<'unified' | 'split'>('unified')
   const [activeLine, setActiveLine] = useState<number | null>(null)
+  const inlineComposerRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (activeLine === null) return
+
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      const target = event.target
+      if (!(target instanceof Node) || inlineComposerRef.current?.contains(target)) return
+      if (target instanceof Element) {
+        const trigger = target.closest<HTMLButtonElement>('button[data-line-comment-index]')
+        if (
+          trigger?.dataset.lineCommentFile === file.path &&
+          Number(trigger.dataset.lineCommentIndex) === activeLine
+        ) {
+          return
+        }
+      }
+      setActiveLine(null)
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setActiveLine(null)
+    }
+
+    document.addEventListener('pointerdown', closeOnOutsidePointer)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [activeLine, file.path])
 
   return (
     <div className={styles.fileReviewColumn}>
@@ -410,7 +457,10 @@ function FileDiffReview({
                       type="button"
                       className={styles.addLineComment}
                       aria-label={`Add comment on line ${lineLabel}`}
-                      onClick={() => setActiveLine(index)}
+                      aria-expanded={activeLine === index}
+                      data-line-comment-file={file.path}
+                      data-line-comment-index={index}
+                      onClick={() => setActiveLine((current) => current === index ? null : index)}
                     >
                       <PlusIcon size={14} />
                     </button>
@@ -419,9 +469,15 @@ function FileDiffReview({
                     </span>
                     <code role="cell">{line.content || ' '}</code>
                   </div>
-                  {lineComments.map((comment) => <PendingCommentCard comment={comment} key={comment.id} />)}
+                  {lineComments.map((comment) => (
+                    <PendingCommentCard
+                      comment={comment}
+                      key={comment.id}
+                      onRemove={() => onRemoveComment(comment.id)}
+                    />
+                  ))}
                   {activeLine === index ? (
-                    <div className={styles.inlineComposer}>
+                    <div className={styles.inlineComposer} ref={inlineComposerRef}>
                       <CommentComposer
                         ariaLabel={`Comment on ${file.path} line ${lineLabel}`}
                         buttonLabel="Add review comment"
@@ -444,25 +500,6 @@ function FileDiffReview({
             Split view keeps the same line-comment anchors. The local fixture currently renders the unified hunk preview.
           </div>
         )}
-      </section>
-
-      <section className={styles.fileCommentSection} aria-label={`Comment on file ${file.path}`}>
-        <div className={styles.commentSectionHeading}>
-          <CommentIcon size={18} />
-          <div>
-            <h3>Comment on this file</h3>
-            <span>{file.path}</span>
-          </div>
-        </div>
-        {comments.filter((comment) => comment.scope === 'file').map((comment) => (
-          <PendingCommentCard comment={comment} key={comment.id} />
-        ))}
-        <CommentComposer
-          ariaLabel={`Comment on file ${file.path}`}
-          buttonLabel="Add file comment"
-          placeholder="Leave a comment about this entire file"
-          onAdd={(body) => onAddComment({scope: 'file', body, filePath: file.path})}
-        />
       </section>
     </div>
   )
@@ -500,7 +537,7 @@ function CommitReviewComposer({
         <CodeReviewIcon size={20} />
         <div>
           <h2 id="commit-review-heading">Submit review for this Rephrased Commit</h2>
-          <span>{pendingCommentCount} pending inline and file comments</span>
+          <span>{pendingCommentCount} pending inline comments</span>
         </div>
       </div>
       <form onSubmit={submitReview}>
@@ -557,12 +594,18 @@ function CommitReview({commit}: {commit: ReframedCommit}) {
   const [commitComment, setCommitComment] = useState('')
   const [decision, setDecision] = useState<ReviewDecision>('comment')
   const changedLines = getChangedLineStats(commit)
+  const pendingCommentSequence = useRef(0)
 
   function addPendingComment(comment: Omit<PendingComment, 'id'>) {
+    pendingCommentSequence.current += 1
     setPendingComments((current) => [
       ...current,
-      {...comment, id: `pending-${current.length + 1}`},
+      {...comment, id: `pending-${pendingCommentSequence.current}`},
     ])
+  }
+
+  function removePendingComment(commentId: string) {
+    setPendingComments((current) => current.filter((comment) => comment.id !== commentId))
   }
 
   return (
@@ -620,6 +663,7 @@ function CommitReview({commit}: {commit: ReframedCommit}) {
             isViewed={viewedFiles.has(file.path)}
             key={file.path}
             onAddComment={addPendingComment}
+            onRemoveComment={removePendingComment}
             onViewedChange={(viewed) => setViewedFiles((current) => {
               const next = new Set(current)
               if (viewed) next.add(file.path)
