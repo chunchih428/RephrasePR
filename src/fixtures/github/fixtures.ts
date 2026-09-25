@@ -353,6 +353,8 @@ export const defaultPullRequests: Record<string, GitHubPullRequestSummary[]> = {
     pr42PullRequestSummary,
     pr38PullRequestSummary,
     pr29PullRequestSummary,
+    pr850PullRequestSummary,
+    pr700PullRequestSummary,
   ],
 }
 

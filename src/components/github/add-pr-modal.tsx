@@ -47,10 +47,16 @@ export function AddPrModal({
   const [verifiedPr, setVerifiedPr] = useState<GitHubPullRequestSummary | null>(null)
 
   const repoFullName = `${owner}/${repo}`
-  const upstreamRepoPrs: GitHubPullRequestSummary[] = useMemo(
-    () => knownUpstreamPullRequests[repoFullName] ?? defaultPullRequests[repoFullName] ?? [],
-    [repoFullName],
-  )
+  const normalizedRepoFullName = repoFullName.toLowerCase()
+  const upstreamRepoPrs: GitHubPullRequestSummary[] = useMemo(() => {
+    for (const [k, list] of Object.entries(knownUpstreamPullRequests)) {
+      if (k.toLowerCase() === normalizedRepoFullName) return list
+    }
+    for (const [k, list] of Object.entries(defaultPullRequests)) {
+      if (k.toLowerCase() === normalizedRepoFullName) return list
+    }
+    return []
+  }, [normalizedRepoFullName])
 
   const handleLookup = useCallback(
     async (num: number) => {
@@ -63,6 +69,19 @@ export function AddPrModal({
       if (localMatch) {
         setVerifiedPr(localMatch)
         setPrTitleInput(localMatch.title)
+        setIsSearching(false)
+        return
+      }
+
+      // 2. Also check across all registered fixture PRs (e.g. PR 700, PR 850)
+      const allKnown = [
+        ...Object.values(knownUpstreamPullRequests).flat(),
+        ...Object.values(defaultPullRequests).flat(),
+      ]
+      const globalMatch = allKnown.find((p: GitHubPullRequestSummary) => p.number === num)
+      if (globalMatch) {
+        setVerifiedPr(globalMatch)
+        setPrTitleInput(globalMatch.title)
         setIsSearching(false)
         return
       }

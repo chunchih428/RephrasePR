@@ -99,9 +99,15 @@ export function InstallationRequiredView({orgName = 'octo-labs'}: {orgName?: str
 export function EmptyRepositoryView({
   owner,
   repo,
+  onCheckNewPrs,
+  onAddPr,
+  isChecking = false,
 }: {
   owner: string
   repo: string
+  onCheckNewPrs?: () => void
+  onAddPr?: () => void
+  isChecking?: boolean
 }) {
   return (
     <div className={styles.stateCard} role="region" aria-labelledby="empty-repo-title">
@@ -115,9 +121,25 @@ export function EmptyRepositoryView({
         There are currently no open or historical pull requests imported for <strong>{owner}/{repo}</strong>.
       </Text>
       <div className={styles.actionRow}>
-        <Link href={`/${owner}/${repo}/pulls?state=connected`} className={styles.linkButton}>
-          <Button leadingVisual={SyncIcon}>Check for new pull requests</Button>
-        </Link>
+        {onCheckNewPrs ? (
+          <Button
+            variant="primary"
+            leadingVisual={isChecking ? Spinner : SyncIcon}
+            disabled={isChecking}
+            onClick={onCheckNewPrs}
+          >
+            {isChecking ? 'Checking GitHub upstream…' : 'Check for new pull requests'}
+          </Button>
+        ) : (
+          <Link href={`/${owner}/${repo}/pulls?state=connected`} className={styles.linkButton}>
+            <Button leadingVisual={SyncIcon}>Check for new pull requests</Button>
+          </Link>
+        )}
+        {onAddPr && (
+          <Button variant="default" leadingVisual={GitPullRequestIcon} onClick={onAddPr}>
+            Add PR
+          </Button>
+        )}
         <Link href="/repositories" className={styles.linkButton}>
           <Button variant="invisible">Back to repositories</Button>
         </Link>
