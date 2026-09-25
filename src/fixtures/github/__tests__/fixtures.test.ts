@@ -21,12 +21,12 @@ describe('GitHub typed fixtures', () => {
   })
 
   it('contains expected default repositories with read-only sync states', () => {
-    expect(defaultRepositories.length).toBeGreaterThanOrEqual(4)
-    const checkoutRepo = defaultRepositories.find((r) => r.name === 'checkout-platform')
-    expect(checkoutRepo).toBeDefined()
-    expect(checkoutRepo?.visibility).toBe('private')
-    expect(checkoutRepo?.syncStatus).toBe('synced')
-    expect(checkoutRepo?.defaultBranch).toBe('main')
+    expect(defaultRepositories.length).toBeGreaterThanOrEqual(1)
+    const qnnRepo = defaultRepositories.find((r) => r.name === 'onnxruntime-qnn')
+    expect(qnnRepo).toBeDefined()
+    expect(qnnRepo?.visibility).toBe('public')
+    expect(qnnRepo?.syncStatus).toBe('synced')
+    expect(qnnRepo?.defaultBranch).toBe('main')
   })
 
   it('guarantees Base/Head SHA identity for all review rounds', () => {
@@ -118,8 +118,34 @@ describe('GitHub typed fixtures', () => {
     expect(coPr184).toBeDefined()
     expect(coPr184?.pullRequest.number).toBe(184)
 
+    // onnxruntime-qnn PR 850 (Authentic upstream PR #850)
+    const qnnPr850 = getPullRequestOverviewData('onnxruntime', 'onnxruntime-qnn', 850)
+    expect(qnnPr850).toBeDefined()
+    expect(qnnPr850?.pullRequest.title).toBe('[CI] Fix CI failure.')
+    expect(qnnPr850?.pullRequest.author).toBe('minfhong-qti')
+    expect(qnnPr850?.pullRequest.state).toBe('merged')
+    expect(qnnPr850?.rounds.length).toBe(1)
+    expect(qnnPr850?.rounds[0].headSha).toBe('02477063ed2eaf0fd281c6425f5d14ea26478163')
+    expect(qnnPr850?.rounds[0].commitMessage).toContain('[CI] Fix CI failure')
+
+    // onnxruntime-qnn PR 700 (Authentic upstream PR #700)
+    const qnnPr700 = getPullRequestOverviewData('onnxruntime', 'onnxruntime-qnn', 700)
+    expect(qnnPr700).toBeDefined()
+    expect(qnnPr700?.pullRequest.number).toBe(700)
+    expect(qnnPr700?.pullRequest.title).toBe('Return ORT_DEVICE_RESET on SSR failures in QNN EP')
+    expect(qnnPr700?.pullRequest.author).toBe('kuanyul-qti')
+    expect(qnnPr700?.pullRequest.state).toBe('merged')
+    expect(qnnPr700?.pullRequest.headBranch).toBe('dev/kuanyul/ssr-phase2-ort-device-reset')
+    expect(qnnPr700?.pullRequest.baseBranch).toBe('main')
+    expect(qnnPr700?.rounds.length).toBe(1)
+    expect(qnnPr700?.rounds[0].headSha).toBe('0098523a46e048f96e96a2885849e7c4077d4e7a')
+    expect(qnnPr700?.rounds[0].baseSha).toBe('615391aea32fba7444179b96524a47601fffe7cc')
+    expect(qnnPr700?.rounds[0].commitMessage).toBe('Return ORT_DEVICE_RESET on SSR failures in QNN EP and Add E2E test')
+
     // Unknown PR
     const notFound = getPullRequestOverviewData('onnxruntime', 'onnxruntime-qnn', 9999)
     expect(notFound).toBeNull()
+    const fakePr32266 = getPullRequestOverviewData('onnxruntime', 'onnxruntime-qnn', 32266)
+    expect(fakePr32266).toBeNull()
   })
 })

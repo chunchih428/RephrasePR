@@ -4,19 +4,18 @@ import {
   FileCodeIcon,
   FileDiffIcon,
   KebabHorizontalIcon,
-} from '@primer/octicons-react'
+} from '@/components/github/ui/icons'
 import {
   Button,
   CounterLabel,
   IconButton,
   Label,
-} from '@primer/react'
+} from '@/components/github/ui'
 import Link from 'next/link'
 import {useState} from 'react'
 
 import type {ChangedFile} from '@/domain/review-stack'
 import {summarizeDiffStats} from '@/domain/diff-parser'
-import {Octicon} from '@/components/octicon'
 
 interface OriginalDiffWorkspaceProps {
   files: ChangedFile[]
@@ -30,7 +29,7 @@ function DiffViewer({file}: {file: ChangedFile}) {
     <section className="diff-card" aria-label={`Original Diff for ${file.path}`}>
       <div className="diff-header">
         <div className="diff-file-name">
-          <Octicon icon={FileDiffIcon} />
+          <FileDiffIcon size={16} />
           <strong>{file.path}</strong>
         </div>
         <div className="diff-toolbar">
@@ -117,7 +116,7 @@ export function OriginalDiffWorkspace({files, reviewStackHref}: OriginalDiffWork
                   key={file.path}
                   onClick={() => setActiveFilePath(file.path)}
                 >
-                  <Octicon icon={FileCodeIcon} />
+                  <FileCodeIcon size={16} />
                   <span title={file.path}>{file.path}</span>
                   <span className="file-stats">
                     <span className="additions">+{file.additions}</span>{' '}

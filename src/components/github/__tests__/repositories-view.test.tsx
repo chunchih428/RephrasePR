@@ -2,10 +2,55 @@ import React from 'react'
 import {renderToString} from 'react-dom/server'
 import {describe, expect, it} from 'vitest'
 
-import {MirrorModal} from '../mirror-modal'
+import {MirrorModal, parseRepositoryInput} from '../mirror-modal'
 import {RepositoriesView} from '../repositories-view'
 
 describe('RepositoriesView component', () => {
+  it('correctly parses various repository input formats including URLs and whitespace', () => {
+    expect(parseRepositoryInput('onnxruntime/onnxruntime-qnn')).toEqual({
+      owner: 'onnxruntime',
+      repo: 'onnxruntime-qnn',
+      normalizedFullName: 'onnxruntime/onnxruntime-qnn',
+      isValid: true,
+    })
+    expect(parseRepositoryInput('https://github.com/onnxruntime/onnxruntime-qnn.git')).toEqual({
+      owner: 'onnxruntime',
+      repo: 'onnxruntime-qnn',
+      normalizedFullName: 'onnxruntime/onnxruntime-qnn',
+      isValid: true,
+    })
+    expect(parseRepositoryInput('github.com/microsoft/onnxruntime')).toEqual({
+      owner: 'microsoft',
+      repo: 'onnxruntime',
+      normalizedFullName: 'microsoft/onnxruntime',
+      isValid: true,
+    })
+    expect(parseRepositoryInput('onnxruntime / onnxruntime-qnn')).toEqual({
+      owner: 'onnxruntime',
+      repo: 'onnxruntime-qnn',
+      normalizedFullName: 'onnxruntime/onnxruntime-qnn',
+      isValid: true,
+    })
+    expect(parseRepositoryInput('onnxruntime-qnn')).toEqual({
+      owner: 'onnxruntime',
+      repo: 'onnxruntime-qnn',
+      normalizedFullName: 'onnxruntime/onnxruntime-qnn',
+      isValid: true,
+    })
+    expect(parseRepositoryInput('https://github.com/microsoft/onnxruntime/pull/32266')).toEqual({
+      owner: 'microsoft',
+      repo: 'onnxruntime',
+      normalizedFullName: 'microsoft/onnxruntime',
+      prNumber: 32266,
+      isValid: true,
+    })
+    expect(parseRepositoryInput('   ')).toEqual({
+      owner: '',
+      repo: '',
+      normalizedFullName: '',
+      isValid: false,
+    })
+  })
   it('renders connected repositories list with accessible landmarks and details', () => {
     const html = renderToString(<RepositoriesView initialState="connected" />)
 
@@ -15,25 +60,24 @@ describe('RepositoriesView component', () => {
     expect(html).toContain('role="feed"')
     expect(html).toContain('aria-label="Repository list"')
 
-    // Repositories listed cleanly
-    expect(html).toContain('checkout-platform')
-    expect(html).toContain('runtime')
-    expect(html).toContain('payment-service')
-    expect(html).toContain('legacy-billing')
+    // Repositories listed cleanly - only real target onnxruntime-qnn, fake repos removed
     expect(html).toContain('onnxruntime-qnn')
     expect(html).toContain('Qualcomm Neural Processing SDK (QNN) Execution Provider')
+    expect(html).not.toContain('checkout-platform')
+    expect(html).not.toContain('payment-service')
+    expect(html).not.toContain('legacy-billing')
 
     // Clean repository cards without bulky mirror badges or banners
     expect(html).not.toContain('Target Mirror')
     expect(html).not.toContain('⚡ Blobless 240 KB')
     expect(html).not.toContain('📌 Referenced Target PR')
 
-    // Local fixture preview and streamlined interface (no fake cache controls or account row)
-    expect(html).toContain('Preview local repository fixture')
+    // Mirror target repo action and streamlined interface
+    expect(html).toContain('+ Mirror Target Repo')
     expect(html).not.toContain('Review Stack Cache:')
     expect(html).not.toContain('Prune Unreferenced Cache')
     expect(html).not.toContain('Account:')
-    expect(html).toContain('aria-label="6 repositories"')
+    expect(html).toContain('aria-label="1 repositories"')
 
     // Read-only indicator and no mutation buttons
     expect(html).toContain('Read-only')
@@ -84,18 +128,19 @@ describe('RepositoriesView component', () => {
     expect(html).toContain('No repositories found')
   })
 
-  it('renders a truthful local fixture preview and PR reference selection', () => {
+  it('renders MirrorModal with URL and Organization/Repo mode tabs, without obsolete chips and PR cards', () => {
     const html = renderToString(<MirrorModal isOpen={true} onClose={() => {}} />)
 
-    expect(html).toContain('Local repository fixture preview')
-    expect(html).toContain('1. Target Repository Preset')
-    expect(html).toContain('onnxruntime / onnxruntime-qnn')
-    expect(html).toContain('2. Select Target PR to Reference (一鍵選擇對照 PR)')
-    expect(html).toContain('Add QNN HTP FP16 precision quantization and context binary caching')
-    expect(html).toContain('Fix shared memory leak in QNN EP session initialization')
-    expect(html).toContain('Local fixture only')
-    expect(html).toContain('No storage operation')
-    expect(html).toContain('Preview fixture PR #42')
-    expect(html).not.toContain('Saved 99.9%')
+    expect(html).toContain('Mirror Target Repo')
+    // Mode switcher tabs
+    expect(html).toContain('完整 GitHub 網址輸入')
+    expect(html).toContain('分欄輸入 (組織與名稱)')
+    expect(html).toContain('GitHub 倉庫網址:')
+
+    // Obsolete preset chips and PR sections are completely removed
+    expect(html).not.toContain('1. Target Repository')
+    expect(html).not.toContain('2. Target Pull Request')
+    expect(html).not.toContain('Virtual Blobless Slice')
+    expect(html).not.toContain('Saved 99.9% vs 1.4 GB')
   })
 })

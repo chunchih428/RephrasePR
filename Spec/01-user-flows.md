@@ -101,6 +101,13 @@ flowchart TD
 7. Agent warnings, failures, or escalations enter the human review queue.
 8. Product returns to the ordered commit index or offers the next incomplete unit after an explicit action.
 
+### Personal Reading State (Viewed Checkbox)
+
+Each reviewer maintains an independent personal reading status on Reframed Commits, analogous to GitHub's file-level Viewed checkbox:
+- Reviewers mark units as viewed (`[ ] Viewed` or shortcut `v`) as they read through the stack.
+- Marking a unit as viewed tracks personal review completion (`X/Y viewed`) and visually dims or marks the read commit.
+- Personal viewed state is local/per-reviewer and does not mutate the team-level `Review Record` approval status.
+
 ### Original-diff escape hatch
 
 At any time the user can switch to **Original Diff**. The product preserves the current file and approximate source location when possible.

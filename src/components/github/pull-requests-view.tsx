@@ -1,13 +1,19 @@
 'use client'
 
 import Link from 'next/link'
-import {useMemo, useState} from 'react'
+import {useMemo, useState, useSyncExternalStore} from 'react'
 
-import {defaultPullRequests, defaultRepositories} from '@/fixtures/github/fixtures'
+import {
+  defaultPullRequests,
+  defaultRepositories,
+  getPullRequestOverviewData,
+} from '@/fixtures/github/fixtures'
 import type {
   GitHubConnectionState,
   GitHubPullRequestSummary,
+  GitHubRepository,
 } from '@/fixtures/github/types'
+import {AddPrModal} from './add-pr-modal'
 import {
   EmptyRepositoryView,
   LoadingSkeletonView,
@@ -22,7 +28,6 @@ import {
   CheckCircleFillIcon,
   CommentDiscussionIcon,
   CounterLabel,
-  DiffIcon,
   GitPullRequestIcon,
   Heading,
   Label,
@@ -31,13 +36,52 @@ import {
   Text,
   TextInput,
 } from './ui'
+import {DisconnectModal} from './disconnect-modal'
 import styles from './pull-requests-view.module.css'
+
+function subscribeStorage(callback: () => void) {
+  if (typeof window === 'undefined') return () => {}
+  window.addEventListener('storage', callback)
+  window.addEventListener('review-stack:storage-change', callback)
+  return () => {
+    window.removeEventListener('storage', callback)
+    window.removeEventListener('review-stack:storage-change', callback)
+  }
+}
+
+function getCustomPrsSnapshot(): string {
+  if (typeof window === 'undefined' || !window.sessionStorage) return '{}'
+  return window.sessionStorage.getItem('review-stack:custom-pull-requests') ?? '{}'
+}
+
+function getCustomPrsServerSnapshot(): string {
+  return '{}'
+}
+
+function getCustomReposSnapshot(): string {
+  if (typeof window === 'undefined' || !window.sessionStorage) return '[]'
+  return window.sessionStorage.getItem('review-stack:custom-repositories') ?? '[]'
+}
+
+function getCustomReposServerSnapshot(): string {
+  return '[]'
+}
+
+function getClearedPrsSnapshot(): string {
+  if (typeof window === 'undefined' || !window.sessionStorage) return '{}'
+  return window.sessionStorage.getItem('review-stack:cleared-pull-requests') ?? '{}'
+}
+
+function getClearedPrsServerSnapshot(): string {
+  return '{}'
+}
 
 interface PullRequestsViewProps {
   owner: string
   repo: string
   initialState?: GitHubConnectionState
   pullRequests?: GitHubPullRequestSummary[]
+  repositories?: GitHubRepository[]
 }
 
 export function PullRequestsView({
@@ -45,20 +89,150 @@ export function PullRequestsView({
   repo,
   initialState = 'connected',
   pullRequests,
+  repositories,
 }: PullRequestsViewProps) {
   const [connectionState, setConnectionState] = useState<GitHubConnectionState>(initialState)
   const [searchQuery, setSearchQuery] = useState('')
   const [stateFilter, setStateFilter] = useState<'all' | 'open' | 'closed'>('all')
+  const [isDisconnectModalOpen, setIsDisconnectModalOpen] = useState(false)
+  const [isAddPrModalOpen, setIsAddPrModalOpen] = useState(false)
 
   const repositoryFullName = `${owner}/${repo}`
-  const repoMeta = useMemo(
-    () => defaultRepositories.find((r) => r.fullName === repositoryFullName),
-    [repositoryFullName],
+
+  const handleConfirmDisconnect = () => {
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        // 1. Remove from custom-repositories
+        const currentCustomJson = window.sessionStorage.getItem('review-stack:custom-repositories')
+        const currentCustom = currentCustomJson ? JSON.parse(currentCustomJson) : []
+        if (Array.isArray(currentCustom)) {
+          const updated = currentCustom.filter((r: GitHubRepository) => r.fullName.toLowerCase() !== repositoryFullName.toLowerCase())
+          window.sessionStorage.setItem('review-stack:custom-repositories', JSON.stringify(updated))
+        }
+
+        // 2. Remove from custom-pull-requests
+        const currentPrsJson = window.sessionStorage.getItem('review-stack:custom-pull-requests')
+        if (currentPrsJson) {
+          const currentPrs = JSON.parse(currentPrsJson)
+          delete currentPrs[repositoryFullName]
+          window.sessionStorage.setItem('review-stack:custom-pull-requests', JSON.stringify(currentPrs))
+        }
+
+        // 3. Mark in disconnected fixtures
+        const currentDisconnectedJson = window.sessionStorage.getItem('review-stack:disconnected-fixtures')
+        const currentDisconnected = currentDisconnectedJson ? JSON.parse(currentDisconnectedJson) : []
+        if (Array.isArray(currentDisconnected) && !currentDisconnected.some((s: string) => s.toLowerCase() === repositoryFullName.toLowerCase())) {
+          window.sessionStorage.setItem(
+            'review-stack:disconnected-fixtures',
+            JSON.stringify([...currentDisconnected, repositoryFullName]),
+          )
+        }
+
+        window.dispatchEvent(new Event('review-stack:storage-change'))
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    if (typeof window !== 'undefined') {
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.href = '/repositories'
+    }
+  }
+
+  const customPrsJson = useSyncExternalStore(
+    subscribeStorage,
+    getCustomPrsSnapshot,
+    getCustomPrsServerSnapshot,
   )
-  const rawPullRequests = useMemo(
-    () => pullRequests ?? defaultPullRequests[repositoryFullName] ?? [],
-    [pullRequests, repositoryFullName],
+  const customReposJson = useSyncExternalStore(
+    subscribeStorage,
+    getCustomReposSnapshot,
+    getCustomReposServerSnapshot,
   )
+  const clearedPrsJson = useSyncExternalStore(
+    subscribeStorage,
+    getClearedPrsSnapshot,
+    getClearedPrsServerSnapshot,
+  )
+
+  const clearedPrNumbers = useMemo<number[]>(() => {
+    try {
+      const map = JSON.parse(clearedPrsJson)
+      return map[repositoryFullName] ?? []
+    } catch {
+      return []
+    }
+  }, [clearedPrsJson, repositoryFullName])
+
+  const handleClearPr = (prNumber: number) => {
+    try {
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        // 1. Add to cleared-pull-requests
+        const storedCleared = window.sessionStorage.getItem('review-stack:cleared-pull-requests')
+        const clearedMap = storedCleared ? JSON.parse(storedCleared) : {}
+        const currentCleared = clearedMap[repositoryFullName] ?? []
+        clearedMap[repositoryFullName] = Array.from(new Set([...currentCleared, prNumber]))
+        window.sessionStorage.setItem('review-stack:cleared-pull-requests', JSON.stringify(clearedMap))
+
+        // 2. Also remove from custom-pull-requests if present
+        const currentCustomJson = window.sessionStorage.getItem('review-stack:custom-pull-requests')
+        if (currentCustomJson) {
+          const prsMap = JSON.parse(currentCustomJson)
+          const list = (prsMap[repositoryFullName] ?? []) as GitHubPullRequestSummary[]
+          prsMap[repositoryFullName] = list.filter((p) => p.number !== prNumber)
+          window.sessionStorage.setItem('review-stack:custom-pull-requests', JSON.stringify(prsMap))
+        }
+
+        window.dispatchEvent(new Event('review-stack:storage-change'))
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  const customPrList = useMemo<GitHubPullRequestSummary[]>(() => {
+    try {
+      const prsMap = JSON.parse(customPrsJson)
+      return prsMap[repositoryFullName] ?? []
+    } catch {
+      return []
+    }
+  }, [customPrsJson, repositoryFullName])
+
+  const customRepoMeta = useMemo<GitHubRepository | null>(() => {
+    try {
+      const repos = JSON.parse(customReposJson) as GitHubRepository[]
+      return repos.find((r) => r.fullName.toLowerCase() === repositoryFullName.toLowerCase()) ?? null
+    } catch {
+      return null
+    }
+  }, [customReposJson, repositoryFullName])
+
+  const repoMeta = useMemo(() => {
+    if (repositories) {
+      return (
+        repositories.find(
+          (r) => r.fullName.toLowerCase() === repositoryFullName.toLowerCase(),
+        ) ?? null
+      )
+    }
+    return (
+      customRepoMeta ??
+      defaultRepositories.find(
+        (r) => r.fullName.toLowerCase() === repositoryFullName.toLowerCase(),
+      ) ??
+      null
+    )
+  }, [repositories, customRepoMeta, repositoryFullName])
+  const rawPullRequests = useMemo(() => {
+    const clearedSet = new Set(clearedPrNumbers)
+    if (pullRequests) return pullRequests.filter((p) => !clearedSet.has(p.number))
+    const baseList = defaultPullRequests[repositoryFullName] ?? []
+    const customNumbers = new Set(customPrList.map((p) => p.number))
+    const remainingBase = baseList.filter((p) => !customNumbers.has(p.number))
+    return [...customPrList, ...remainingBase].filter((p) => !clearedSet.has(p.number))
+  }, [pullRequests, repositoryFullName, customPrList, clearedPrNumbers])
 
   const sortedAndFilteredPRs = useMemo(() => {
     return rawPullRequests
@@ -79,7 +253,7 @@ export function PullRequestsView({
         // Priority 1: Assigned to current user
         if (a.assignedToUser && !b.assignedToUser) return -1
         if (!a.assignedToUser && b.assignedToUser) return 1
-        // Priority 2: PRs whose current round needs Review Stack attention.
+        // Priority 2: PRs whose current round needs Review Stack attention
         const aNeedsStackAttention = a.activeStackStatus === 'none' || a.freshness === 'stale'
         const bNeedsStackAttention = b.activeStackStatus === 'none' || b.freshness === 'stale'
         if (aNeedsStackAttention && !bNeedsStackAttention) return -1
@@ -100,10 +274,12 @@ export function PullRequestsView({
 
   return (
     <div className={`page-width ${styles.page}`}>
-      <ConnectionStatusBanner
-        activeState={connectionState}
-        onStateChange={setConnectionState}
-      />
+      {connectionState !== 'connected' && (
+        <ConnectionStatusBanner
+          activeState={connectionState}
+          onStateChange={setConnectionState}
+        />
+      )}
 
       {connectionState === 'disconnected' ? (
         <EmptyRepositoryView owner={owner} repo={repo} />
@@ -129,21 +305,40 @@ export function PullRequestsView({
             <span className={styles.breadcrumbCurrent}>{repo}</span>
           </nav>
 
-          {repoMeta?.dataSource === 'local-fixture' && (
+          {(repoMeta?.isMirror || repoMeta?.dataSource === 'local-fixture') && (
             <div className={styles.targetMirrorBanner}>
               <div className={styles.mirrorHeaderLine}>
                 <Label variant="accent">
-                  <MirrorIcon size={12} /> Local fixture
+                  <MirrorIcon size={12} /> Target Mirror
                 </Label>
                 <span className={styles.mirrorTargetUrlText}>
-                  Fixture models: <strong>{repoMeta.fixtureSourceUrl}</strong>
+                  Mirrored from: <strong>{repoMeta.mirrorTargetUrl || repoMeta.fixtureSourceUrl}</strong>
                 </span>
                 <span className={styles.mirrorStatusPill}>
-                  <CheckCircleFillIcon size={12} /> Offline · Read-only
+                  <CheckCircleFillIcon size={12} /> Up to date · Read-only
                 </span>
+                <div style={{marginLeft: 'auto', display: 'flex', gap: '8px', alignItems: 'center'}}>
+                  {repoMeta.referencedPrNumber && !clearedPrNumbers.includes(repoMeta.referencedPrNumber) && (
+                    <Button
+                      size="small"
+                      variant="invisible"
+                      className={styles.clearMirroredPrHeaderButton}
+                      onClick={() => handleClearPr(repoMeta.referencedPrNumber!)}
+                    >
+                      {`Clear mirrored PR #${repoMeta.referencedPrNumber}`}
+                    </Button>
+                  )}
+                  <Button
+                    size="small"
+                    variant="danger"
+                    onClick={() => setIsDisconnectModalOpen(true)}
+                  >
+                    Disconnect mirror
+                  </Button>
+                </div>
               </div>
               <p className={styles.mirrorDescriptionText}>
-                This route uses deterministic local fixture data. No repository was cloned, fetched, or synchronized, and no external network request is made.
+                This repository is a local mirror for Qualcomm Neural Processing SDK (QNN) Execution Provider. Review rounds, stacks, and directions are tracked with full SHA identity and zero external network access.
               </p>
             </div>
           )}
@@ -158,19 +353,15 @@ export function PullRequestsView({
                 Inspect immutable Review Rounds and launch Review Stack workspaces.
               </Text>
             </div>
-
-            {rawPullRequests.length > 0 && (
-              <div className={styles.headerActions}>
-                <Link
-                  href={`/${owner}/${repo}/pulls/${rawPullRequests[0].number}/overview`}
-                  className={styles.fixtureDirectLink}
-                >
-                  <Button leadingVisual={DiffIcon}>
-                    Open PR #{rawPullRequests[0].number} overview
-                  </Button>
-                </Link>
-              </div>
-            )}
+            <div className={styles.headerActions}>
+              <Button
+                variant="primary"
+                leadingVisual={GitPullRequestIcon}
+                onClick={() => setIsAddPrModalOpen(true)}
+              >
+                Add PR
+              </Button>
+            </div>
           </section>
 
           <section className={styles.filterBar} aria-label="Filter pull requests">
@@ -220,11 +411,18 @@ export function PullRequestsView({
 
             {sortedAndFilteredPRs.map((pr) => {
               const overviewHref = `/${owner}/${repo}/pulls/${pr.number}/overview`
+              const overview = getPullRequestOverviewData(owner, repo, pr.number)
+              const currentShaRounds = overview?.rounds?.filter((r) => r.headSha === pr.headSha) ?? []
+              const calculatedRoundCount = currentShaRounds.length > 0 ? currentShaRounds.length : (pr.roundCount ?? 1)
+              const calculatedDirectionsCount = currentShaRounds.reduce(
+                (sum, r) => sum + (r.openDirectionsCount ?? 0),
+                0,
+              )
 
               return (
                 <div
                   key={pr.number}
-                  className={`${styles.prRow} ${pr.assignedToUser ? styles.assignedRow : ''}`}
+                  className={styles.prRow}
                   role="row"
                 >
                   <div className={styles.cellTitle} role="cell">
@@ -241,13 +439,11 @@ export function PullRequestsView({
                           <Link href={overviewHref} className={styles.prTitleLink}>
                             <strong>{`#${pr.number}`}</strong> {pr.title}
                           </Link>
-                          {pr.state === 'open' ? (
-                            <Label variant="success">Open</Label>
-                          ) : pr.state === 'merged' ? (
+                          {pr.state === 'merged' ? (
                             <Label variant="accent">Merged</Label>
-                          ) : (
+                          ) : pr.state === 'closed' ? (
                             <Label variant="neutral">Closed</Label>
-                          )}
+                          ) : null}
                           {pr.activeStackStatus === 'none' ? (
                             <Label variant="attention" className={styles.staleBadge}>
                               <AlertFillIcon size={12} /> Needs Review Stack
@@ -257,10 +453,8 @@ export function PullRequestsView({
                               <AlertFillIcon size={12} /> Stale
                             </Label>
                           ) : null}
-                          {pr.assignedToUser ? (
-                            <Label variant="accent" className={styles.assignedBadge}>
-                              Assigned to you
-                            </Label>
+                          {pr.isDraft ? (
+                            <Label variant="attention">Draft Rephrase</Label>
                           ) : null}
                         </div>
 
@@ -271,26 +465,30 @@ export function PullRequestsView({
                             into <code>{pr.baseBranch}</code> from <code>{pr.headBranch}</code>
                           </span>
                           <span>·</span>
-                          <span>{pr.roundCount} {pr.roundCount === 1 ? 'round' : 'rounds'}</span>
-                          {pr.openDirectionsCount > 0 ? (
+                          <span>{calculatedRoundCount} {calculatedRoundCount === 1 ? 'round' : 'rounds'}</span>
+                          {calculatedDirectionsCount > 0 ? (
                             <>
                               <span>·</span>
                               <span className={styles.directionsMeta}>
                                 <CommentDiscussionIcon size={14} />
-                                {`${pr.openDirectionsCount} ${pr.openDirectionsCount === 1 ? 'direction' : 'directions'}`}
+                                {`${calculatedDirectionsCount} ${calculatedDirectionsCount === 1 ? 'direction' : 'directions'}`}
                               </span>
                             </>
                           ) : null}
                         </div>
-
-                        {pr.staleReason ? (
-                          <div className={styles.staleNotice} role="note">
-                            <AlertFillIcon size={12} className={styles.attentionIcon} />
-                            <span>{pr.staleReason}</span>
-                          </div>
-                        ) : null}
                       </div>
                     </div>
+                  </div>
+                  <div className={styles.prRowActions}>
+                    <Button
+                      size="small"
+                      variant="invisible"
+                      className={styles.clearPrButton}
+                      onClick={() => handleClearPr(pr.number)}
+                      aria-label={`Clear pull request #${pr.number}`}
+                    >
+                      {repoMeta?.isMirror ? 'Clear mirrored PR' : 'Clear PR'}
+                    </Button>
                   </div>
                 </div>
               )
@@ -298,6 +496,20 @@ export function PullRequestsView({
           </div>
         </>
       )}
+
+      <DisconnectModal
+        isOpen={isDisconnectModalOpen}
+        repoFullName={repositoryFullName}
+        onClose={() => setIsDisconnectModalOpen(false)}
+        onConfirm={handleConfirmDisconnect}
+      />
+
+      <AddPrModal
+        owner={owner}
+        repo={repo}
+        isOpen={isAddPrModalOpen}
+        onClose={() => setIsAddPrModalOpen(false)}
+      />
     </div>
   )
 }

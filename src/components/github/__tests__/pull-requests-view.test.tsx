@@ -48,15 +48,16 @@ describe('PullRequestsView component', () => {
     expect(html).toContain('#179')
     expect(html).toContain('Refactor legacy cart session storage')
     expect(html).toContain('Stale')
-    expect(html).toContain('PR head commit moved to f491c01')
+    // Stale reason details are cleanly reserved for inside the PR Overview
+    expect(html).not.toContain('PR head commit moved to f491c01')
   })
 
-  it('renders assigned to user badge', () => {
+  it('does not render assigned to you badge because any reviewer can participate', () => {
     const html = renderToString(
       <PullRequestsView owner="octo-labs" repo="checkout-platform" />,
     )
 
-    expect(html).toContain('Assigned to you')
+    expect(html).not.toContain('Assigned to you')
   })
 
   it('renders empty repository view when there are no pull requests', () => {
@@ -85,27 +86,43 @@ describe('PullRequestsView component', () => {
     expect(html).not.toContain('#184')
   })
 
-  it('renders a truthful local fixture banner and QNN pull requests', () => {
+  it('renders target mirror banner and real open QNN pull requests for onnxruntime-qnn', () => {
     const html = renderToString(
       <PullRequestsView owner="onnxruntime" repo="onnxruntime-qnn" />,
     )
 
-    // Local fixture banner
-    expect(html).toContain('Local fixture')
+    // Target Mirror banner
+    expect(html).toContain('Target Mirror')
     expect(html).toContain('https://github.com/onnxruntime/onnxruntime-qnn')
-    expect(html).toContain('Offline · Read-only')
-    expect(html).toContain('No repository was cloned, fetched, or synchronized')
+    expect(html).toContain('Up to date · Read-only')
 
-    // PR #42 (QNN HTP FP16)
+    // Genuine open QNN PR #42
     expect(html).toContain('#42')
     expect(html).toContain('Add QNN HTP FP16 precision quantization and context binary caching')
     expect(html).toContain('qnn-npu-lead')
-    expect(html).not.toContain('d79f2c1') // Head SHA moved inside PR
-    expect(html).not.toContain('HTP FP16 &amp; binary cache · revision 4') // Stack moved inside PR
 
-    // PR #29 truthfully reports that the current Head SHA has no Active Stack.
+    // Genuine open QNN PR #38
+    expect(html).toContain('#38')
+    expect(html).toContain('Fix shared memory leak in QNN EP session initialization')
+    expect(html).toContain('tensor-dev')
+
+    // Genuine open QNN PR #29
     expect(html).toContain('#29')
     expect(html).toContain('Upgrade Qualcomm AI Engine Direct SDK to v2.24')
-    expect(html).toContain('Needs Review Stack')
+    expect(html).toContain('sdk-builder')
+
+    // Fake PRs must not exist
+    expect(html).not.toContain('#32266')
+    expect(html).not.toContain('#31638')
+
+    // Add PR button exists
+    expect(html).toContain('Add PR')
+
+    // One-click clear mirrored PR buttons exist in banner and rows
+    expect(html).toContain('Clear mirrored PR #42')
+    expect(html).toContain('Clear mirrored PR')
+
+    // No assigned to you card/badge
+    expect(html).not.toContain('Assigned to you')
   })
 })

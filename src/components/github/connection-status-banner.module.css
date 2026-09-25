@@ -56,6 +56,31 @@
   color: var(--fgColor-success, #1a7f37);
 }
 
+.statusRightGroup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.toggleSimulatorButton {
+  background-color: var(--bgColor-default, #ffffff);
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 6px;
+  padding: 3px 10px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fgColor-muted, #59636e);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.toggleSimulatorButton:hover {
+  background-color: var(--bgColor-muted, #f6f8fa);
+  color: var(--fgColor-default, #1f2328);
+  border-color: var(--borderColor-emphasis, #8c959f);
+}
+
 .activeStateIndicator {
   display: inline-flex;
   align-items: center;

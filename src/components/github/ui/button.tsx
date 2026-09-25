@@ -45,3 +45,31 @@ export function Button({
     </button>
   )
 }
+
+export interface IconButtonProps extends ComponentProps<'button'> {
+  icon: ComponentType<{size?: number | string; className?: string}>
+  variant?: 'primary' | 'secondary' | 'default' | 'invisible' | 'ghost' | 'danger'
+  size?: 'small' | 'medium' | 'large'
+  'aria-label': string
+}
+
+export function IconButton({
+  icon: Icon,
+  variant = 'default',
+  size = 'medium',
+  className = '',
+  ...props
+}: IconButtonProps) {
+  const variantClass = styles[variant] || styles.default
+  const sizeClass = styles[size] || styles.medium
+
+  return (
+    <button
+      type="button"
+      className={`${styles.button} ${styles.iconButton} ${variantClass} ${sizeClass} ${className}`.trim()}
+      {...props}
+    >
+      <Icon size={size === 'small' ? 14 : 16} />
+    </button>
+  )
+}

@@ -5,19 +5,34 @@ export interface SecurityHeader {
 
 export type ContentSecurityPolicyMode = 'development' | 'production'
 
+export interface ContentSecurityPolicyOptions {
+  allowEval?: boolean
+  mode?: ContentSecurityPolicyMode
+}
+
 export function buildContentSecurityPolicy(
   nonce: string,
-  mode: ContentSecurityPolicyMode = 'production',
+  modeOrOptions?: ContentSecurityPolicyMode | ContentSecurityPolicyOptions,
 ) {
   if (!/^[A-Za-z0-9+/=_-]+$/.test(nonce)) {
     throw new Error('CSP nonce contains unsupported characters.')
   }
 
-  const developmentEval = mode === 'development' ? " 'unsafe-eval'" : ''
+  const allowEval =
+    typeof modeOrOptions === 'string'
+      ? modeOrOptions === 'development'
+      : (modeOrOptions?.allowEval ?? (modeOrOptions?.mode === 'development' || process.env.NODE_ENV === 'development'))
+
+  const scriptDirectives = [
+    "'self'",
+    `'nonce-${nonce}'`,
+    "'strict-dynamic'",
+    ...(allowEval ? ["'unsafe-eval'"] : []),
+  ]
 
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${developmentEval}`,
+    `script-src ${scriptDirectives.join(' ')}`,
     // Primer and Next currently emit framework-owned inline styles. Script execution remains nonce-bound.
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",

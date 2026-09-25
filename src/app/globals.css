@@ -608,8 +608,8 @@ kbd {
 
 .summary-progress {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
+  grid-template-columns: repeat(3, minmax(80px, 1fr));
+  gap: 14px;
 }
 
 .summary-progress span {
@@ -776,6 +776,52 @@ kbd {
   line-height: 1.3;
   font-size: 12px;
   font-weight: 600;
+}
+
+.commit-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.commit-viewed-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--fgColor-muted, #59636e);
+  cursor: pointer;
+  padding: 1px 6px;
+  border-radius: 6px;
+  user-select: none;
+  background: var(--bgColor-muted, #f6f8fa);
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.commit-viewed-toggle:hover {
+  background: var(--bgColor-default, #ffffff);
+  border-color: #0969da;
+  color: var(--fgColor-default, #1f2328);
+}
+
+.commit-viewed-toggle input[type="checkbox"] {
+  cursor: pointer;
+  accent-color: #0969da;
+  margin: 0;
+  width: 12px;
+  height: 12px;
+}
+
+.commit-row.viewed {
+  opacity: 0.85;
+}
+
+.commit-row.viewed .commit-title {
+  color: var(--fgColor-muted, #59636e);
 }
 
 .commit-labels,
@@ -1073,6 +1119,17 @@ kbd {
   padding-top: 16px;
 }
 
+.context-kicker-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+
+.context-kicker-row .context-kicker {
+  margin-bottom: 0;
+}
+
 .context-kicker {
   margin-bottom: 5px;
   color: var(--fgColor-muted, #59636e);
@@ -1169,6 +1226,107 @@ kbd {
   line-height: 1.45;
 }
 
+.senior-scope-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  background: #f0fdf4;
+  border-bottom: 1px solid #bbf7d0;
+  color: #166534;
+}
+
+.senior-scope-icon {
+  color: #16a34a;
+  flex-shrink: 0;
+}
+
+.senior-scope-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.senior-scope-content strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: #14532d;
+}
+
+.senior-scope-content span {
+  font-size: 12px;
+  color: #15803d;
+}
+
+.override-card {
+  padding: 12px;
+  background: var(--bgColor-muted, #f6f8fa);
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.override-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fgColor-default, #1f2328);
+}
+
+.override-level-picker {
+  display: flex;
+  gap: 6px;
+}
+
+.override-level-btn {
+  flex: 1;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 6px;
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  background: var(--bgColor-default, #ffffff);
+  color: var(--fgColor-default, #1f2328);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.override-level-btn:hover {
+  background: #f3f4f6;
+}
+
+.override-level-btn.active {
+  border-color: #0f1419;
+  background: #0f1419;
+  color: #ffffff;
+}
+
+.override-reason-input {
+  width: 100%;
+  padding: 8px 10px;
+  font-size: 12px;
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 6px;
+  background: var(--bgColor-default, #ffffff);
+  color: var(--fgColor-default, #1f2328);
+  font-family: inherit;
+  resize: vertical;
+  min-height: 54px;
+  box-sizing: border-box;
+}
+
+.override-reason-input:focus {
+  outline: 2px solid #1d9bf0;
+  border-color: #1d9bf0;
+}
+
+.override-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
 .placeholder-page {
   display: flex;
   min-height: calc(100vh - 56px);

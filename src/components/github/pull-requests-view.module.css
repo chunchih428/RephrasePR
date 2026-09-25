@@ -204,10 +204,6 @@
   background-color: rgba(9, 105, 218, 0.02);
 }
 
-.assignedRow {
-  border-left: 3px solid var(--fgColor-accent, #0969da);
-}
-
 .cellTitle {
   flex: 1;
   min-width: 0;
@@ -259,19 +255,6 @@
   font-weight: 600;
 }
 
-.assignedBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  background-color: rgba(9, 105, 218, 0.08);
-  color: #0969da;
-  border: 1px solid rgba(9, 105, 218, 0.2);
-  border-radius: 9999px;
-  padding: 2px 8px;
-  font-size: 11px;
-  font-weight: 600;
-}
-
 .prMetaLine {
   display: flex;
   align-items: center;
@@ -313,4 +296,33 @@
 
 .attentionIcon {
   color: var(--fgColor-attention, #9a6700);
+}
+
+.clearMirroredPrHeaderButton {
+  color: var(--fgColor-muted, #59636e);
+  font-size: 12px;
+}
+
+.clearMirroredPrHeaderButton:hover {
+  color: var(--fgColor-danger, #cf222e);
+  background-color: var(--bgColor-danger-muted, #ffebe9);
+}
+
+.prRowActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 16px;
+  align-self: center;
+}
+
+.clearPrButton {
+  color: var(--fgColor-muted, #656d76);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.clearPrButton:hover {
+  color: var(--fgColor-danger, #cf222e);
+  background-color: var(--bgColor-danger-muted, #ffebe9);
 }
