@@ -106,12 +106,14 @@ export function EmptyRepositoryView({
   onCheckNewPrs,
   onAddPr,
   isChecking = false,
+  checkMessage,
 }: {
   owner: string
   repo: string
-  onCheckNewPrs?: () => void
+  onCheckNewPrs: () => void
   onAddPr?: () => void
   isChecking?: boolean
+  checkMessage?: {tone: 'success' | 'danger'; text: string} | null
 }) {
   return (
     <div className={styles.stateCard} role="region" aria-labelledby="empty-repo-title">
@@ -125,20 +127,14 @@ export function EmptyRepositoryView({
         There are currently no open or historical pull requests imported for <strong>{owner}/{repo}</strong>.
       </Text>
       <div className={styles.actionRow}>
-        {onCheckNewPrs ? (
-          <Button
-            variant="primary"
-            leadingVisual={isChecking ? LoadingSpinner : SyncIcon}
-            disabled={isChecking}
-            onClick={onCheckNewPrs}
-          >
-            {isChecking ? 'Checking GitHub upstream…' : 'Check for new pull requests'}
-          </Button>
-        ) : (
-          <Link href={`/${owner}/${repo}/pulls?state=connected`} className={styles.linkButton}>
-            <Button leadingVisual={SyncIcon}>Check for new pull requests</Button>
-          </Link>
-        )}
+        <Button
+          variant="primary"
+          leadingVisual={isChecking ? LoadingSpinner : SyncIcon}
+          disabled={isChecking}
+          onClick={onCheckNewPrs}
+        >
+          {isChecking ? 'Checking GitHub upstream…' : 'Check for new pull requests'}
+        </Button>
         {onAddPr && (
           <Button variant="default" leadingVisual={GitPullRequestIcon} onClick={onAddPr}>
             Add PR
@@ -148,6 +144,14 @@ export function EmptyRepositoryView({
           <Button variant="invisible">Back to repositories</Button>
         </Link>
       </div>
+      {checkMessage ? (
+        <p
+          className={`${styles.checkMessage} ${checkMessage.tone === 'danger' ? styles.checkMessageDanger : ''}`}
+          role={checkMessage.tone === 'danger' ? 'alert' : 'status'}
+        >
+          {checkMessage.text}
+        </p>
+      ) : null}
     </div>
   )
 }

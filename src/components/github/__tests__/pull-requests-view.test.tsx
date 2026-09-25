@@ -66,7 +66,11 @@ describe('PullRequestsView component', () => {
     )
 
     expect(html).toContain('No pull requests found')
-    expect(html).toContain('octo-labs/payment-service')
+    expect(html).toContain('octo-labs')
+    expect(html).toContain('payment-service')
+    expect(html).toContain('Check for new pull requests')
+    expect(html).toContain('Add PR')
+    expect(html).not.toContain('state=connected')
   })
 
   it('renders lost access lockdown view when access is denied', () => {

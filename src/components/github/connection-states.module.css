@@ -144,6 +144,16 @@
   justify-content: center;
 }
 
+.checkMessage {
+  margin: 18px 0 0;
+  color: var(--fgColor-muted, #59636e);
+  font-size: 13px;
+}
+
+.checkMessageDanger {
+  color: var(--fgColor-danger, #cf222e);
+}
+
 .linkButton {
   text-decoration: none;
 }

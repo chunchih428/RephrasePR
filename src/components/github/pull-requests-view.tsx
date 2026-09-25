@@ -7,7 +7,9 @@ import {
   defaultPullRequests,
   defaultRepositories,
   getPullRequestOverviewData,
+  knownUpstreamPullRequests,
 } from '@/fixtures/github/fixtures'
+import {createSvgAvatar} from '@/fixtures/github/avatar'
 import type {
   GitHubConnectionState,
   GitHubPullRequestSummary,
@@ -15,6 +17,7 @@ import type {
 } from '@/fixtures/github/types'
 import {AddPrModal} from './add-pr-modal'
 import {
+  DisconnectedView,
   EmptyRepositoryView,
   LoadingSkeletonView,
   RateLimitedView,
@@ -96,6 +99,9 @@ export function PullRequestsView({
   const [stateFilter, setStateFilter] = useState<'all' | 'open' | 'closed'>('all')
   const [isDisconnectModalOpen, setIsDisconnectModalOpen] = useState(false)
   const [isAddPrModalOpen, setIsAddPrModalOpen] = useState(false)
+  const [isChecking, setIsChecking] = useState(false)
+  const [checkMessage, setCheckMessage] = useState<{tone: 'success' | 'danger'; text: string} | null>(null)
+  const [discoveredPrs, setDiscoveredPrs] = useState<GitHubPullRequestSummary[]>([])
 
   const repositoryFullName = `${owner}/${repo}`
 
@@ -227,12 +233,112 @@ export function PullRequestsView({
   }, [repositories, customRepoMeta, repositoryFullName])
   const rawPullRequests = useMemo(() => {
     const clearedSet = new Set(clearedPrNumbers)
-    if (pullRequests) return pullRequests.filter((p) => !clearedSet.has(p.number))
+    if (pullRequests) {
+      const suppliedNumbers = new Set(pullRequests.map((p) => p.number))
+      return [
+        ...discoveredPrs.filter((p) => !suppliedNumbers.has(p.number)),
+        ...pullRequests,
+      ].filter((p) => !clearedSet.has(p.number))
+    }
     const baseList = defaultPullRequests[repositoryFullName] ?? []
-    const customNumbers = new Set(customPrList.map((p) => p.number))
+    const seenCustomNumbers = new Set<number>()
+    const customAndDiscovered = [...discoveredPrs, ...customPrList].filter((pr) => {
+      if (seenCustomNumbers.has(pr.number)) return false
+      seenCustomNumbers.add(pr.number)
+      return true
+    })
+    const customNumbers = new Set(customAndDiscovered.map((p) => p.number))
     const remainingBase = baseList.filter((p) => !customNumbers.has(p.number))
-    return [...customPrList, ...remainingBase].filter((p) => !clearedSet.has(p.number))
-  }, [pullRequests, repositoryFullName, customPrList, clearedPrNumbers])
+    return [...customAndDiscovered, ...remainingBase].filter((p) => !clearedSet.has(p.number))
+  }, [pullRequests, repositoryFullName, customPrList, clearedPrNumbers, discoveredPrs])
+
+  const handleCheckNewPrs = async () => {
+    setIsChecking(true)
+    setCheckMessage(null)
+    try {
+      const response = await fetch(
+        `/api/github/repositories/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/discover-pull-requests`,
+        {headers: {Accept: 'application/json'}},
+      )
+      if (!response.ok) throw new Error('upstream check failed')
+      const payload = await response.json() as {pullRequests?: Array<{
+        number: number
+        title: string
+        authorLogin: string
+        authorAvatarUrl: string
+        state: 'open'
+        draft: boolean
+        base: {ref: string; sha: string}
+        head: {ref: string; sha: string}
+        updatedAt: string
+      }>}
+      const existingNumbers = new Set(rawPullRequests.map((pr) => pr.number))
+      const clearedNumbers = new Set(clearedPrNumbers)
+      const additions = (payload.pullRequests ?? [])
+        .filter((pr) => !existingNumbers.has(pr.number) && !clearedNumbers.has(pr.number))
+        .map<GitHubPullRequestSummary>((pr) => ({
+          number: pr.number,
+          title: pr.title,
+          author: pr.authorLogin,
+          authorAvatarUrl: pr.authorAvatarUrl || createSvgAvatar(pr.authorLogin.slice(0, 2).toUpperCase(), '#0969da'),
+          state: 'open',
+          isDraft: pr.draft,
+          baseBranch: pr.base.ref,
+          headBranch: pr.head.ref,
+          baseSha: pr.base.sha,
+          headSha: pr.head.sha,
+          roundCount: 0,
+          activeStackStatus: 'none',
+          freshness: 'current',
+          seniorApproved: 0,
+          seniorTotal: 0,
+          agentChecked: 0,
+          agentTotal: 0,
+          openDirectionsCount: 0,
+          updatedAt: pr.updatedAt,
+          assignedToUser: false,
+        }))
+
+      if (additions.length === 0) {
+        setCheckMessage({tone: 'success', text: 'Checked GitHub. No new open pull requests found.'})
+        return
+      }
+
+      setDiscoveredPrs((current) => [
+        ...additions,
+        ...current.filter((pr) => !additions.some((addition) => addition.number === pr.number)),
+      ])
+      if (typeof window !== 'undefined' && window.sessionStorage) {
+        const stored = window.sessionStorage.getItem('review-stack:custom-pull-requests')
+        const prsMap = stored ? JSON.parse(stored) : {}
+        const currentList = (prsMap[repositoryFullName] ?? []) as GitHubPullRequestSummary[]
+        prsMap[repositoryFullName] = [
+          ...additions,
+          ...currentList.filter((pr) => !additions.some((addition) => addition.number === pr.number)),
+        ]
+        window.sessionStorage.setItem('review-stack:custom-pull-requests', JSON.stringify(prsMap))
+        window.dispatchEvent(new Event('review-stack:storage-change'))
+      }
+    } catch {
+      const localCandidates = Object.entries(knownUpstreamPullRequests).find(
+        ([fullName]) => fullName.toLowerCase() === repositoryFullName.toLowerCase(),
+      )?.[1] ?? []
+      const existingNumbers = new Set(rawPullRequests.map((pr) => pr.number))
+      const additions = localCandidates.filter(
+        (pr) => !existingNumbers.has(pr.number) && !clearedPrNumbers.includes(pr.number),
+      )
+      if (additions.length > 0) {
+        setDiscoveredPrs(additions)
+      } else {
+        setCheckMessage({
+          tone: 'danger',
+          text: 'GitHub could not be reached. Try again or add a pull request by number.',
+        })
+      }
+    } finally {
+      setIsChecking(false)
+    }
+  }
 
   const sortedAndFilteredPRs = useMemo(() => {
     return rawPullRequests
@@ -282,7 +388,7 @@ export function PullRequestsView({
       )}
 
       {connectionState === 'disconnected' ? (
-        <EmptyRepositoryView owner={owner} repo={repo} />
+        <DisconnectedView />
       ) : connectionState === 'access-denied' ? (
         <LostAccessView
           owner={owner}
@@ -294,7 +400,14 @@ export function PullRequestsView({
       ) : connectionState === 'loading' ? (
         <LoadingSkeletonView label={`Loading pull requests for ${owner}/${repo}…`} />
       ) : rawPullRequests.length === 0 ? (
-        <EmptyRepositoryView owner={owner} repo={repo} />
+        <EmptyRepositoryView
+          owner={owner}
+          repo={repo}
+          onCheckNewPrs={handleCheckNewPrs}
+          onAddPr={() => setIsAddPrModalOpen(true)}
+          isChecking={isChecking}
+          checkMessage={checkMessage}
+        />
       ) : (
         <>
           <nav className={styles.breadcrumbs} aria-label="Repository breadcrumb">
@@ -413,7 +526,7 @@ export function PullRequestsView({
               const overviewHref = `/${owner}/${repo}/pulls/${pr.number}/overview`
               const overview = getPullRequestOverviewData(owner, repo, pr.number)
               const currentShaRounds = overview?.rounds?.filter((r) => r.headSha === pr.headSha) ?? []
-              const calculatedRoundCount = currentShaRounds.length > 0 ? currentShaRounds.length : (pr.roundCount ?? 1)
+              const calculatedRoundCount = currentShaRounds.length > 0 ? currentShaRounds.length : (pr.roundCount ?? 0)
               const calculatedDirectionsCount = currentShaRounds.reduce(
                 (sum, r) => sum + (r.openDirectionsCount ?? 0),
                 0,
