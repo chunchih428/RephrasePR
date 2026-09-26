@@ -8,9 +8,27 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 
 import {inspectReviewStackArchive} from './archive'
 import {validateBundleContract} from './bundle-validator'
-import {fixtureBinding, validateGitSequence} from './git-validator'
+import {
+  changedIndexContainsUnsafeMode,
+  fixtureBinding,
+  validateGitSequence,
+} from './git-validator'
 
 const temporaryRoots: string[] = []
+
+describe('changed index safety', () => {
+  it('rejects unsafe modes only when they occur in changed entries', () => {
+    expect(changedIndexContainsUnsafeMode(
+      ':100644 100644 abc def M\0changed.ts\0',
+    )).toBe(false)
+    expect(changedIndexContainsUnsafeMode(
+      ':100644 120000 abc def T\0new-link\0',
+    )).toBe(true)
+    expect(changedIndexContainsUnsafeMode(
+      ':100644 160000 abc def T\0new-gitlink\0',
+    )).toBe(true)
+  })
+})
 
 async function zipMembers(
   members: ReadonlyMap<string, Buffer>,

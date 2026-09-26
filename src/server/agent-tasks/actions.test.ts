@@ -39,4 +39,12 @@ describe('createReviewStackGenerationTask', () => {
       idempotencyKey: 'hosted-stack-generate-0001',
     })).rejects.toMatchObject({diagnostic: {code: 'HOSTED_AGENT_NOT_CONFIGURED'}})
   })
+
+  it('keeps local Agent Tasks available when GitHub discovery uses database mode', () => {
+    expect(getFixtureAgentTaskRuntime({
+      REVIEW_STACK_DEPLOYMENT_TIER: 'local',
+      REVIEW_STACK_GITHUB_MODE: 'database',
+      REVIEW_STACK_AGENT_MODE: 'fixture',
+    })).not.toBeNull()
+  })
 })

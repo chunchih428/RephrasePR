@@ -1,6 +1,9 @@
 import {fixtureQnnRound, fixtureReviewStackRound} from '@/server/github/fixture/fixture-data'
 import {findDynamicReviewRound} from '@/server/github/fixture/dynamic-round-registry'
-import {getFixtureGitHubRuntime} from '@/server/github/fixture/fixture-runtime'
+import {
+  createFixtureGitHubRuntime,
+  getFixtureGitHubRuntime,
+} from '@/server/github/fixture/fixture-runtime'
 import {FixtureAgentResultValidationAdapter} from './fixture-validation'
 import {InMemoryAgentTaskStore} from './in-memory-store'
 import type {AgentTaskTargetPort} from './ports'
@@ -62,8 +65,9 @@ class FixtureAgentTaskTargetAdapter implements AgentTaskTargetPort {
 }
 
 export function createFixtureAgentTaskRuntime(now: () => Date = () => new Date()) {
-  const github = getFixtureGitHubRuntime()
-  if (!github) return null
+  // Local Agent Tasks have their own authorization/runtime boundary. They must
+  // remain available when PR discovery uses the database or public-read modes.
+  const github = createFixtureGitHubRuntime(now)
   const store = new InMemoryAgentTaskStore(now)
   const targets = new FixtureAgentTaskTargetAdapter()
   const service = new AgentTaskService(
@@ -85,7 +89,9 @@ const runtimeKey = Symbol.for('review-stack.fixture.agent-task-runtime')
 type Runtime = NonNullable<ReturnType<typeof createFixtureAgentTaskRuntime>>
 type RuntimeGlobal = typeof globalThis & {[runtimeKey]?: Runtime}
 
-export function getFixtureAgentTaskRuntime(environment = process.env) {
+export function getFixtureAgentTaskRuntime(
+  environment: Readonly<Record<string, string | undefined>> = process.env,
+) {
   const tier = environment.REVIEW_STACK_DEPLOYMENT_TIER ?? 'local'
   const mode = environment.REVIEW_STACK_AGENT_MODE ?? (tier === 'local' ? 'fixture' : 'disabled')
   if (environment.NODE_ENV === 'production' || tier !== 'local' || mode !== 'fixture') return null

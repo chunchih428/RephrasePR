@@ -5,34 +5,32 @@ import type {HostedAgentConfiguration} from './configuration'
 
 const responseSchema = {
   type: 'object',
-  additionalProperties: false,
   required: ['title', 'summary', 'commits'],
   properties: {
-    title: {type: 'string', maxLength: 200},
-    summary: {type: 'string', maxLength: 4000},
+    title: {type: 'string'},
+    summary: {type: 'string'},
     commits: {
-      type: 'array', minItems: 1, maxItems: 32,
+      type: 'array',
       items: {
         type: 'object',
-        additionalProperties: false,
         required: [
           'id', 'title', 'purpose', 'orderingReason', 'reviewLevel',
           'classificationReason', 'risk', 'dependencies', 'reviewQuestions',
           'confidence', 'assumptions', 'files',
         ],
         properties: {
-          id: {type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$'},
-          title: {type: 'string', maxLength: 200},
-          purpose: {type: 'string', maxLength: 2000},
-          orderingReason: {type: 'string', maxLength: 2000},
+          id: {type: 'string'},
+          title: {type: 'string'},
+          purpose: {type: 'string'},
+          orderingReason: {type: 'string'},
           reviewLevel: {type: 'string', enum: ['high', 'low', 'uncertain']},
-          classificationReason: {type: 'string', maxLength: 2000},
+          classificationReason: {type: 'string'},
           risk: {type: 'string', enum: ['low', 'medium', 'high']},
-          dependencies: {type: 'array', maxItems: 32, items: {type: 'string'}},
-          reviewQuestions: {type: 'array', maxItems: 3, items: {type: 'string'}},
-          confidence: {type: 'number', minimum: 0, maximum: 1},
-          assumptions: {type: 'array', maxItems: 20, items: {type: 'string'}},
-          files: {type: 'array', minItems: 1, items: {type: 'string'}},
+          dependencies: {type: 'array', items: {type: 'string'}},
+          reviewQuestions: {type: 'array', items: {type: 'string'}},
+          confidence: {type: 'number'},
+          assumptions: {type: 'array', items: {type: 'string'}},
+          files: {type: 'array', items: {type: 'string'}},
         },
       },
     },
@@ -86,29 +84,55 @@ export async function generateGeminiStackPlan(input: {
   readonly changedFiles: readonly string[]
   readonly unifiedDiff: string
   readonly fetchImpl?: typeof fetch
+  readonly sleepImpl?: (milliseconds: number) => Promise<void>
 }) {
   const fetchImpl = input.fetchImpl ?? fetch
-  let response: Response
-  try {
-    response = await fetchImpl('https://generativelanguage.googleapis.com/v1beta/interactions', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': input.configuration.apiKey,
+  const sleepImpl = input.sleepImpl ?? ((milliseconds) => new Promise((resolve) => {
+    setTimeout(resolve, milliseconds)
+  }))
+  const request = {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': input.configuration.apiKey,
+    },
+    body: JSON.stringify({
+      model: input.configuration.model,
+      store: false,
+      input: promptFor(input.task, input.changedFiles, input.unifiedDiff),
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: responseSchema,
       },
-      body: JSON.stringify({
-        model: input.configuration.model,
-        store: false,
-        input: promptFor(input.task, input.changedFiles, input.unifiedDiff),
-        response_format: {
-          type: 'text',
-          mime_type: 'application/json',
-          schema: responseSchema,
-        },
-      }),
-      signal: AbortSignal.timeout(180_000),
-    })
-  } catch {
+    }),
+  } as const
+  let response: Response | null = null
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      response = await fetchImpl('https://generativelanguage.googleapis.com/v1beta/interactions', {
+        ...request,
+        signal: AbortSignal.timeout(180_000),
+      })
+    } catch {
+      if (attempt < 2) {
+        await sleepImpl(1_000 * (2 ** attempt))
+        continue
+      }
+      throw new HostedGenerationError({
+        code: 'PROVIDER_UNAVAILABLE',
+        message: 'Gemini could not be reached before the hosted generation timeout.',
+      })
+    }
+    if (response.ok || (response.status !== 429 && response.status < 500) || attempt === 2) break
+    const retryAfter = response.headers.get('retry-after')
+    const retryAfterSeconds = retryAfter === null ? Number.NaN : Number(retryAfter)
+    const backoff = Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0
+      ? Math.min(retryAfterSeconds * 1_000, 15_000)
+      : 1_000 * (2 ** attempt)
+    await sleepImpl(backoff)
+  }
+  if (!response) {
     throw new HostedGenerationError({
       code: 'PROVIDER_UNAVAILABLE',
       message: 'Gemini could not be reached before the hosted generation timeout.',

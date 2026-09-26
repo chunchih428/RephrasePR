@@ -133,18 +133,25 @@ function diffFiles(cachePath: string, fromTree: string, toTree: string): Changed
   return parseUnifiedDiff(unified, stats)
 }
 
-function assertSafeIndex(worktree: string, sequence: number) {
-  const entries = runGit(['ls-files', '--stage'], {cwd: worktree, diagnostic: {sequence}})
-  for (const line of entries.split('\n')) {
-    if (!line) continue
-    const mode = line.slice(0, 6)
-    if (mode === '120000' || mode === '160000') {
-      throw new BundleValidationError(
-        'PATCH_OUTPUT_UNSAFE',
-        'A patch produced a symbolic link or Git link, which is not permitted.',
-        {sequence},
-      )
-    }
+export function changedIndexContainsUnsafeMode(rawDiff: string) {
+  return rawDiff.split('\0').some((entry) => {
+    if (!entry.startsWith(':')) return false
+    const [, newMode] = entry.slice(1).split(/\s+/, 3)
+    return newMode === '120000' || newMode === '160000'
+  })
+}
+
+function assertSafeIndex(worktree: string, previousTree: string, sequence: number) {
+  const changedEntries = runGit(
+    ['diff', '--cached', '--no-renames', '--raw', '-z', previousTree, '--'],
+    {cwd: worktree, diagnostic: {sequence}},
+  )
+  if (changedIndexContainsUnsafeMode(changedEntries)) {
+    throw new BundleValidationError(
+      'PATCH_OUTPUT_UNSAFE',
+      'A patch produced a symbolic link or Git link, which is not permitted.',
+      {sequence},
+    )
   }
 }
 
@@ -188,7 +195,7 @@ export async function validateGitSequence(
         cwd: worktree,
         diagnostic,
       })
-      assertSafeIndex(worktree, commit.sequence)
+      assertSafeIndex(worktree, previousTree, commit.sequence)
       const currentTree = runGit(['write-tree'], {cwd: worktree, diagnostic}).trim()
       const files = diffFiles(cachePath, previousTree, currentTree)
       if (files.length === 0) {

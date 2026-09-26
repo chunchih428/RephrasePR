@@ -104,15 +104,13 @@ export async function loadPullRequestOverviewData(
       ? await fixtureRuntime.reviewRounds.synchronizePullRequest(repositoryRef, snapshot)
       : null
     const roundId = synchronized?.reviewRound.id ?? `round-${headSha.slice(0, 12)}`
-    if (fixtureRuntime) {
-      registerDynamicReviewRound({
-        repository: {owner, name: repository},
-        pullRequestNumber,
-        reviewRoundId: roundId,
-        baseSha,
-        originalHeadSha: headSha,
-      })
-    }
+    registerDynamicReviewRound({
+      repository: {owner, name: repository},
+      pullRequestNumber,
+      reviewRoundId: roundId,
+      baseSha,
+      originalHeadSha: headSha,
+    })
     const shortHead = headSha.slice(0, 7)
 
     return {
