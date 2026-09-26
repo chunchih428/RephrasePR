@@ -279,11 +279,13 @@ export async function validateGitSequence(
     }
   } finally {
     try {
-      runGit(['worktree', 'remove', '--force', worktree], {gitDirectory: cachePath})
+      // A failed validation can leave staged changes. Git requires force twice
+      // when a worktree is both dirty and otherwise resistant to removal.
+      runGit(['worktree', 'remove', '--force', '--force', worktree], {gitDirectory: cachePath})
     } catch {
       // The worktree may not have been registered if setup failed.
     }
-    await rm(jobRoot, {recursive: true, force: true})
+    await rm(jobRoot, {recursive: true, force: true, maxRetries: 3, retryDelay: 100})
     try {
       runGit(['worktree', 'prune'], {gitDirectory: cachePath})
     } catch {
