@@ -45,6 +45,7 @@ describe('ReviewWorkspace', () => {
       .replaceAll('<!-- -->', '')
 
     expect(html).toContain('Rephrased Commits')
+    expect(html).toContain('review-workspace-width')
     expect(html).toContain('Define the payment provider boundary')
     expect(html).toContain('Regenerate payment API client')
     expect(html).toContain('Agent review')

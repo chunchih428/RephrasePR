@@ -58,7 +58,7 @@ export function EmptyReviewStack({
   }
 
   return (
-    <main className={`page-width ${styles.page}`}>
+    <main className={`page-width review-workspace-width ${styles.page}`}>
       <section className={styles.hero} aria-labelledby="empty-stack-title">
         <div className={styles.heroIcon} aria-hidden="true"><FileZipIcon size={24} /></div>
         <div>

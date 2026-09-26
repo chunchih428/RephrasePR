@@ -17,7 +17,7 @@ export function ProductRoutePlaceholder({
   description: string
 }) {
   return (
-    <div className="placeholder-page page-width">
+    <div className="placeholder-page page-width review-workspace-width">
       <div className="placeholder-icon"><Octicon icon={BeakerIcon} size={24} /></div>
       <Label variant="accent">Slice 0 route</Label>
       <Text className="eyebrow">{eyebrow}</Text>

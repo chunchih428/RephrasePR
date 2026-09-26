@@ -79,7 +79,7 @@ export function OriginalDiffWorkspace({files, reviewStackHref}: OriginalDiffWork
 
   const activeFile = files.find((f) => f.path === activeFilePath) ?? files[0]
   return (
-    <div className="workspace-page">
+    <div className="workspace-page review-workspace-width">
       <section className="stack-summary-bar">
         <div className="stack-summary-leading">
           <div>

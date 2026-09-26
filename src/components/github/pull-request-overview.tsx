@@ -64,7 +64,7 @@ export function PullRequestOverview({
   // Check for lost access security gate
   if (connectionState === 'access-denied' || activeData.accessState === 'lost') {
     return (
-      <div className={`page-width ${styles.page}`}>
+      <div className={`page-width review-workspace-width ${styles.page}`}>
         <ConnectionStatusBanner
           activeState={connectionState}
           onStateChange={setConnectionState}
@@ -83,7 +83,7 @@ export function PullRequestOverview({
 
   if (connectionState === 'rate-limited') {
     return (
-      <div className={`page-width ${styles.page}`}>
+      <div className={`page-width review-workspace-width ${styles.page}`}>
         <ConnectionStatusBanner
           activeState={connectionState}
           onStateChange={setConnectionState}
@@ -105,7 +105,7 @@ export function PullRequestOverview({
     selectedRound.changedUnits + selectedRound.addedUnits + selectedRound.removedUnits
 
   return (
-    <div className={`page-width ${styles.page}`}>
+    <div className={`page-width review-workspace-width ${styles.page}`}>
       <ConnectionStatusBanner
         activeState={connectionState}
         onStateChange={setConnectionState}

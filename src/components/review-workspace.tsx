@@ -1151,7 +1151,7 @@ export function ReviewWorkspace({
   }
 
   return (
-    <main className={styles.page}>
+    <main className={`review-workspace-width ${styles.page}`}>
       <StackSummary workspace={effectiveWorkspace} />
       {selectedCommit ? (
         <section className={styles.commitReviewPane} aria-label={`Review ${selectedCommit.title}`}>

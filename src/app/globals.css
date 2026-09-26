@@ -136,6 +136,13 @@ kbd {
   margin: 0 auto;
 }
 
+/* Shared width for every view inside a pull-request review workspace. */
+.review-workspace-width {
+  width: calc(100% - clamp(48px, 6vw, 144px));
+  margin-right: auto;
+  margin-left: auto;
+}
+
 .dashboard-page {
   padding: 44px 0 64px;
 }
@@ -1682,6 +1689,10 @@ kbd {
 
   .page-width {
     width: min(100% - 28px, 1240px);
+  }
+
+  .review-workspace-width {
+    width: calc(100% - 24px);
   }
 
   .page-title-row,

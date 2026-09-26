@@ -21,7 +21,7 @@ export default async function ReviewVersionLayout({
 
   return (
     <div className={styles.roundWorkspacePage}>
-      <div className={`page-width ${styles.roundWorkspaceHeader}`}>
+      <div className={`page-width review-workspace-width ${styles.roundWorkspaceHeader}`}>
         <nav className={styles.breadcrumbs} aria-label="Breadcrumb navigation">
           <Link href="/repositories" className={styles.breadcrumbLink}>
             Repositories
