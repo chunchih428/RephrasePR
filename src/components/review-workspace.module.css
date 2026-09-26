@@ -1322,6 +1322,22 @@
   font-size: 13px;
 }
 
+/*
+ * Keep ordinary product surfaces aligned with the PR header, but let the code
+ * review canvas use the viewport once browser zoom creates substantial room.
+ * This mirrors GitHub's wide Files changed layout without making normal
+ * desktop widths jump out of the shared 1240px page grid.
+ */
+@media (min-width: 1600px) {
+  .commitSelectorBar,
+  .filesToolbar,
+  .reviewContext,
+  .fileDiffStream {
+    width: calc(100vw - 40px);
+    margin-left: calc(50% - 50vw + 20px);
+  }
+}
+
 @media (max-width: 1050px) {
   .commitReviewTitleRow {
     flex-direction: column;
