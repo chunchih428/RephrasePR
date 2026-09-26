@@ -90,11 +90,18 @@ describe('ReviewWorkspace', () => {
     expect(html).not.toContain('Comment on this file')
     expect(html).not.toContain('Add file comment')
     expect(html).toContain('Submit review')
+    expect(html).toContain('aria-label="Diff settings"')
+    expect(html).toContain('aria-label="Diff layout"')
+    expect(html).toContain('aria-pressed="true"')
+    expect(html.match(/>Unified<\/b>/g)).toHaveLength(1)
+    expect(html.match(/>Split<\/b>/g)).toHaveLength(1)
     expect(html).not.toContain('Submit review for this Rephrased Commit')
     expect(html).toContain('aria-label="Comment on file src/payments/provider.ts"')
     expect(html).toContain('Viewed')
     expect(html.indexOf(changedFilesLabel)).toBeLessThan(html.indexOf('aria-label="Recorded Rephrased Commit status"'))
     expect(html.indexOf('aria-label="Recorded Rephrased Commit status"')).toBeLessThan(html.indexOf('Review context and focused questions'))
+    expect(html).toMatch(/class="[^"]*syntax_keyword[^"]*">export<\/span>/)
+    expect(html).toMatch(/class="[^"]*syntax_keyword[^"]*">interface<\/span>/)
   })
 
   it('anchors every commit navigation target to the selected Rephrased Commit heading', () => {

@@ -11,6 +11,7 @@ import {
   CodeIcon,
   EyeIcon,
   FileDiffIcon,
+  GearIcon,
   HeadingIcon,
   ItalicIcon,
   KebabHorizontalIcon,
@@ -71,6 +72,7 @@ type PendingComment = PendingLineComment | PendingFileComment
 type PendingCommentInput = Omit<PendingLineComment, 'id'> | Omit<PendingFileComment, 'id'>
 
 type ReviewDecision = 'comment' | 'approve'
+type DiffLayout = 'unified' | 'split'
 
 type HumanReviewViewState = {
   status: 'pending' | 'in_review' | 'approved' | 'changes_requested'
@@ -504,10 +506,126 @@ function PendingCommentCard({
   )
 }
 
+const syntaxKeywords = new Set([
+  'add_executable', 'add_library', 'async', 'await', 'break', 'case', 'catch', 'class',
+  'const', 'constexpr', 'continue', 'default', 'do', 'else', 'enum', 'export', 'extends',
+  'false', 'finally', 'for', 'foreach', 'from', 'function', 'if', 'implements', 'import',
+  'in', 'include', 'instanceof', 'interface', 'let', 'namespace', 'new', 'null', 'private',
+  'protected', 'public', 'readonly', 'return', 'set', 'static', 'string', 'struct', 'switch',
+  'template', 'this', 'throw', 'true', 'try', 'type', 'typename', 'using', 'var', 'virtual',
+  'void', 'while', 'yield',
+])
+
+const syntaxKeywordExpression = [...syntaxKeywords].join('|')
+
+function usesHashComments(path: string) {
+  return /(?:^|\/)(?:CMakeLists\.txt|Dockerfile)$/i.test(path) || /\.(?:cmake|py|sh|ya?ml|toml|ini)$/i.test(path)
+}
+
+function syntaxTokens(content: string, path: string) {
+  const hashToken = usesHashComments(path) ? '#.*$' : '#[A-Za-z_]\\w*'
+  const expression = new RegExp(
+    `("(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'|\\\`(?:\\\\.|[^\\\`\\\\])*\\\`|//.*$|/\\*.*?\\*/|\\$\\{[^}]+\\}|\\$[A-Za-z_]\\w*|${hashToken}|\\b(?:${syntaxKeywordExpression})\\b|\\b(?:0x[0-9A-Fa-f]+|\\d+(?:\\.\\d+)?)\\b|\\b[A-Za-z_]\\w*(?=\\s*\\())`,
+    'g',
+  )
+  const tokens: Array<{text: string; kind?: 'comment' | 'function' | 'keyword' | 'number' | 'string' | 'variable'}> = []
+  let cursor = 0
+  for (const match of content.matchAll(expression)) {
+    const index = match.index ?? 0
+    if (index > cursor) tokens.push({text: content.slice(cursor, index)})
+    const text = match[0]
+    const kind = text.startsWith('//') || text.startsWith('/*') || (usesHashComments(path) && text.startsWith('#'))
+      ? 'comment'
+      : text.startsWith('"') || text.startsWith("'") || text.startsWith('`')
+        ? 'string'
+        : text.startsWith('$')
+          ? 'variable'
+          : text.startsWith('#') || syntaxKeywords.has(text)
+            ? 'keyword'
+            : /^(?:0x[0-9A-Fa-f]+|\d)/.test(text)
+              ? 'number'
+              : 'function'
+    tokens.push({text, kind})
+    cursor = index + text.length
+  }
+  if (cursor < content.length) tokens.push({text: content.slice(cursor)})
+  return tokens
+}
+
+function HighlightedCode({content, path}: {content: string; path: string}) {
+  const visibleContent = content || ' '
+  return (
+    <code role="cell">
+      {syntaxTokens(visibleContent, path).map((token, index) => token.kind ? (
+        <span className={styles[`syntax_${token.kind}`]} key={`${index}-${token.text}`}>{token.text}</span>
+      ) : token.text)}
+    </code>
+  )
+}
+
+function DiffLayoutSettings({
+  layout,
+  onChange,
+}: {
+  layout: DiffLayout
+  onChange: (layout: DiffLayout) => void
+}) {
+  const menuRef = useRef<HTMLDetailsElement>(null)
+
+  useEffect(() => {
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) {
+        menuRef.current?.removeAttribute('open')
+      }
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && menuRef.current?.open) {
+        menuRef.current.removeAttribute('open')
+        menuRef.current.querySelector('summary')?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', closeOnOutsidePointer)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [])
+
+  return (
+    <details className={styles.diffSettings} ref={menuRef}>
+      <summary aria-label="Diff settings" title="Diff settings"><GearIcon size={16} /></summary>
+      <div className={styles.diffSettingsMenu} role="group" aria-label="Diff layout">
+        <strong>Diff view</strong>
+        {(['unified', 'split'] as const).map((choice) => (
+          <button
+            aria-pressed={layout === choice}
+            key={choice}
+            onClick={() => {
+              onChange(choice)
+              menuRef.current?.removeAttribute('open')
+            }}
+            type="button"
+          >
+            <span className={styles.diffSettingsCheck} aria-hidden="true">
+              {layout === choice ? <CheckIcon size={14} /> : null}
+            </span>
+            <span>
+              <b>{choice === 'unified' ? 'Unified' : 'Split'}</b>
+              <small>{choice === 'unified' ? 'Changes in one column' : 'Base and change side by side'}</small>
+            </span>
+          </button>
+        ))}
+      </div>
+    </details>
+  )
+}
+
 function FileDiffReview({
   comments,
   file,
   isViewed,
+  layout,
   onAddComment,
   onRemoveComment,
   onViewedChange,
@@ -515,11 +633,11 @@ function FileDiffReview({
   comments: PendingComment[]
   file: ChangedFile
   isViewed: boolean
+  layout: DiffLayout
   onAddComment: (comment: PendingCommentInput) => void
   onRemoveComment: (commentId: string) => void
   onViewedChange: (viewed: boolean) => void
 }) {
-  const [layout, setLayout] = useState<'unified' | 'split'>('unified')
   const [activeLine, setActiveLine] = useState<number | null>(null)
   const [fileComposerOpen, setFileComposerOpen] = useState(false)
   const activeComposerRef = useRef<HTMLDivElement>(null)
@@ -645,10 +763,6 @@ function FileDiffReview({
           </div>
           <div className={styles.diffToolbar}>
             <span><b className={styles.additions}>+{file.additions}</b> <b className={styles.deletions}>−{file.deletions}</b></span>
-            <div className={styles.layoutToggle} aria-label="Diff layout">
-              <button type="button" aria-pressed={layout === 'unified'} onClick={() => setLayout('unified')}>Unified</button>
-              <button type="button" aria-pressed={layout === 'split'} onClick={() => setLayout('split')}>Split</button>
-            </div>
             <label className={styles.viewedControl}>
               <input type="checkbox" checked={isViewed} onChange={(event) => onViewedChange(event.target.checked)} />
               Viewed
@@ -712,7 +826,7 @@ function FileDiffReview({
                     <span className={styles.lineSign} aria-hidden="true">
                       {line.kind === 'addition' ? '+' : line.kind === 'deletion' ? '−' : ' '}
                     </span>
-                    <code role="cell">{line.content || ' '}</code>
+                    <HighlightedCode content={line.content} path={file.path} />
                   </div>
                   {lineFeedback(line, index)}
                 </Fragment>
@@ -736,13 +850,13 @@ function FileDiffReview({
                       <span className={styles.splitLineNumber} role="cell">{line.oldLine ?? ''}</span>
                       {identity.side === 'left' ? lineCommentTrigger(identity.label, index) : <span className={styles.splitCommentSpacer} />}
                       <span className={styles.lineSign}>{line.kind === 'deletion' ? '−' : ' '}</span>
-                      <code role="cell">{oldVisible ? line.content || ' ' : ' '}</code>
+                      <HighlightedCode content={oldVisible ? line.content : ' '} path={file.path} />
                     </div>
                     <div className={`${styles.splitPane} ${line.kind === 'addition' ? styles.splitPaneAddition : ''} ${!newVisible ? styles.splitPaneEmpty : ''}`}>
                       <span className={styles.splitLineNumber} role="cell">{line.newLine ?? ''}</span>
                       {identity.side === 'right' ? lineCommentTrigger(identity.label, index) : <span className={styles.splitCommentSpacer} />}
                       <span className={styles.lineSign}>{line.kind === 'addition' ? '+' : ' '}</span>
-                      <code role="cell">{newVisible ? line.content || ' ' : ' '}</code>
+                      <HighlightedCode content={newVisible ? line.content : ' '} path={file.path} />
                     </div>
                   </div>
                   {lineFeedback(line, index, true)}
@@ -916,6 +1030,7 @@ function CommitReview({
   const [commitComment, setCommitComment] = useState('')
   const [decision, setDecision] = useState<ReviewDecision>('comment')
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false)
+  const [layout, setLayout] = useState<DiffLayout>('unified')
   const changedLines = getChangedLineStats(commit)
   const pendingCommentSequence = useRef(0)
 
@@ -967,6 +1082,7 @@ function CommitReview({
             >
               Submit review{pendingComments.length > 0 ? ` (${pendingComments.length})` : ''}
             </Button>
+            <DiffLayoutSettings layout={layout} onChange={setLayout} />
           </div>
         </div>
         <CommitFacts commit={commit} />
@@ -989,6 +1105,7 @@ function CommitReview({
             file={file}
             isViewed={viewedFiles.has(file.path)}
             key={file.path}
+            layout={layout}
             onAddComment={addPendingComment}
             onRemoveComment={removePendingComment}
             onViewedChange={(viewed) => setViewedFiles((current) => {
