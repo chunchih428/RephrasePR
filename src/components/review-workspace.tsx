@@ -45,6 +45,7 @@ interface ReviewWorkspaceProps {
   initialCommitId?: string
   initialReviewStates?: Record<string, HumanReviewViewState>
   submitReview?: SubmitReview
+  activateStack?: (input: {idempotencyKey: string}) => Promise<{isActive: boolean; version: number}>
 }
 
 type ReviewLaneState = {
@@ -223,12 +224,32 @@ function CommitFacts({commit}: {commit: ReframedCommit}) {
   )
 }
 
-function StackSummary({workspace}: {workspace: PullRequestWorkspace}) {
+function StackSummary({
+  workspace,
+  activateStack,
+}: {
+  workspace: PullRequestWorkspace
+  activateStack?: ReviewWorkspaceProps['activateStack']
+}) {
   const commits = workspace.activeStack.commits
   const reviewedCount = commits.filter(
     (commit) => commit.status === 'senior-approved' || commit.status === 'agent-checked',
   ).length
   const reviewProgress = commits.length === 0 ? 100 : (reviewedCount / commits.length) * 100
+  const [activationState, setActivationState] = useState<'idle' | 'activating'>('idle')
+  const [activationError, setActivationError] = useState('')
+
+  async function activate() {
+    if (!activateStack) return
+    setActivationError('')
+    setActivationState('activating')
+    try {
+      await activateStack({idempotencyKey: crypto.randomUUID()})
+    } catch (error) {
+      setActivationError(error instanceof Error ? error.message : 'The Review Stack could not be activated.')
+      setActivationState('idle')
+    }
+  }
 
   return (
     <section className={styles.stackSummary} aria-labelledby="review-stack-heading">
@@ -246,6 +267,12 @@ function StackSummary({workspace}: {workspace: PullRequestWorkspace}) {
           <span>{reviewedCount}/{commits.length} reviewed</span>
         </span>
         <ProgressBar progress={reviewProgress} />
+        {workspace.activeStack.lifecycle !== 'active' && activateStack ? (
+          <Button disabled={activationState === 'activating'} onClick={activate} variant="primary">
+            {activationState === 'activating' ? 'Activating…' : 'Activate Review Stack'}
+          </Button>
+        ) : null}
+        {activationError ? <span role="alert">{activationError}</span> : null}
       </div>
     </section>
   )
@@ -876,6 +903,7 @@ function CommitReviewDialog({
   decision,
   pendingCommentCount,
   reviewState,
+  stackIsActive,
   submitReview,
   onClose,
   onCommentChange,
@@ -887,6 +915,7 @@ function CommitReviewDialog({
   decision: ReviewDecision
   pendingCommentCount: number
   reviewState: HumanReviewViewState
+  stackIsActive: boolean
   submitReview?: SubmitReview
   onClose: () => void
   onCommentChange: (value: string) => void
@@ -895,7 +924,7 @@ function CommitReviewDialog({
 }) {
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const canSeniorApprove = commit.level !== 'low' && reviewState.status !== 'approved'
+  const canSeniorApprove = stackIsActive && commit.level !== 'low' && reviewState.status !== 'approved'
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
@@ -995,6 +1024,8 @@ function CommitReviewDialog({
               <strong>Approve commit</strong>
               <small>{canSeniorApprove
                 ? 'Record an authorized Senior approval for this exact Review Round and Stack.'
+                : !stackIsActive
+                  ? 'Activate this verified Review Stack before recording approval.'
                 : reviewState.status === 'approved'
                   ? 'This Rephrased Commit is already approved.'
                   : 'Low-level commits are completed by Agent review, not Senior approval.'}</small>
@@ -1017,11 +1048,13 @@ function CommitReviewDialog({
 function CommitReview({
   commit,
   reviewState,
+  stackIsActive,
   submitReview,
   onReviewStateChange,
 }: {
   commit: ReframedCommit
   reviewState: HumanReviewViewState
+  stackIsActive: boolean
   submitReview?: SubmitReview
   onReviewStateChange: (state: HumanReviewViewState) => void
 }) {
@@ -1125,6 +1158,7 @@ function CommitReview({
           decision={decision}
           pendingCommentCount={pendingComments.length}
           reviewState={reviewState}
+          stackIsActive={stackIsActive}
           submitReview={submitReview}
           onClose={() => setReviewDialogOpen(false)}
           onCommentChange={setCommitComment}
@@ -1141,18 +1175,36 @@ export function ReviewWorkspace({
   initialCommitId,
   initialReviewStates = {},
   submitReview,
+  activateStack,
 }: ReviewWorkspaceProps) {
   const [reviewStates, setReviewStates] = useState<Record<string, HumanReviewViewState>>(initialReviewStates)
+  const [stackIsActive, setStackIsActive] = useState(workspace.activeStack.lifecycle === 'active')
   const commits = workspace.activeStack.commits.map((commit) => applyHumanReviewState(commit, reviewStates[commit.id]))
   const selectedCommit = commits.find((commit) => commit.id === initialCommitId) ?? commits[0]
+  const selectedCommitId = selectedCommit?.id
   const effectiveWorkspace = {
     ...workspace,
-    activeStack: {...workspace.activeStack, commits},
+    activeStack: {...workspace.activeStack, commits, lifecycle: stackIsActive ? 'active' as const : 'draft' as const},
   }
+
+  useEffect(() => {
+    if (!selectedCommitId || window.location.hash !== '#rephrased-commit') return
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById('rephrased-commit')?.scrollIntoView({block: 'start'})
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [selectedCommitId])
 
   return (
     <main className={`review-workspace-width ${styles.page}`}>
-      <StackSummary workspace={effectiveWorkspace} />
+      <StackSummary
+        workspace={effectiveWorkspace}
+        activateStack={activateStack ? async (input) => {
+          const result = await activateStack(input)
+          if (result.isActive) setStackIsActive(true)
+          return result
+        } : undefined}
+      />
       {selectedCommit ? (
         <section className={styles.commitReviewPane} aria-label={`Review ${selectedCommit.title}`}>
           <CommitSelector commits={commits} selectedCommit={selectedCommit} />
@@ -1163,6 +1215,7 @@ export function ReviewWorkspace({
               status: selectedCommit.status === 'senior-approved' ? 'approved' : 'pending',
               version: 0,
             }}
+            stackIsActive={stackIsActive}
             submitReview={submitReview}
             onReviewStateChange={(state) => setReviewStates((current) => ({
               ...current,

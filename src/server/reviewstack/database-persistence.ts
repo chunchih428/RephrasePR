@@ -605,3 +605,138 @@ export async function readPersistedReviewStackWorkspace(stackRevisionId: string)
   ) return null
   return readVerifiedWorkspace(revision.validationAttempt.id)
 }
+
+export async function ensurePersistedVerifiedArtifactStack(attemptId: string) {
+  if (!durableReviewStackPersistenceEnabled()) return null
+  const existing = await prisma.stackRevision.findUnique({
+    where: {id: attemptId},
+    include: {reviewRound: {include: {activeStack: true}}},
+  })
+  if (existing) {
+    return {
+      stackRevisionId: existing.id,
+      reviewRoundId: existing.reviewRoundId,
+      isActive: existing.reviewRound.activeStack?.stackRevisionId === existing.id,
+      activeVersion: existing.reviewRound.activeStack?.version ?? 0,
+    }
+  }
+
+  const [attempt, result, workspace] = await Promise.all([
+    readValidationAttempt(attemptId),
+    readVerifiedAgentResult(attemptId),
+    readVerifiedWorkspace(attemptId),
+  ])
+  if (
+    !attempt ||
+    attempt.state !== 'verified' ||
+    !attempt.target ||
+    !attempt.finalTreeSha ||
+    !result ||
+    !workspace
+  ) return null
+  const [owner, name, extra] = attempt.target.repository.split('/')
+  if (!owner || !name || extra) return null
+  const repository = await prisma.repository.findUnique({
+    where: {owner_name: {owner, name}},
+    include: {
+      pullRequests: {
+        where: {githubNumber: attempt.target.pullRequestNumber},
+        take: 1,
+      },
+    },
+  })
+  const pullRequest = repository?.pullRequests[0]
+  if (!repository || !pullRequest) return null
+  const reviewRound = await prisma.reviewRound.upsert({
+    where: {
+      pullRequestId_baseSha_originalHeadSha: {
+        pullRequestId: pullRequest.id,
+        baseSha: attempt.target.baseSha,
+        originalHeadSha: attempt.target.originalHeadSha,
+      },
+    },
+    update: {},
+    create: {
+      pullRequestId: pullRequest.id,
+      baseSha: attempt.target.baseSha,
+      originalHeadSha: attempt.target.originalHeadSha,
+    },
+  })
+  const artifactId = `artifact_${attemptId}`
+  await prisma.$transaction([
+    prisma.artifact.upsert({
+      where: {id: artifactId},
+      update: {state: 'READY'},
+      create: {
+        id: artifactId,
+        repositoryId: repository.id,
+        objectKey: `reviewstack/attempts/${attemptId}/bundle.reviewstack`,
+        checksum: attempt.bundleSha256,
+        mediaType: 'application/zip',
+        byteLength: BigInt(attempt.byteLength),
+        state: 'READY',
+      },
+    }),
+    prisma.reviewStackValidationAttempt.upsert({
+      where: {id: attemptId},
+      update: {state: 'VERIFIED', completedAt: new Date(attempt.updatedAt)},
+      create: {
+        id: attemptId,
+        repositoryId: repository.id,
+        reviewRoundId: reviewRound.id,
+        bundleArtifactId: artifactId,
+        bundleChecksum: attempt.bundleSha256,
+        protocolVersion: result.protocolVersion,
+        idempotencyKey: `artifact-import:${attemptId}`,
+        state: 'VERIFIED',
+        createdAt: new Date(attempt.createdAt),
+        completedAt: new Date(attempt.updatedAt),
+      },
+    }),
+  ])
+  const latest = await prisma.stackRevision.aggregate({
+    where: {reviewRoundId: reviewRound.id},
+    _max: {revisionNumber: true},
+  })
+  const revision = await prisma.stackRevision.create({
+    data: {
+      id: attemptId,
+      reviewRoundId: reviewRound.id,
+      revisionNumber: (latest._max.revisionNumber ?? 0) + 1,
+      title: result.stack.title,
+      summary: result.stack.summary,
+      generator: result.generator.name,
+      generatorVersion: result.generator.version,
+      protocolVersion: result.protocolVersion,
+      state: 'VERIFIED',
+      finalTreeSha: attempt.finalTreeSha,
+      validationAttemptId: attemptId,
+      publishedAt: new Date(attempt.updatedAt),
+      commits: {
+        create: result.stack.commits.map((commit) => ({
+          id: `${attemptId}:${commit.id}`,
+          stableKey: commit.id,
+          sequence: commit.sequence,
+          title: commit.title,
+          purpose: commit.purpose,
+          orderingReason: commit.orderingReason,
+          level: databaseReviewLevel(commit.reviewLevel),
+          classificationReason: commit.classificationReason,
+          risk: commit.risk,
+          dependencies: commit.dependencies,
+          reviewQuestions: commit.reviewQuestions,
+          assumptions: commit.assumptions,
+          confidence: commit.confidence,
+          treeSha: workspace.activeStack.commits.find((item) => item.id === commit.id)?.treeSha,
+        })),
+      },
+    },
+    include: {reviewRound: {include: {activeStack: true}}},
+  })
+  return {
+    stackRevisionId: revision.id,
+    reviewRoundId: revision.reviewRoundId,
+    isActive: revision.reviewRound.activeStack?.stackRevisionId === revision.id,
+    activeVersion: revision.reviewRound.activeStack?.version ?? 0,
+  }
+}

@@ -3,8 +3,16 @@ import type {PullRequestWorkspace} from '@/domain/review-stack'
 import {qnnPr29Workspace, qnnWorkspace} from '@/fixtures/qnn-workspace'
 import {fixtureWorkspace} from '@/fixtures/workspace'
 import {readVerifiedWorkspace} from '@/server/reviewstack/attempt-store'
-import {readPersistedReviewStackWorkspace} from '@/server/reviewstack/database-persistence'
-import {submitRephrasedCommitReview} from '@/server/review-routing/actions'
+import {
+  ensurePersistedVerifiedArtifactStack,
+  readPersistedReviewStackWorkspace,
+} from '@/server/reviewstack/database-persistence'
+import {
+  activatePersistedReviewStack,
+  submitPersistedRephrasedCommitReview,
+  submitRephrasedCommitReview,
+} from '@/server/review-routing/actions'
+import {readPersistedHumanReviewStates} from '@/server/review-routing/database-store'
 import {getFixtureReviewRoutingRuntime} from '@/server/review-routing/fixture-runtime'
 import {fixtureIdentityEntries} from '@/server/github/fixture/fixture-data'
 import {notFound} from 'next/navigation'
@@ -70,7 +78,7 @@ export default async function StackPage({
     return <ReviewWorkspace workspace={qnnPr29Workspace} initialCommitId={commit} />
   }
   if (!/^[a-f0-9]{32}$/.test(stackId)) notFound()
-  const workspace = await readPersistedReviewStackWorkspace(stackId) ?? await readVerifiedWorkspace(stackId)
+  const workspace = await readVerifiedWorkspace(stackId) ?? await readPersistedReviewStackWorkspace(stackId)
   if (
     !workspace ||
     workspace.repository.owner !== owner ||
@@ -80,5 +88,30 @@ export default async function StackPage({
   ) {
     notFound()
   }
-  return <ReviewWorkspace workspace={workspace} initialCommitId={commit} />
+  const persisted = await ensurePersistedVerifiedArtifactStack(stackId).catch(() => null)
+  if (!persisted) return <ReviewWorkspace workspace={workspace} initialCommitId={commit} />
+  const actorId = fixtureIdentityEntries[0]?.identity.providerUserId
+  const initialReviewStates = actorId
+    ? await readPersistedHumanReviewStates(
+      stackId,
+      workspace.activeStack.commits.map((item) => item.id),
+      actorId,
+    )
+    : {}
+  const persistedWorkspace: PullRequestWorkspace = {
+    ...workspace,
+    activeStack: {
+      ...workspace.activeStack,
+      lifecycle: persisted.isActive ? 'active' : 'draft',
+    },
+  }
+  return (
+    <ReviewWorkspace
+      activateStack={activatePersistedReviewStack.bind(null, stackId)}
+      initialCommitId={commit}
+      initialReviewStates={initialReviewStates}
+      submitReview={submitPersistedRephrasedCommitReview.bind(null, stackId)}
+      workspace={persistedWorkspace}
+    />
+  )
 }
