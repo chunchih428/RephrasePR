@@ -109,11 +109,12 @@ describe('ReviewWorkspace', () => {
     expect(html).toMatch(/class="[^"]*syntax_keyword[^"]*">interface<\/span>/)
   })
 
-  it('anchors every commit navigation target to the selected Rephrased Commit heading', () => {
+  it('keeps commit navigation shareable without forcing an anchor scroll', () => {
     const html = renderToString(<ReviewWorkspace workspace={fixtureWorkspace} />)
 
     for (const commit of fixtureWorkspace.activeStack.commits) {
-      expect(html).toContain(`?commit=${commit.id}#rephrased-commit`)
+      expect(html).toContain(`?commit=${commit.id}`)
+      expect(html).not.toContain(`?commit=${commit.id}#rephrased-commit`)
     }
   })
 

@@ -305,7 +305,7 @@ function CommitSelector({
             return (
               <Link
                 className={`${styles.commitMenuItem} ${isSelected ? styles.selectedCommit : ''}`}
-                href={`?commit=${encodeURIComponent(commit.id)}#rephrased-commit`}
+                href={`?commit=${encodeURIComponent(commit.id)}`}
                 aria-current={isSelected ? 'page' : undefined}
                 key={commit.id}
                 onClick={(event) => {
@@ -1286,8 +1286,6 @@ export function ReviewWorkspace({
     () => commits.find((commit) => commit.id === initialCommitId)?.id ?? commits[0]?.id,
   )
   const selectedCommit = commits.find((commit) => commit.id === selectedCommitId) ?? commits[0]
-  const effectiveSelectedCommitId = selectedCommit?.id
-  const previousSelectedCommitId = useRef(effectiveSelectedCommitId)
   const effectiveWorkspace = {
     ...workspace,
     activeStack: {...workspace.activeStack, commits},
@@ -1307,31 +1305,11 @@ export function ReviewWorkspace({
     return () => window.removeEventListener('popstate', selectFromHistory)
   }, [workspace.activeStack.commits])
 
-  useEffect(() => {
-    if (!effectiveSelectedCommitId) return
-    const selectionChanged = previousSelectedCommitId.current !== effectiveSelectedCommitId
-    previousSelectedCommitId.current = effectiveSelectedCommitId
-    if (!selectionChanged && !initialCommitId) return
-    let settleFrame: number | undefined
-    const renderFrame = window.requestAnimationFrame(() => {
-      settleFrame = window.requestAnimationFrame(() => {
-        document.getElementById('rephrased-commit')?.scrollIntoView({
-          behavior: 'auto',
-          block: 'start',
-        })
-      })
-    })
-    return () => {
-      window.cancelAnimationFrame(renderFrame)
-      if (settleFrame !== undefined) window.cancelAnimationFrame(settleFrame)
-    }
-  }, [effectiveSelectedCommitId, initialCommitId])
-
   function selectCommit(commitId: string) {
     setSelectedCommitId(commitId)
     const destination = new URL(window.location.href)
     destination.searchParams.set('commit', commitId)
-    destination.hash = 'rephrased-commit'
+    destination.hash = ''
     window.history.pushState(null, '', destination)
   }
 
