@@ -8,7 +8,6 @@ import {
   readPersistedReviewStackWorkspace,
 } from '@/server/reviewstack/database-persistence'
 import {
-  activatePersistedReviewStack,
   submitPersistedRephrasedCommitReview,
   submitRephrasedCommitReview,
 } from '@/server/review-routing/actions'
@@ -101,12 +100,11 @@ export default async function StackPage({
     ...workspace,
     activeStack: {
       ...workspace.activeStack,
-      lifecycle: persisted?.isActive ? 'active' : 'draft',
+      lifecycle: 'active',
     },
   }
   return (
     <ReviewWorkspace
-      activateStack={activatePersistedReviewStack.bind(null, stackId)}
       initialCommitId={commit}
       initialReviewStates={initialReviewStates}
       submitReview={submitPersistedRephrasedCommitReview.bind(null, stackId)}

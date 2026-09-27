@@ -1,10 +1,8 @@
 'use server'
 
 import {FIXTURE_SESSION_TOKEN} from '@/server/github/fixture/fixture-data'
-import {getFixtureGitHubRuntime} from '@/server/github/fixture/fixture-runtime'
 import {
   ensurePersistedVerifiedArtifactStack,
-  persistActiveStackSelection,
 } from '@/server/reviewstack/database-persistence'
 import {ReviewRoutingError} from './errors'
 import {
@@ -55,12 +53,12 @@ async function authorizePersistedTarget(stackRevisionId: string, stableKey?: str
   if (!target) {
     throw new ReviewRoutingError('REVIEW_TARGET_NOT_FOUND', 'Review unit not found.')
   }
-  const github = getFixtureGitHubRuntime()
-  if (!github) {
+  const authorization = getFixtureReviewRoutingRuntime()?.authorization
+  if (!authorization) {
     throw new ReviewRoutingError('FIXTURE_MODE_DISABLED', 'Authenticated review submission is unavailable.')
   }
   const repository = target.revision.reviewRound.pullRequest.repository
-  const access = await github.authorization.requireRepositoryAccess(
+  const access = await authorization.requireRepositoryAccess(
     `Bearer ${FIXTURE_SESSION_TOKEN}`,
     {owner: repository.owner, name: repository.name},
     'review:decide',
@@ -69,35 +67,6 @@ async function authorizePersistedTarget(stackRevisionId: string, stableKey?: str
     throw new ReviewRoutingError('SENIOR_REVIEW_REQUIRED', 'The current user is not assigned as the Senior reviewer.')
   }
   return {target, actorId: access.identity.providerUserId}
-}
-
-export async function activatePersistedReviewStack(stackRevisionId: string, input: {
-  idempotencyKey: string
-}) {
-  if (!/^[A-Za-z0-9][A-Za-z0-9_.:-]{15,127}$/.test(input.idempotencyKey)) {
-    throw new ReviewRoutingError('INVALID_IDEMPOTENCY_KEY', 'A valid idempotency key is required.')
-  }
-  const persisted = await ensurePersistedVerifiedArtifactStack(stackRevisionId)
-  if (!persisted) {
-    throw new ReviewRoutingError('STACK_NOT_VERIFIED', 'The verified Stack Revision is not available for activation.')
-  }
-  const {target, actorId} = await authorizePersistedTarget(stackRevisionId)
-  if (target.revision.state !== 'VERIFIED') {
-    throw new ReviewRoutingError('STACK_NOT_VERIFIED', 'Only a verified Stack Revision can become active.')
-  }
-  const active = target.revision.reviewRound.activeStack
-  if (active?.stackRevisionId === target.revision.id) {
-    return {isActive: true, version: active.version}
-  }
-  const selectedAt = new Date().toISOString()
-  await persistActiveStackSelection({
-    reviewRoundId: target.revision.reviewRoundId,
-    stackRevisionId: target.revision.id,
-    version: (active?.version ?? 0) + 1,
-    selectedBy: actorId,
-    selectedAt,
-  }, input.idempotencyKey)
-  return {isActive: true, version: (active?.version ?? 0) + 1}
 }
 
 export async function submitPersistedRephrasedCommitReview(stackRevisionId: string, input: {

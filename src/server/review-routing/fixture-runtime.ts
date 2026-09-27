@@ -4,7 +4,7 @@ import {
   fixtureQnnRound,
   fixtureReviewStackRound,
 } from '@/server/github/fixture/fixture-data'
-import {getFixtureGitHubRuntime} from '@/server/github/fixture/fixture-runtime'
+import {createFixtureGitHubRuntime} from '@/server/github/fixture/fixture-runtime'
 import {InMemoryReviewRoutingStore} from './in-memory-store'
 import {ReviewRoutingService} from './service'
 import type {ReviewRoutingTarget, ReviewRoutingTargetPort} from './types'
@@ -34,8 +34,9 @@ class FixtureReviewRoutingTargetAdapter implements ReviewRoutingTargetPort {
 }
 
 export function createFixtureReviewRoutingRuntime(now: () => Date = () => new Date()) {
-  const github = getFixtureGitHubRuntime()
-  if (!github) return null
+  // Local review actions keep their own authorization boundary so that durable
+  // Review Stack persistence still works when PR discovery uses database mode.
+  const github = createFixtureGitHubRuntime(now)
   const store = new InMemoryReviewRoutingStore(now)
   const targets = new FixtureReviewRoutingTargetAdapter()
   const service = new ReviewRoutingService(
@@ -48,7 +49,7 @@ export function createFixtureReviewRoutingRuntime(now: () => Date = () => new Da
     },
     store,
   )
-  return Object.freeze({service, store, targets})
+  return Object.freeze({authorization: github.authorization, service, store, targets})
 }
 
 let runtime: ReturnType<typeof createFixtureReviewRoutingRuntime> | undefined

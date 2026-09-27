@@ -68,7 +68,10 @@ export async function approvePersistedRephrasedCommit(input: {
     target.revision.state !== 'VERIFIED' ||
     target.revision.reviewRound.activeStack?.stackRevisionId !== target.revision.id
   ) {
-    throw new ReviewRoutingError('STACK_NOT_ACTIVE', 'Activate this verified Stack Revision before approving it.')
+    throw new ReviewRoutingError(
+      'STACK_NOT_ACTIVE',
+      'This Stack Revision is not the current Active Stack and cannot be approved.',
+    )
   }
   if (commit.level === 'LOW') {
     throw new ReviewRoutingError(

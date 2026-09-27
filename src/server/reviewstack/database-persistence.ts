@@ -613,6 +613,21 @@ export async function ensurePersistedVerifiedArtifactStack(attemptId: string) {
     include: {reviewRound: {include: {activeStack: true}}},
   })
   if (existing) {
+    if (!existing.reviewRound.activeStack) {
+      await persistActiveStackSelection({
+        reviewRoundId: existing.reviewRoundId,
+        stackRevisionId: existing.id,
+        version: 1,
+        selectedBy: 'system:verified-stack',
+        selectedAt: new Date().toISOString(),
+      }, `auto-activate:${attemptId}`)
+      return {
+        stackRevisionId: existing.id,
+        reviewRoundId: existing.reviewRoundId,
+        isActive: true,
+        activeVersion: 1,
+      }
+    }
     return {
       stackRevisionId: existing.id,
       reviewRoundId: existing.reviewRoundId,
@@ -733,10 +748,18 @@ export async function ensurePersistedVerifiedArtifactStack(attemptId: string) {
     },
     include: {reviewRound: {include: {activeStack: true}}},
   })
+  const activeVersion = (revision.reviewRound.activeStack?.version ?? 0) + 1
+  await persistActiveStackSelection({
+    reviewRoundId: revision.reviewRoundId,
+    stackRevisionId: revision.id,
+    version: activeVersion,
+    selectedBy: 'system:verified-stack',
+    selectedAt: new Date().toISOString(),
+  }, `auto-activate:${attemptId}`)
   return {
     stackRevisionId: revision.id,
     reviewRoundId: revision.reviewRoundId,
-    isActive: revision.reviewRound.activeStack?.stackRevisionId === revision.id,
-    activeVersion: revision.reviewRound.activeStack?.version ?? 0,
+    isActive: true,
+    activeVersion,
   }
 }
