@@ -317,7 +317,7 @@
 }
 
 .badgeLevel_high {
-  background: #bc4c00 !important;
+  background: #c44f00 !important;
 }
 
 .badgeLevel_uncertain {
@@ -333,7 +333,9 @@
 }
 
 .badgeRisk_medium {
-  background: #9a6700 !important;
+  border-color: #d4a72c !important;
+  background: #f2cc60 !important;
+  color: #3d2f00 !important;
 }
 
 .badgeRisk_low {
