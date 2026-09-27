@@ -39,15 +39,26 @@ function MilestoneIcon({milestone}: {milestone: AgentTaskMilestone}) {
   return <DotFillIcon size={16} />
 }
 
+export function hostedRevisionDestination(task: AgentTaskViewModel) {
+  if (!task.hostedExecution || task.state !== 'succeeded') return null
+  return task.revisionUrl ?? null
+}
+
 export function AgentTaskView({task}: {task: AgentTaskViewModel}) {
   const router = useRouter()
   const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const revisionDestination = hostedRevisionDestination(task)
 
   useEffect(() => {
     if (!task.autoRefresh) return
     const timer = window.setInterval(() => router.refresh(), 2000)
     return () => window.clearInterval(timer)
   }, [router, task.autoRefresh])
+
+  useEffect(() => {
+    if (!revisionDestination) return
+    router.replace(revisionDestination)
+  }, [revisionDestination, router])
 
   async function copyCommand() {
     try {

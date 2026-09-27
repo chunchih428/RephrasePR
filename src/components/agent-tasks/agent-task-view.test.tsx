@@ -25,7 +25,7 @@ vi.mock('@primer/react', () => ({
   Text: ({children, ...props}: ComponentProps<'span'>) => <span {...props}>{children}</span>,
 }))
 
-import {AgentTaskView} from './agent-task-view'
+import {AgentTaskView, hostedRevisionDestination} from './agent-task-view'
 import {getFixtureAgentTask} from './fixtures'
 
 describe('AgentTaskView', () => {
@@ -63,5 +63,21 @@ describe('AgentTaskView', () => {
     expect(html).toContain('&lt;script&gt;unsafe()&lt;/script&gt;')
     expect(html).not.toContain('<img src=x')
     expect(html).not.toContain('Preview revision')
+  })
+
+  it('auto-opens only a completed hosted generation revision', () => {
+    const completedHosted = getFixtureAgentTask('task_fixture_waiting')
+    completedHosted.state = 'succeeded'
+    completedHosted.hostedExecution = {
+      provider: 'gemini',
+      model: 'gemini-3.5',
+      stage: 'submitted',
+    }
+    completedHosted.revisionUrl = '/owner/repository/pulls/1/rounds/abcdef0/stack/revision-1'
+
+    expect(hostedRevisionDestination(completedHosted)).toBe(completedHosted.revisionUrl)
+    expect(hostedRevisionDestination({...completedHosted, hostedExecution: undefined})).toBeNull()
+    expect(hostedRevisionDestination({...completedHosted, state: 'processing'})).toBeNull()
+    expect(hostedRevisionDestination({...completedHosted, revisionUrl: undefined})).toBeNull()
   })
 })
