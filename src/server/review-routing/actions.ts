@@ -2,7 +2,10 @@
 
 import {FIXTURE_SESSION_TOKEN} from '@/server/github/fixture/fixture-data'
 import {getFixtureGitHubRuntime} from '@/server/github/fixture/fixture-runtime'
-import {persistActiveStackSelection} from '@/server/reviewstack/database-persistence'
+import {
+  ensurePersistedVerifiedArtifactStack,
+  persistActiveStackSelection,
+} from '@/server/reviewstack/database-persistence'
 import {ReviewRoutingError} from './errors'
 import {
   approvePersistedRephrasedCommit,
@@ -74,6 +77,10 @@ export async function activatePersistedReviewStack(stackRevisionId: string, inpu
   if (!/^[A-Za-z0-9][A-Za-z0-9_.:-]{15,127}$/.test(input.idempotencyKey)) {
     throw new ReviewRoutingError('INVALID_IDEMPOTENCY_KEY', 'A valid idempotency key is required.')
   }
+  const persisted = await ensurePersistedVerifiedArtifactStack(stackRevisionId)
+  if (!persisted) {
+    throw new ReviewRoutingError('STACK_NOT_VERIFIED', 'The verified Stack Revision is not available for activation.')
+  }
   const {target, actorId} = await authorizePersistedTarget(stackRevisionId)
   if (target.revision.state !== 'VERIFIED') {
     throw new ReviewRoutingError('STACK_NOT_VERIFIED', 'Only a verified Stack Revision can become active.')
@@ -99,6 +106,10 @@ export async function submitPersistedRephrasedCommitReview(stackRevisionId: stri
   idempotencyKey: string
   decision: 'approve'
 }) {
+  const persisted = await ensurePersistedVerifiedArtifactStack(stackRevisionId)
+  if (!persisted) {
+    throw new ReviewRoutingError('STACK_NOT_VERIFIED', 'The verified Stack Revision is not available for approval.')
+  }
   const {actorId} = await authorizePersistedTarget(
     stackRevisionId,
     input.reframedCommitId,

@@ -924,7 +924,7 @@ function CommitReviewDialog({
 }) {
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const canSeniorApprove = stackIsActive && commit.level !== 'low' && reviewState.status !== 'approved'
+  const canSeniorApprove = Boolean(submitReview) && stackIsActive && commit.level !== 'low' && reviewState.status !== 'approved'
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
@@ -1024,6 +1024,8 @@ function CommitReviewDialog({
               <strong>Approve commit</strong>
               <small>{canSeniorApprove
                 ? 'Record an authorized Senior approval for this exact Review Round and Stack.'
+                : !submitReview
+                  ? 'Authenticated approval submission is unavailable for this Review Stack.'
                 : !stackIsActive
                   ? 'Activate this verified Review Stack before recording approval.'
                 : reviewState.status === 'approved'

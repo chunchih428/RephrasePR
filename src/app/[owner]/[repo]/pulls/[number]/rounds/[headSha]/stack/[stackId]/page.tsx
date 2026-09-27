@@ -89,9 +89,8 @@ export default async function StackPage({
     notFound()
   }
   const persisted = await ensurePersistedVerifiedArtifactStack(stackId).catch(() => null)
-  if (!persisted) return <ReviewWorkspace workspace={workspace} initialCommitId={commit} />
   const actorId = fixtureIdentityEntries[0]?.identity.providerUserId
-  const initialReviewStates = actorId
+  const initialReviewStates = actorId && persisted
     ? await readPersistedHumanReviewStates(
       stackId,
       workspace.activeStack.commits.map((item) => item.id),
@@ -102,7 +101,7 @@ export default async function StackPage({
     ...workspace,
     activeStack: {
       ...workspace.activeStack,
-      lifecycle: persisted.isActive ? 'active' : 'draft',
+      lifecycle: persisted?.isActive ? 'active' : 'draft',
     },
   }
   return (
