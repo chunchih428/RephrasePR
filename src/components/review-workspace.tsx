@@ -295,6 +295,7 @@ function CommitSelector({commits, selectedCommit}: {commits: ReframedCommit[]; s
                 aria-current={isSelected ? 'page' : undefined}
                 key={commit.id}
                 onClick={() => menuRef.current?.removeAttribute('open')}
+                scroll={false}
               >
                 <span className={styles.menuSequence} aria-hidden="true">{commit.sequence}</span>
                 <span className={styles.menuCommitContent}>
@@ -1031,7 +1032,7 @@ function CommitReview({
   const [commitComment, setCommitComment] = useState('')
   const [decision, setDecision] = useState<ReviewDecision>('comment')
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false)
-  const [layout, setLayout] = useState<DiffLayout>('unified')
+  const [layout, setLayout] = useState<DiffLayout>('split')
   const changedLines = getChangedLineStats(commit)
   const pendingCommentSequence = useRef(0)
 
@@ -1153,12 +1154,21 @@ export function ReviewWorkspace({
   }
 
   useEffect(() => {
-    if (!selectedCommitId || window.location.hash !== '#rephrased-commit') return
-    const frame = window.requestAnimationFrame(() => {
-      document.getElementById('rephrased-commit')?.scrollIntoView({block: 'start'})
+    if (!initialCommitId || !selectedCommitId) return
+    let settleFrame: number | undefined
+    const renderFrame = window.requestAnimationFrame(() => {
+      settleFrame = window.requestAnimationFrame(() => {
+        document.getElementById('rephrased-commit')?.scrollIntoView({
+          behavior: 'auto',
+          block: 'start',
+        })
+      })
     })
-    return () => window.cancelAnimationFrame(frame)
-  }, [selectedCommitId])
+    return () => {
+      window.cancelAnimationFrame(renderFrame)
+      if (settleFrame !== undefined) window.cancelAnimationFrame(settleFrame)
+    }
+  }, [initialCommitId, selectedCommitId])
 
   return (
     <main className={`review-workspace-width ${styles.page}`}>
