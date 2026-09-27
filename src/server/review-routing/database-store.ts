@@ -52,14 +52,16 @@ export async function readPersistedReviewTarget(stackRevisionId: string, stableK
   return {revision, commit}
 }
 
+export type PersistedReviewTarget = NonNullable<Awaited<ReturnType<typeof readPersistedReviewTarget>>>
+
 export async function approvePersistedRephrasedCommit(input: {
   stackRevisionId: string
   stableKey: string
   actorId: string
   expectedVersion: number
   idempotencyKey: string
-}) {
-  const target = await readPersistedReviewTarget(input.stackRevisionId, input.stableKey)
+}, preloadedTarget?: PersistedReviewTarget) {
+  const target = preloadedTarget ?? await readPersistedReviewTarget(input.stackRevisionId, input.stableKey)
   const commit = target?.commit
   if (!target || !commit) {
     throw new ReviewRoutingError('REVIEW_TARGET_NOT_FOUND', 'Review unit not found.')

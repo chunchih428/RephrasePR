@@ -117,6 +117,30 @@ describe('ReviewWorkspace', () => {
     }
   })
 
+  it('offers verified context expansion between non-contiguous diff hunks', () => {
+    const baseCommit = fixtureWorkspace.activeStack.commits[0]
+    const workspace = withCommits([{
+      ...baseCommit,
+      files: [{
+        ...baseCommit.files[0],
+        lines: [
+          {oldLine: 29, newLine: 42, kind: 'context' as const, content: 'before omitted context'},
+          {oldLine: 45, newLine: 58, kind: 'context' as const, content: 'after omitted context'},
+        ],
+      }],
+    }])
+    const html = renderToString(
+      <ReviewWorkspace
+        expandContext={vi.fn()}
+        initialCommitId={baseCommit.id}
+        workspace={workspace}
+      />,
+    )
+
+    expect(html).toContain(`aria-label="Expand 15 hidden lines in ${baseCommit.files[0].path}"`)
+    expect(html).toContain('Expand 15 hidden lines')
+  })
+
   it('keeps Approval separate from completion for a low-level Agent-routed unit', () => {
     const html = renderToString(
       <ReviewWorkspace workspace={fixtureWorkspace} initialCommitId="commit-generated-client" />,

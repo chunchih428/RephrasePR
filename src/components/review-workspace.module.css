@@ -310,6 +310,36 @@
   font-size: 12px;
 }
 
+.badgeLabel {
+  border-color: transparent !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+.badgeLevel_high {
+  background: #bc4c00 !important;
+}
+
+.badgeLevel_uncertain {
+  background: #8250df !important;
+}
+
+.badgeLevel_low {
+  background: #0969da !important;
+}
+
+.badgeRisk_high {
+  background: #cf222e !important;
+}
+
+.badgeRisk_medium {
+  background: #9a6700 !important;
+}
+
+.badgeRisk_low {
+  background: #1a7f37 !important;
+}
+
 .changedLineTotals {
   display: inline-flex;
   align-items: center;
@@ -638,6 +668,47 @@
   padding: 7px 14px 7px 112px;
   background: var(--bgColor-accent-muted, #ddf4ff);
   color: var(--fgColor-muted, #59636e);
+}
+
+.diffGap {
+  display: grid;
+  min-height: 30px;
+  border-top: 1px solid var(--borderColor-accent-muted, #b6e3ff);
+  border-bottom: 1px solid var(--borderColor-accent-muted, #b6e3ff);
+  background: var(--bgColor-accent-muted, #ddf4ff);
+  color: var(--fgColor-muted, #59636e);
+  font-family: var(--fontStack-sansSerif, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif);
+  font-size: 12px;
+  text-align: center;
+}
+
+.diffGap button {
+  min-height: 30px;
+  border: 0;
+  background: transparent;
+  color: var(--fgColor-accent, #0969da);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.diffGap button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--bgColor-accent-emphasis, #0969da) 10%, transparent);
+  text-decoration: underline;
+}
+
+.diffGap button:disabled {
+  color: var(--fgColor-muted, #59636e);
+  cursor: progress;
+}
+
+.diffGap > span,
+.diffGap small {
+  padding: 7px 12px;
+}
+
+.diffGap small {
+  color: var(--fgColor-danger, #cf222e);
 }
 
 .codeLine {

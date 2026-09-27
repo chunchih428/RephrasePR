@@ -12,7 +12,7 @@
     "test": "vitest run",
     "check": "npm run lint && npm run typecheck && npm run test && npm run build",
     "security:deps": "npm audit --audit-level=high",
-    "security:baseline": "vitest run src/security src/config/runtime-readiness.test.ts src/cli src/server/reviewstack/bundle-validator.test.ts src/app/api/fixture/review-stacks/route.test.ts src/server/auth src/server/github src/server/agent-tasks src/server/review-routing src/app/api/github src/app/api/agent-tasks src/app/api/reframed-commits src/app/api/rounds src/app/api/stacks src/app/api/webhooks/github",
+    "security:baseline": "vitest run src/security src/config/runtime-readiness.test.ts src/cli src/server/reviewstack/bundle-validator.test.ts src/server/reviewstack/context-expansion.test.ts src/app/api/fixture/review-stacks/route.test.ts src/server/auth src/server/github src/server/agent-tasks src/server/review-routing src/app/api/github src/app/api/agent-tasks src/app/api/reframed-commits src/app/api/rounds src/app/api/stacks src/app/api/webhooks/github",
     "security:check": "npm run security:deps && npm run security:baseline",
     "release:check": "npm run check && npm run security:check",
     "fixture:build": "node scripts/build-fixture-reviewstack.mjs"

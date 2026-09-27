@@ -32,6 +32,7 @@ import {Fragment, useEffect, useRef, useState, type FormEvent} from 'react'
 
 import type {
   ChangedFile,
+  DiffLine,
   PullRequestWorkspace,
   ReframedCommit,
   ReviewLevel,
@@ -45,7 +46,14 @@ interface ReviewWorkspaceProps {
   initialCommitId?: string
   initialReviewStates?: Record<string, HumanReviewViewState>
   submitReview?: SubmitReview
+  expandContext?: ExpandContext
 }
+
+type ExpandContext = (input: {
+  reframedCommitId: string
+  filePath: string
+  gapAfterLineIndex: number
+}) => Promise<{lines: DiffLine[]}>
 
 type ReviewLaneState = {
   label: string
@@ -118,7 +126,11 @@ function levelVariant(level: ReviewLevel): 'danger' | 'accent' | 'attention' {
 
 function ReviewLevelLabel({level}: {level: ReviewLevel}) {
   return (
-    <Label variant={levelVariant(level)} title={levelDescription(level)}>
+    <Label
+      className={`${styles.badgeLabel} ${styles[`badgeLevel_${level}`]}`}
+      variant={levelVariant(level)}
+      title={levelDescription(level)}
+    >
       {levelCopy[level]}
       {level === 'uncertain' ? (
         <span className={styles.srOnly}> — classification is uncertain and requires approval.</span>
@@ -131,7 +143,11 @@ function RiskLabel({risk}: {risk: ReframedCommit['risk']}) {
   const label = `${risk[0].toUpperCase()}${risk.slice(1)} risk`
   const variant = risk === 'high' ? 'danger' : risk === 'medium' ? 'attention' : 'success'
 
-  return <Label variant={variant}>{label}</Label>
+  return (
+    <Label className={`${styles.badgeLabel} ${styles[`badgeRisk_${risk}`]}`} variant={variant}>
+      {label}
+    </Label>
+  )
 }
 
 function getAgentReviewState(commit: ReframedCommit): ReviewLaneState {
@@ -240,7 +256,15 @@ function StackSummary({workspace}: {workspace: PullRequestWorkspace}) {
   )
 }
 
-function CommitSelector({commits, selectedCommit}: {commits: ReframedCommit[]; selectedCommit: ReframedCommit}) {
+function CommitSelector({
+  commits,
+  selectedCommit,
+  onSelect,
+}: {
+  commits: ReframedCommit[]
+  selectedCommit: ReframedCommit
+  onSelect: (commitId: string) => void
+}) {
   const menuRef = useRef<HTMLDetailsElement>(null)
 
   useEffect(() => {
@@ -284,7 +308,18 @@ function CommitSelector({commits, selectedCommit}: {commits: ReframedCommit[]; s
                 href={`?commit=${encodeURIComponent(commit.id)}#rephrased-commit`}
                 aria-current={isSelected ? 'page' : undefined}
                 key={commit.id}
-                onClick={() => menuRef.current?.removeAttribute('open')}
+                onClick={(event) => {
+                  menuRef.current?.removeAttribute('open')
+                  if (
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  ) return
+                  event.preventDefault()
+                  if (!isSelected) onSelect(commit.id)
+                }}
                 scroll={false}
               >
                 <span className={styles.menuSequence} aria-hidden="true">{commit.sequence}</span>
@@ -613,6 +648,8 @@ function DiffLayoutSettings({
 
 function FileDiffReview({
   comments,
+  commitId,
+  expandContext,
   file,
   isViewed,
   layout,
@@ -621,6 +658,8 @@ function FileDiffReview({
   onViewedChange,
 }: {
   comments: PendingComment[]
+  commitId: string
+  expandContext?: ExpandContext
   file: ChangedFile
   isViewed: boolean
   layout: DiffLayout
@@ -630,6 +669,9 @@ function FileDiffReview({
 }) {
   const [activeLine, setActiveLine] = useState<number | null>(null)
   const [fileComposerOpen, setFileComposerOpen] = useState(false)
+  const [expandedGaps, setExpandedGaps] = useState<Record<number, DiffLine[]>>({})
+  const [expandingGap, setExpandingGap] = useState<number | null>(null)
+  const [gapErrors, setGapErrors] = useState<Record<number, string>>({})
   const activeComposerRef = useRef<HTMLDivElement>(null)
   const fileComments = comments.filter((comment) => comment.scope === 'file')
 
@@ -691,6 +733,95 @@ function FileDiffReview({
       >
         <PlusIcon size={14} />
       </button>
+    )
+  }
+
+  function omittedLineCount(index: number) {
+    const before = file.lines[index]
+    const after = file.lines[index + 1]
+    if (
+      !before ||
+      !after ||
+      before.oldLine === null ||
+      before.newLine === null ||
+      after.oldLine === null ||
+      after.newLine === null
+    ) return 0
+    const oldCount = after.oldLine - before.oldLine - 1
+    const newCount = after.newLine - before.newLine - 1
+    return oldCount > 0 && oldCount === newCount ? oldCount : 0
+  }
+
+  async function expandGap(index: number) {
+    if (!expandContext || expandingGap !== null) return
+    setExpandingGap(index)
+    setGapErrors((current) => ({...current, [index]: ''}))
+    try {
+      const result = await expandContext({
+        reframedCommitId: commitId,
+        filePath: file.path,
+        gapAfterLineIndex: index,
+      })
+      setExpandedGaps((current) => ({...current, [index]: result.lines}))
+    } catch (error) {
+      setGapErrors((current) => ({
+        ...current,
+        [index]: error instanceof Error ? error.message : 'The omitted context could not be expanded.',
+      }))
+    } finally {
+      setExpandingGap(null)
+    }
+  }
+
+  function expandedContextRows(lines: readonly DiffLine[], index: number, split: boolean) {
+    if (split) {
+      return lines.map((line) => (
+        <div className={styles.splitCodeLine} key={`expanded-${index}-${line.newLine}`} role="row">
+          <div className={styles.splitPane}>
+            <span className={styles.splitLineNumber} role="cell">{line.oldLine}</span>
+            <span className={styles.splitCommentSpacer} />
+            <span className={styles.lineSign}> </span>
+            <HighlightedCode content={line.content} path={file.path} />
+          </div>
+          <div className={styles.splitPane}>
+            <span className={styles.splitLineNumber} role="cell">{line.newLine}</span>
+            <span className={styles.splitCommentSpacer} />
+            <span className={styles.lineSign}> </span>
+            <HighlightedCode content={line.content} path={file.path} />
+          </div>
+        </div>
+      ))
+    }
+    return lines.map((line) => (
+      <div className={`${styles.codeLine} ${styles.line_context}`} key={`expanded-${index}-${line.newLine}`} role="row">
+        <span className={styles.lineNumber} role="cell">{line.oldLine}</span>
+        <span className={styles.lineNumber} role="cell">{line.newLine}</span>
+        <span className={styles.lineSign} aria-hidden="true"> </span>
+        <HighlightedCode content={line.content} path={file.path} />
+      </div>
+    ))
+  }
+
+  function contextGap(index: number, split = false) {
+    const lineCount = omittedLineCount(index)
+    if (lineCount === 0) return null
+    const expanded = expandedGaps[index]
+    if (expanded) return expandedContextRows(expanded, index, split)
+    const error = gapErrors[index]
+    return (
+      <div className={styles.diffGap} role="row">
+        {expandContext ? (
+          <button
+            aria-label={`Expand ${lineCount} hidden lines in ${file.path}`}
+            disabled={expandingGap !== null}
+            onClick={() => void expandGap(index)}
+            type="button"
+          >
+            {expandingGap === index ? 'Loading context…' : `↕ Expand ${lineCount} hidden lines`}
+          </button>
+        ) : <span>{lineCount} unchanged lines hidden</span>}
+        {error ? <small role="alert">{error}</small> : null}
+      </div>
     )
   }
 
@@ -825,6 +956,7 @@ function FileDiffReview({
                     <HighlightedCode content={line.content} path={file.path} />
                   </div>
                   {lineFeedback(line, index)}
+                  {contextGap(index)}
                 </Fragment>
               )
             })}
@@ -856,6 +988,7 @@ function FileDiffReview({
                     </div>
                   </div>
                   {lineFeedback(line, index, true)}
+                  {contextGap(index, true)}
                 </Fragment>
               )
             })}
@@ -1014,11 +1147,13 @@ function CommitReviewDialog({
 
 function CommitReview({
   commit,
+  expandContext,
   reviewState,
   submitReview,
   onReviewStateChange,
 }: {
   commit: ReframedCommit
+  expandContext?: ExpandContext
   reviewState: HumanReviewViewState
   submitReview?: SubmitReview
   onReviewStateChange: (state: HumanReviewViewState) => void
@@ -1102,6 +1237,8 @@ function CommitReview({
         {commit.files.map((file) => (
           <FileDiffReview
             comments={pendingComments.filter((comment) => comment.filePath === file.path)}
+            commitId={commit.id}
+            expandContext={expandContext}
             file={file}
             isViewed={viewedFiles.has(file.path)}
             key={file.path}
@@ -1137,6 +1274,7 @@ function CommitReview({
 }
 
 export function ReviewWorkspace({
+  expandContext,
   workspace,
   initialCommitId,
   initialReviewStates = {},
@@ -1144,15 +1282,36 @@ export function ReviewWorkspace({
 }: ReviewWorkspaceProps) {
   const [reviewStates, setReviewStates] = useState<Record<string, HumanReviewViewState>>(initialReviewStates)
   const commits = workspace.activeStack.commits.map((commit) => applyHumanReviewState(commit, reviewStates[commit.id]))
-  const selectedCommit = commits.find((commit) => commit.id === initialCommitId) ?? commits[0]
-  const selectedCommitId = selectedCommit?.id
+  const [selectedCommitId, setSelectedCommitId] = useState(
+    () => commits.find((commit) => commit.id === initialCommitId)?.id ?? commits[0]?.id,
+  )
+  const selectedCommit = commits.find((commit) => commit.id === selectedCommitId) ?? commits[0]
+  const effectiveSelectedCommitId = selectedCommit?.id
+  const previousSelectedCommitId = useRef(effectiveSelectedCommitId)
   const effectiveWorkspace = {
     ...workspace,
     activeStack: {...workspace.activeStack, commits},
   }
 
   useEffect(() => {
-    if (!initialCommitId || !selectedCommitId) return
+    const availableCommitIds = new Set(workspace.activeStack.commits.map((commit) => commit.id))
+    const selectFromHistory = () => {
+      const requested = new URL(window.location.href).searchParams.get('commit')
+      setSelectedCommitId(
+        requested && availableCommitIds.has(requested)
+          ? requested
+          : workspace.activeStack.commits[0]?.id,
+      )
+    }
+    window.addEventListener('popstate', selectFromHistory)
+    return () => window.removeEventListener('popstate', selectFromHistory)
+  }, [workspace.activeStack.commits])
+
+  useEffect(() => {
+    if (!effectiveSelectedCommitId) return
+    const selectionChanged = previousSelectedCommitId.current !== effectiveSelectedCommitId
+    previousSelectedCommitId.current = effectiveSelectedCommitId
+    if (!selectionChanged && !initialCommitId) return
     let settleFrame: number | undefined
     const renderFrame = window.requestAnimationFrame(() => {
       settleFrame = window.requestAnimationFrame(() => {
@@ -1166,16 +1325,25 @@ export function ReviewWorkspace({
       window.cancelAnimationFrame(renderFrame)
       if (settleFrame !== undefined) window.cancelAnimationFrame(settleFrame)
     }
-  }, [initialCommitId, selectedCommitId])
+  }, [effectiveSelectedCommitId, initialCommitId])
+
+  function selectCommit(commitId: string) {
+    setSelectedCommitId(commitId)
+    const destination = new URL(window.location.href)
+    destination.searchParams.set('commit', commitId)
+    destination.hash = 'rephrased-commit'
+    window.history.pushState(null, '', destination)
+  }
 
   return (
     <main className={`review-workspace-width ${styles.page}`}>
       <StackSummary workspace={effectiveWorkspace} />
       {selectedCommit ? (
         <section className={styles.commitReviewPane} aria-label={`Review ${selectedCommit.title}`}>
-          <CommitSelector commits={commits} selectedCommit={selectedCommit} />
+          <CommitSelector commits={commits} selectedCommit={selectedCommit} onSelect={selectCommit} />
           <CommitReview
             commit={selectedCommit}
+            expandContext={expandContext}
             key={selectedCommit.id}
             reviewState={reviewStates[selectedCommit.id] ?? {
               status: selectedCommit.status === 'senior-approved' ? 'approved' : 'pending',

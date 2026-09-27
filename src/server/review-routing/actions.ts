@@ -75,19 +75,22 @@ export async function submitPersistedRephrasedCommitReview(stackRevisionId: stri
   idempotencyKey: string
   decision: 'approve'
 }) {
-  const persisted = await ensurePersistedVerifiedArtifactStack(stackRevisionId)
-  if (!persisted) {
-    throw new ReviewRoutingError('STACK_NOT_VERIFIED', 'The verified Stack Revision is not available for approval.')
+  let authorization: Awaited<ReturnType<typeof authorizePersistedTarget>>
+  try {
+    authorization = await authorizePersistedTarget(stackRevisionId, input.reframedCommitId)
+  } catch (error) {
+    if (!(error instanceof ReviewRoutingError) || error.code !== 'REVIEW_TARGET_NOT_FOUND') throw error
+    const persisted = await ensurePersistedVerifiedArtifactStack(stackRevisionId)
+    if (!persisted) {
+      throw new ReviewRoutingError('STACK_NOT_VERIFIED', 'The verified Stack Revision is not available for approval.')
+    }
+    authorization = await authorizePersistedTarget(stackRevisionId, input.reframedCommitId)
   }
-  const {actorId} = await authorizePersistedTarget(
-    stackRevisionId,
-    input.reframedCommitId,
-  )
   return approvePersistedRephrasedCommit({
     stackRevisionId,
     stableKey: input.reframedCommitId,
-    actorId,
+    actorId: authorization.actorId,
     expectedVersion: input.expectedVersion,
     idempotencyKey: input.idempotencyKey,
-  })
+  }, authorization.target)
 }

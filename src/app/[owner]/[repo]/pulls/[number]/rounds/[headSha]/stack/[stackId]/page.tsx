@@ -3,6 +3,7 @@ import type {PullRequestWorkspace} from '@/domain/review-stack'
 import {qnnPr29Workspace, qnnWorkspace} from '@/fixtures/qnn-workspace'
 import {fixtureWorkspace} from '@/fixtures/workspace'
 import {readVerifiedWorkspace} from '@/server/reviewstack/attempt-store'
+import {expandVerifiedDiffContext} from '@/server/reviewstack/actions'
 import {
   ensurePersistedVerifiedArtifactStack,
   readPersistedReviewStackWorkspace,
@@ -105,6 +106,7 @@ export default async function StackPage({
   }
   return (
     <ReviewWorkspace
+      expandContext={expandVerifiedDiffContext.bind(null, stackId)}
       initialCommitId={commit}
       initialReviewStates={initialReviewStates}
       submitReview={submitPersistedRephrasedCommitReview.bind(null, stackId)}
