@@ -75,7 +75,8 @@ describe('PullRequestOverview component', () => {
     // Summary is scoped to the selected SHA's single Review Stack.
     expect(html).toContain('Pull request overview summary')
     expect(html).toContain('Local Codex · gpt-5.6')
-    expect(html).toContain('Senior review')
+    expect(html).toContain('Approval')
+    expect(html).not.toContain('Senior review')
     expect(html).toContain('Agent checks')
     expect(html).not.toContain('Selected Head SHA')
     expect(html).not.toContain('Review Rounds')
@@ -204,9 +205,9 @@ describe('PullRequestOverview component', () => {
     )
 
     expect(html).toContain('Attention required')
-    expect(html).toContain('High-level architectural unit requires Senior approval')
+    expect(html).toContain('High-level architectural unit requires approval')
     expect(html).toContain('Low-level unit escalated by agent check')
-    expect(html).toContain('Senior review commit 1')
+    expect(html).toContain('Review approval for commit 1')
   })
 
   it('STRICTLY scrubs all cached source, commit titles, commit summaries, and discussions in lost-access state', () => {

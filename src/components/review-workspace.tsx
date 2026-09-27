@@ -106,7 +106,7 @@ const levelCopy: Record<ReviewLevel, string> = {
 
 function levelDescription(level: ReviewLevel) {
   return level === 'uncertain'
-    ? 'Medium-level presentation; classification is uncertain and requires Senior review.'
+    ? 'Medium-level presentation; classification is uncertain and requires approval.'
     : levelCopy[level]
 }
 
@@ -121,7 +121,7 @@ function ReviewLevelLabel({level}: {level: ReviewLevel}) {
     <Label variant={levelVariant(level)} title={levelDescription(level)}>
       {levelCopy[level]}
       {level === 'uncertain' ? (
-        <span className={styles.srOnly}> — classification is uncertain and requires Senior review.</span>
+        <span className={styles.srOnly}> — classification is uncertain and requires approval.</span>
       ) : null}
     </Label>
   )
@@ -141,15 +141,15 @@ function getAgentReviewState(commit: ReframedCommit): ReviewLaneState {
   return {label: 'Pending', tone: 'pending'}
 }
 
-function getSeniorReviewState(commit: ReframedCommit): ReviewLaneState {
+function getApprovalState(commit: ReframedCommit): ReviewLaneState {
   if (commit.status === 'senior-approved') return {label: 'Approved', tone: 'complete'}
   if (commit.status === 'agent-warning') return {label: 'Escalated', tone: 'attention'}
   if (commit.level === 'low') return {label: 'Not required', tone: 'muted'}
-  return {label: 'Needs review', tone: 'pending'}
+  return {label: 'Pending', tone: 'pending'}
 }
 
-function ReviewLane({kind, state}: {kind: 'agent' | 'senior'; state: ReviewLaneState}) {
-  const label = kind === 'agent' ? 'Agent review' : 'Senior review'
+function ReviewLane({kind, state}: {kind: 'agent' | 'approval'; state: ReviewLaneState}) {
+  const label = kind === 'agent' ? 'Agent review' : 'Approval'
   return (
     <span
       className={`${styles.reviewLane} ${styles[`lane_${state.tone}`]}`}
@@ -166,16 +166,24 @@ function ReviewLane({kind, state}: {kind: 'agent' | 'senior'; state: ReviewLaneS
   )
 }
 
-function RecordedReviewCard({kind, state}: {kind: 'agent' | 'senior'; state: ReviewLaneState}) {
-  const label = kind === 'agent' ? 'Agent review' : 'Senior review'
+function RecordedReviewCard({kind, state}: {kind: 'agent' | 'approval'; state: ReviewLaneState}) {
+  const label = kind === 'agent' ? 'Agent review' : 'Approval'
   const checked = state.tone === 'complete'
-  const supportingCopy = state.tone === 'muted'
-    ? 'Not required for this review level'
-    : state.tone === 'attention'
-      ? 'Recorded evidence needs attention'
-      : checked
-        ? 'Completion is recorded'
-        : 'No completion is recorded'
+  const supportingCopy = kind === 'approval'
+    ? state.tone === 'muted'
+      ? 'Not required for this review level'
+      : state.tone === 'attention'
+        ? 'Approval needs attention'
+        : checked
+          ? 'Approval is recorded'
+          : 'No approval is recorded'
+    : state.tone === 'muted'
+      ? 'Not required for this review level'
+      : state.tone === 'attention'
+        ? 'Recorded evidence needs attention'
+        : checked
+          ? 'Completion is recorded'
+          : 'No completion is recorded'
 
   return (
     <article className={`${styles.commitFactCard} ${styles[`fact_${state.tone}`]}`}>
@@ -197,28 +205,10 @@ function RecordedReviewCard({kind, state}: {kind: 'agent' | 'senior'; state: Rev
 }
 
 function CommitFacts({commit}: {commit: ReframedCommit}) {
-  const isApproved = commit.status === 'senior-approved'
-
   return (
     <section className={styles.commitFactsGrid} aria-label="Recorded Rephrased Commit status">
       <RecordedReviewCard kind="agent" state={getAgentReviewState(commit)} />
-      <RecordedReviewCard kind="senior" state={getSeniorReviewState(commit)} />
-      <article className={`${styles.commitFactCard} ${isApproved ? styles.fact_complete : styles.fact_pending}`}>
-        <span className={styles.factIcon} aria-hidden="true">
-          {isApproved ? <CheckIcon size={16} /> : <CodeReviewIcon size={16} />}
-        </span>
-        <div>
-          <span className={styles.commitFactLabel}>Approval</span>
-          <strong>{isApproved ? 'Approved' : 'Not approved'}</strong>
-          <small>
-            {isApproved
-              ? 'Senior approval is recorded'
-              : commit.level === 'low'
-                ? 'Agent checks do not grant approval'
-                : 'No Senior approval is recorded'}
-          </small>
-        </div>
-      </article>
+      <RecordedReviewCard kind="approval" state={getApprovalState(commit)} />
     </section>
   )
 }
@@ -305,7 +295,7 @@ function CommitSelector({commits, selectedCommit}: {commits: ReframedCommit[]; s
                   </span>
                   <span className={styles.menuReviewStates}>
                     <ReviewLane kind="agent" state={getAgentReviewState(commit)} />
-                    <ReviewLane kind="senior" state={getSeniorReviewState(commit)} />
+                    <ReviewLane kind="approval" state={getApprovalState(commit)} />
                   </span>
                 </span>
               </Link>
@@ -994,12 +984,12 @@ function CommitReviewDialog({
             <span>
               <strong>Approve commit</strong>
               <small>{canSeniorApprove
-                ? 'Record an authorized Senior approval for this exact Review Round and Stack.'
+                ? 'Record an authorized approval for this exact Review Round and Stack.'
                 : !submitReview
                   ? 'Authenticated approval submission is unavailable for this Review Stack.'
                 : reviewState.status === 'approved'
                   ? 'This Rephrased Commit is already approved.'
-                  : 'Low-level commits are completed by Agent review, not Senior approval.'}</small>
+                  : 'Low-level commits are completed by Agent review and do not require approval.'}</small>
             </span>
           </label>
         </fieldset>

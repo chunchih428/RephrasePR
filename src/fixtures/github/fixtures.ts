@@ -547,11 +547,11 @@ export const pr184AttentionItems: AttentionItem[] = [
   {
     id: 'att-1',
     kind: 'senior-pending',
-    title: 'High-level architectural unit requires Senior approval',
-    description: 'Commit 1 (Extract payment authorization boundary) alters checkout orchestration and requires senior sign-off.',
+    title: 'High-level architectural unit requires approval',
+    description: 'Commit 1 (Extract payment authorization boundary) alters checkout orchestration and requires approval.',
     severity: 'high',
     targetSha: 'c31d4a7',
-    actionLabel: 'Senior review commit 1',
+    actionLabel: 'Review approval for commit 1',
     targetHref: '/octo-labs/checkout-platform/pulls/184/rounds/c31d4a7/stack/stack-r4',
   },
   {
@@ -775,7 +775,7 @@ export const pr42AttentionItems: AttentionItem[] = [
     id: 'att-qnn-1',
     kind: 'senior-pending',
     title: 'Senior verification required for QNN context cache disk serialization',
-    description: 'Commit 3 writes compiled HTP binary graphs to disk cache. Senior architect sign-off required for thread safety and memory layout.',
+    description: 'Commit 3 writes compiled HTP binary graphs to disk cache. Approval is required for thread safety and memory layout.',
     severity: 'high',
     targetSha: 'd79f2c1',
     actionLabel: 'Review context cache serialization',

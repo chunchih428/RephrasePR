@@ -128,7 +128,7 @@ export class ReviewRoutingService {
     if (!(await this.roleAuthorization.canSeniorReview(access.identity, target))) {
       throw new ReviewRoutingError(
         'SENIOR_REVIEW_REQUIRED',
-        'The current user is not assigned or configured as a Senior reviewer for this unit.',
+        'The current user is not assigned or configured as an approver for this unit.',
       )
     }
     if (

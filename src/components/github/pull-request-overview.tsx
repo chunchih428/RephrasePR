@@ -169,7 +169,7 @@ export function PullRequestOverview({
           <div className={styles.summaryProgressBars}>
             <div>
               <div className={styles.progressBarLabel}>
-                <span>Senior review</span>
+                <span>Approval</span>
                 <strong>
                   {`${selectedRound.seniorApproved}/${selectedRound.seniorTotal}`}
                 </strong>
@@ -294,7 +294,7 @@ export function PullRequestOverview({
                         }
                       >
                         {item.kind === 'senior-pending'
-                          ? 'Senior action'
+                          ? 'Approval required'
                           : item.kind === 'escalated'
                             ? 'Escalation'
                             : item.kind === 'stale-round'

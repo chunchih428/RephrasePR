@@ -321,7 +321,7 @@
 
 .commitFactsGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin-top: 18px;
 }
@@ -373,24 +373,8 @@
   opacity: 1;
 }
 
-.factIcon {
-  display: grid;
-  flex: 0 0 24px;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--bgColor-muted, #f6f8fa);
-  color: var(--fgColor-muted, #59636e);
-}
-
 .fact_complete {
   border-left-color: var(--borderColor-success-emphasis, #1f883d);
-}
-
-.fact_complete .factIcon {
-  background: var(--bgColor-success-muted, #dafbe1);
-  color: var(--fgColor-success, #1a7f37);
 }
 
 .fact_pending {
@@ -1331,7 +1315,7 @@
   }
 
   .commitFactsGrid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

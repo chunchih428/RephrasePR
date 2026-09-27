@@ -49,7 +49,8 @@ describe('ReviewWorkspace', () => {
     expect(html).toContain('Define the payment provider boundary')
     expect(html).toContain('Regenerate payment API client')
     expect(html).toContain('Agent review')
-    expect(html).toContain('Senior review')
+    expect(html).toContain('Approval')
+    expect(html).not.toContain('Senior review')
     expect(html).toContain('?commit=commit-boundary')
     expect(html).toContain('aria-current="page"')
     expect(html).toContain('src/payments/provider.ts')
@@ -63,7 +64,7 @@ describe('ReviewWorkspace', () => {
     )
 
     expect(html).toContain('Medium-level')
-    expect(html).toContain('classification is uncertain and requires Senior review')
+    expect(html).toContain('classification is uncertain and requires approval')
   })
 
   it('renders one focused commit review with file, line, and commit comment affordances', () => {
@@ -76,7 +77,7 @@ describe('ReviewWorkspace', () => {
     expect(html).toContain('Rephrased Commit 1')
     expect(html).toContain('id="rephrased-commit"')
     expect(html).toContain('aria-label="Agent review: Not required"')
-    expect(html).toContain('aria-label="Senior review: Approved"')
+    expect(html).toContain('aria-label="Approval: Approved"')
     expect(html).toContain('Approval')
     expect(html).toContain('Approved')
     expect(html).toContain('High risk')
@@ -114,15 +115,16 @@ describe('ReviewWorkspace', () => {
     }
   })
 
-  it('does not present Senior approval as completion for a low-level Agent-routed unit', () => {
+  it('keeps Approval separate from completion for a low-level Agent-routed unit', () => {
     const html = renderToString(
       <ReviewWorkspace workspace={fixtureWorkspace} initialCommitId="commit-generated-client" />,
     )
 
-    expect(html).toContain('Agent checks do not grant approval')
+    expect(html).toContain('aria-label="Approval: Not required"')
     expect(html).toContain('disabled=""')
     expect(html).toContain('Agent review')
-    expect(html).toContain('Senior review')
+    expect(html).toContain('Approval')
+    expect(html).not.toContain('Senior review')
   })
 
   it('does not add a separate Senior-scope completion banner', () => {

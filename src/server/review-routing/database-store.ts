@@ -76,7 +76,7 @@ export async function approvePersistedRephrasedCommit(input: {
   if (commit.level === 'LOW') {
     throw new ReviewRoutingError(
       'INVALID_REQUEST',
-      'Low-level review units require an Agent Check and cannot receive Senior approval.',
+      'Low-level review units require an Agent Check and do not require approval.',
     )
   }
   if (!Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 0) {

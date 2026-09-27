@@ -64,7 +64,7 @@ async function authorizePersistedTarget(stackRevisionId: string, stableKey?: str
     'review:decide',
   )
   if (access.identity.providerUserId !== '1001') {
-    throw new ReviewRoutingError('SENIOR_REVIEW_REQUIRED', 'The current user is not assigned as the Senior reviewer.')
+    throw new ReviewRoutingError('SENIOR_REVIEW_REQUIRED', 'The current user is not assigned as an approver.')
   }
   return {target, actorId: access.identity.providerUserId}
 }
