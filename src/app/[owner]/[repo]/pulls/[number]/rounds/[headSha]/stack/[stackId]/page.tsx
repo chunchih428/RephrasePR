@@ -3,6 +3,7 @@ import type {PullRequestWorkspace} from '@/domain/review-stack'
 import {qnnPr29Workspace, qnnWorkspace} from '@/fixtures/qnn-workspace'
 import {fixtureWorkspace} from '@/fixtures/workspace'
 import {readVerifiedWorkspace} from '@/server/reviewstack/attempt-store'
+import {readPersistedReviewStackWorkspace} from '@/server/reviewstack/database-persistence'
 import {submitRephrasedCommitReview} from '@/server/review-routing/actions'
 import {getFixtureReviewRoutingRuntime} from '@/server/review-routing/fixture-runtime'
 import {fixtureIdentityEntries} from '@/server/github/fixture/fixture-data'
@@ -69,7 +70,7 @@ export default async function StackPage({
     return <ReviewWorkspace workspace={qnnPr29Workspace} initialCommitId={commit} />
   }
   if (!/^[a-f0-9]{32}$/.test(stackId)) notFound()
-  const workspace = await readVerifiedWorkspace(stackId)
+  const workspace = await readPersistedReviewStackWorkspace(stackId) ?? await readVerifiedWorkspace(stackId)
   if (
     !workspace ||
     workspace.repository.owner !== owner ||

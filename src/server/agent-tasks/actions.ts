@@ -7,6 +7,7 @@ import {getHostedAgentConfiguration} from '@/server/hosted-agents/configuration'
 import {HostedGenerationError} from '@/server/hosted-agents/errors'
 import {createHostedGenerationJob} from '@/server/hosted-agents/job-store'
 import {spawnHostedGenerationWorker} from '@/server/hosted-agents/spawn-worker'
+import {persistIssuedAgentTask} from '@/server/reviewstack/database-persistence'
 
 export async function createReviewStackGenerationTask(input: {
   reviewRoundId: string
@@ -42,6 +43,7 @@ export async function createHostedReviewStackGenerationTask(input: {
     input.reviewRoundId,
     input.idempotencyKey,
   )
+  await persistIssuedAgentTask(result.task, input.idempotencyKey, {required: true})
   const job = await createHostedGenerationJob(result.task.envelope, configuration.model)
   if (result.created && job.stage === 'queued') {
     spawnHostedGenerationWorker(result.task.envelope.taskId)

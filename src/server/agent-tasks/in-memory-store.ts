@@ -125,6 +125,30 @@ export class InMemoryAgentTaskStore {
     return task
   }
 
+  /** Rehydrates the local execution cache from the durable database projection. */
+  restoreTask(task: AgentTaskRecord) {
+    const existing = this.tasks.get(task.envelope.taskId)
+    if (existing) return existing
+    this.tasks.set(task.envelope.taskId, task)
+    for (const attempt of task.attempts) {
+      this.resultIdempotency.set(`${task.envelope.taskId}:${attempt.idempotencyKey}`, {
+        bundleSha256: attempt.bundleSha256,
+        attemptId: attempt.attemptId,
+      })
+    }
+    return task
+  }
+
+  restoreRevision(revision: StackRevisionSummary) {
+    this.revisions.set(revision.id, revision)
+    return revision
+  }
+
+  restoreActiveStack(selection: ActiveStackSelection) {
+    this.activeStacks.set(selection.reviewRoundId, selection)
+    return selection
+  }
+
   allTasks() {
     return [...this.tasks.values()]
   }

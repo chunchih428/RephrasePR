@@ -7,6 +7,7 @@ import {
   requireJson,
   requireSameOrigin,
 } from '@/server/agent-tasks/http'
+import {persistIssuedAgentTask} from '@/server/reviewstack/database-persistence'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -24,11 +25,13 @@ export async function POST(
       throw new AgentTaskError('INVALID_REQUEST', 'The agent task request is invalid.')
     }
     const {roundId} = await params
+    const idempotencyKey = request.headers.get('idempotency-key')
     const result = await services.service.createTask(
       request.headers.get('authorization'),
       roundId,
-      request.headers.get('idempotency-key'),
+      idempotencyKey,
     )
+    await persistIssuedAgentTask(result.task, idempotencyKey!)
     return agentJson(result.task.envelope, result.created ? 201 : 200, {
       'Review-Stack-Task-Token': result.taskToken,
       Location: `/api/agent-tasks/${result.task.envelope.taskId}`,

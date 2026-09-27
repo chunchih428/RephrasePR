@@ -283,6 +283,7 @@ export class AgentTaskService {
       reviewRoundId: activated.selection.reviewRoundId,
       stackRevisionId: activated.selection.stackRevisionId,
       version: activated.selection.version,
+      selectedBy: activated.selection.selectedBy,
       selectedAt: activated.selection.selectedAt,
       changed: activated.changed,
     }

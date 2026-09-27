@@ -3,6 +3,7 @@ import {getFixtureAgentTaskRuntime} from '@/server/agent-tasks/fixture-runtime'
 import {agentJson, agentProblem, requireAgentFixtureRuntime} from '@/server/agent-tasks/http'
 import {REVIEWSTACK_LIMITS} from '@/server/reviewstack/contract'
 import {readLimitedBody} from '@/server/github/http'
+import {hydratePersistedAgentTask, persistAgentTaskProgress} from '@/server/reviewstack/database-persistence'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -27,6 +28,7 @@ export async function POST(
     }
     const body = await readLimitedBody(request, REVIEWSTACK_LIMITS.compressedBytes)
     const {taskId} = await params
+    await hydratePersistedAgentTask(services.store, taskId)
     const result = await services.service.submitResult({
       authorizationHeader: request.headers.get('authorization'),
       taskId,
@@ -34,6 +36,8 @@ export async function POST(
       originalName,
       body,
     })
+    const task = services.store.getTask(taskId)
+    if (task) await persistAgentTaskProgress(task)
     const {created, ...attempt} = result
     return agentJson(attempt, created ? 202 : 200)
   } catch (error) {

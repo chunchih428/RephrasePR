@@ -7,6 +7,10 @@ import {
   requireJson,
   requireSameOrigin,
 } from '@/server/agent-tasks/http'
+import {
+  hydratePersistedReviewRound,
+  persistActiveStackSelection,
+} from '@/server/reviewstack/database-persistence'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -52,13 +56,22 @@ export async function POST(
       )
     }
     const {roundId} = await params
+    await hydratePersistedReviewRound(services.store, roundId)
+    const idempotencyKey = request.headers.get('idempotency-key')
     const activated = await services.service.activateStack({
       authorizationHeader: request.headers.get('authorization'),
       stackRevisionId: value.stackRevisionId,
       reviewRoundId: roundId,
       expectedActiveVersion: value.expectedVersion,
-      idempotencyKey: request.headers.get('idempotency-key'),
+      idempotencyKey,
     })
+    await persistActiveStackSelection({
+      reviewRoundId: activated.reviewRoundId,
+      stackRevisionId: activated.stackRevisionId,
+      version: activated.version,
+      selectedBy: activated.selectedBy,
+      selectedAt: activated.selectedAt,
+    }, idempotencyKey!)
     const response = {
       reviewRoundId: activated.reviewRoundId,
       stackRevisionId: activated.stackRevisionId,
