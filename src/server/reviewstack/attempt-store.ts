@@ -1,5 +1,5 @@
 import {createHash} from 'node:crypto'
-import {mkdir, readFile, rename, writeFile} from 'node:fs/promises'
+import {access, mkdir, readFile, readdir, rename, writeFile} from 'node:fs/promises'
 import path from 'node:path'
 
 import type {ChangedFile, PullRequestWorkspace} from '@/domain/review-stack'
@@ -161,6 +161,43 @@ export async function readVerifiedOriginalDiff(attemptId: string) {
   if (!attempt || attempt.state !== 'verified') return null
   const body = await readFile(path.join(attemptDirectory(attemptId), 'original-diff.json'), 'utf8')
   return JSON.parse(body) as ChangedFile[]
+}
+
+export async function findLatestVerifiedAttemptForTarget(target: {
+  repository: string
+  pullRequestNumber: number
+  baseSha: string
+  originalHeadSha: string
+}) {
+  let entries
+  try {
+    entries = await readdir(attemptsRoot(), {withFileTypes: true})
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw error
+  }
+  const candidates = await Promise.all(entries
+    .filter((entry) => entry.isDirectory() && /^[a-f0-9]{32}$/.test(entry.name))
+    .map(async (entry) => {
+      const attempt = await readValidationAttempt(entry.name)
+      if (
+        !attempt ||
+        attempt.state !== 'verified' ||
+        attempt.target?.repository.toLowerCase() !== target.repository.toLowerCase() ||
+        attempt.target.pullRequestNumber !== target.pullRequestNumber ||
+        attempt.target.baseSha !== target.baseSha ||
+        attempt.target.originalHeadSha !== target.originalHeadSha
+      ) return null
+      try {
+        await access(path.join(attemptDirectory(attempt.id), 'workspace.json'))
+      } catch {
+        return null
+      }
+      return attempt
+    }))
+  return candidates
+    .filter((attempt): attempt is ValidationAttempt => attempt !== null)
+    .sort((left, right) => Date.parse(right.updatedAt) - Date.parse(left.updatedAt))[0] ?? null
 }
 
 export async function activateVerifiedAttempt(attemptId: string) {

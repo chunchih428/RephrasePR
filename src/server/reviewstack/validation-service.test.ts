@@ -7,6 +7,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 import {
   activateVerifiedAttempt,
   createValidationAttempt,
+  findLatestVerifiedAttemptForTarget,
   readValidationAttempt,
   readVerifiedOriginalDiff,
   readVerifiedWorkspace,
@@ -71,5 +72,25 @@ describe('local validation attempt lifecycle', () => {
 
     expect(new Set(attempts.map(({attempt}) => attempt.id)).size).toBe(1)
     expect(attempts.filter(({created}) => created)).toHaveLength(1)
+  })
+
+  it('discovers the latest verified draft for one exact PR and SHA target', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'reviewstack-attempt-test-'))
+    temporaryRoots.push(root)
+    vi.stubEnv('REVIEW_STACK_DATA_ROOT', root)
+    const body = await readFile(path.resolve('fixtures', 'valid.reviewstack'))
+    const target = {
+      repository: 'octo-labs/checkout-platform',
+      pullRequestNumber: 184,
+      baseSha: '18f1c0409afbe60d70c1122aa076fa71805bd02a',
+      originalHeadSha: '73a4f27e591b702f6502e1868f09c52215e89c85',
+    }
+    const {attempt} = await createValidationAttempt(body, 'fixture.reviewstack', {target})
+
+    expect(await findLatestVerifiedAttemptForTarget(target)).toBeNull()
+    await runValidationAttempt(attempt.id)
+
+    expect((await findLatestVerifiedAttemptForTarget(target))?.id).toBe(attempt.id)
+    expect(await findLatestVerifiedAttemptForTarget({...target, pullRequestNumber: 185})).toBeNull()
   })
 })

@@ -8,7 +8,7 @@ import {
 } from '@primer/octicons-react'
 import {Button, Heading, Label, Text} from '@primer/react'
 import {useRouter} from 'next/navigation'
-import {useState} from 'react'
+import {useEffect, useState} from 'react'
 
 import {createHostedReviewStackGenerationTask} from '@/server/agent-tasks/actions'
 import {BundleUploadModal} from './bundle-upload-modal'
@@ -39,6 +39,12 @@ export function EmptyReviewStack({
   const [uploadOpen, setUploadOpen] = useState(false)
   const [generationState, setGenerationState] = useState<'idle' | 'creating'>('idle')
   const [generationError, setGenerationError] = useState('')
+
+  useEffect(() => {
+    if (uploadOpen || generationState !== 'idle') return
+    const timer = window.setInterval(() => router.refresh(), 2000)
+    return () => window.clearInterval(timer)
+  }, [generationState, router, uploadOpen])
 
   async function createGenerationTask() {
     setGenerationError('')
