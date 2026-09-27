@@ -65,6 +65,8 @@
               "patchPath",
               "patchSha256",
               "reviewQuestions",
+              "readerGuide",
+              "fileGuides",
               "confidence",
               "assumptions"
             ],
@@ -89,6 +91,50 @@
                 "type": "array",
                 "maxItems": 3,
                 "items": {"type": "string", "minLength": 1, "maxLength": 500}
+              },
+              "readerGuide": {
+                "description": "A concise English guide for a reader new to the codebase.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["summary", "concepts"],
+                "properties": {
+                  "summary": {"type": "string", "minLength": 1, "maxLength": 600},
+                  "whyItMatters": {"type": "string", "minLength": 1, "maxLength": 500},
+                  "concepts": {
+                    "type": "array",
+                    "maxItems": 3,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["term", "explanation"],
+                      "properties": {
+                        "term": {"type": "string", "minLength": 1, "maxLength": 80},
+                        "explanation": {"type": "string", "minLength": 1, "maxLength": 300}
+                      }
+                    }
+                  }
+                }
+              },
+              "fileGuides": {
+                "description": "Array order is the applied review order and paths must exactly cover the commit patch.",
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 10000,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["path", "reviewFocus"],
+                  "properties": {
+                    "path": {"type": "string", "minLength": 1, "maxLength": 4096},
+                    "role": {"type": "string", "minLength": 1, "maxLength": 200},
+                    "summary": {"type": "string", "minLength": 1, "maxLength": 500},
+                    "reviewFocus": {
+                      "type": "array",
+                      "maxItems": 3,
+                      "items": {"type": "string", "minLength": 1, "maxLength": 300}
+                    }
+                  }
+                }
               },
               "confidence": {"type": "number", "minimum": 0, "maximum": 1},
               "assumptions": {

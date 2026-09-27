@@ -77,6 +77,14 @@ export async function buildHostedReviewStackBundle(input: {
         patchPath: patches[index].path,
         patchSha256: patches[index].sha256,
         reviewQuestions: [...commit.reviewQuestions],
+        readerGuide: {
+          ...commit.readerGuide,
+          concepts: commit.readerGuide.concepts.map((concept) => ({...concept})),
+        },
+        fileGuides: commit.fileGuides.map((guide) => ({
+          ...guide,
+          reviewFocus: [...guide.reviewFocus],
+        })),
         confidence: commit.confidence,
         assumptions: [...commit.assumptions],
       })),

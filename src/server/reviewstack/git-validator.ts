@@ -197,11 +197,24 @@ export async function validateGitSequence(
       })
       assertSafeIndex(worktree, previousTree, commit.sequence)
       const currentTree = runGit(['write-tree'], {cwd: worktree, diagnostic}).trim()
-      const files = diffFiles(cachePath, previousTree, currentTree)
-      if (files.length === 0) {
+      const changedFiles = diffFiles(cachePath, previousTree, currentTree)
+      const files = commit.fileGuides.map((guide) => changedFiles.find((file) => file.path === guide.path))
+      const guidedPaths = new Set(commit.fileGuides.map((guide) => guide.path))
+      if (changedFiles.length === 0) {
         throw new BundleValidationError(
           'PATCH_SEQUENCE_INVALID',
           'A Reframed Commit must produce a non-empty tree change.',
+          {sequence: commit.sequence, member: commit.patchPath},
+        )
+      }
+      if (
+        files.some((file) => file === undefined) ||
+        files.length !== changedFiles.length ||
+        guidedPaths.size !== changedFiles.length
+      ) {
+        throw new BundleValidationError(
+          'PATCH_SEQUENCE_INVALID',
+          'fileGuides must cover every file changed by its Rephrased Commit exactly once.',
           {sequence: commit.sequence, member: commit.patchPath},
         )
       }
@@ -218,7 +231,9 @@ export async function validateGitSequence(
         crossRoundState: 'added',
         dependencies: commit.dependencies,
         reviewQuestions: commit.reviewQuestions,
-        files,
+        readerGuide: commit.readerGuide,
+        fileGuides: commit.fileGuides,
+        files: files as ChangedFile[],
         hasDirection: false,
         confidence: commit.confidence,
         treeSha: currentTree,

@@ -122,6 +122,11 @@ function verifiedResult(taskId: string): ReviewStackAgentResult {
         patchPath: 'commits/001.patch',
         patchSha256: 'f'.repeat(64),
         reviewQuestions: ['Is the boundary stable?'],
+        readerGuide: {
+          summary: 'This commit defines where two parts of the system communicate.',
+          concepts: [{term: 'boundary', explanation: 'A stable interface between system parts.'}],
+        },
+        fileGuides: [{path: 'src/boundary.ts', reviewFocus: ['Check that the interface stays focused.']}],
         confidence: 0.9,
         assumptions: [],
       }],

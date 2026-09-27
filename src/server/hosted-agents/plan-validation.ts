@@ -13,13 +13,50 @@ function stringList(value: unknown, maximum: number, itemMaximum: number): value
   )
 }
 
+const nonEnglishScriptPattern = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
+
+function englishGuideText(value: unknown, maximum: number): value is string {
+  return boundedText(value, maximum) && !nonEnglishScriptPattern.test(value)
+}
+
+function validReaderGuide(value: unknown) {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const guide = value as Record<string, unknown>
+  return (
+    Object.keys(guide).every((key) => ['summary', 'whyItMatters', 'concepts'].includes(key)) &&
+    englishGuideText(guide.summary, 600) &&
+    (guide.whyItMatters === undefined || englishGuideText(guide.whyItMatters, 500)) &&
+    Array.isArray(guide.concepts) && guide.concepts.length <= 3 &&
+    guide.concepts.every((value) => {
+      if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+      const concept = value as Record<string, unknown>
+      return Object.keys(concept).every((key) => ['term', 'explanation'].includes(key)) &&
+        englishGuideText(concept.term, 80) && englishGuideText(concept.explanation, 300)
+    })
+  )
+}
+
+function validFileGuide(value: unknown) {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+  const guide = value as Record<string, unknown>
+  return (
+    Object.keys(guide).every((key) => ['path', 'role', 'summary', 'reviewFocus'].includes(key)) &&
+    boundedText(guide.path, 4096) &&
+    (guide.role === undefined || englishGuideText(guide.role, 200)) &&
+    (guide.summary === undefined || englishGuideText(guide.summary, 500)) &&
+    Array.isArray(guide.reviewFocus) && guide.reviewFocus.length <= 3 &&
+    guide.reviewFocus.every((item) => englishGuideText(item, 300))
+  )
+}
+
 function validCommit(value: unknown): value is HostedStackPlanCommit {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const commit = value as Record<string, unknown>
   return (
     Object.keys(commit).every((key) => [
       'id', 'title', 'purpose', 'orderingReason', 'reviewLevel', 'classificationReason',
-      'risk', 'dependencies', 'reviewQuestions', 'confidence', 'assumptions', 'files',
+      'risk', 'dependencies', 'reviewQuestions', 'readerGuide', 'fileGuides',
+      'confidence', 'assumptions', 'files',
     ].includes(key)) &&
     typeof commit.id === 'string' && idPattern.test(commit.id) &&
     boundedText(commit.title, 200) &&
@@ -30,6 +67,9 @@ function validCommit(value: unknown): value is HostedStackPlanCommit {
     ['low', 'medium', 'high'].includes(String(commit.risk)) &&
     stringList(commit.dependencies, 32, 128) &&
     stringList(commit.reviewQuestions, 3, 500) &&
+    validReaderGuide(commit.readerGuide) &&
+    Array.isArray(commit.fileGuides) && commit.fileGuides.length > 0 &&
+    commit.fileGuides.length <= 10_000 && commit.fileGuides.every(validFileGuide) &&
     typeof commit.confidence === 'number' && Number.isFinite(commit.confidence) &&
     commit.confidence >= 0 && commit.confidence <= 1 &&
     stringList(commit.assumptions, 20, 500) &&
@@ -70,6 +110,12 @@ export function validateHostedStackPlan(
         throwInvalid('Gemini returned an unknown or duplicate changed file.')
       }
       assignedFiles.add(file)
+    }
+    if (
+      commit.fileGuides.length !== commit.files.length ||
+      commit.fileGuides.some((guide, index) => guide.path !== commit.files[index])
+    ) {
+      throwInvalid('Gemini must return fileGuides in the same comprehension-first order as files.')
     }
     seenIds.add(commit.id)
   }

@@ -298,6 +298,10 @@ model ReframedCommit {
   dependencies                String[]
   /// The protocol permits at most three focused review questions. PostgreSQL array length is validated before publication.
   reviewQuestions             String[]
+  /// English, beginner-friendly explanation generated with the immutable stack result.
+  readerGuide                Json?
+  /// Ordered file guides. Array order is the review display order.
+  fileGuides                 Json?
   assumptions                 String[]
   confidence                  Float
   patchArtifactId             String?

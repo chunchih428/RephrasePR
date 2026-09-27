@@ -70,8 +70,23 @@ describe('ReviewWorkspace', () => {
   it('renders one focused commit review with file, line, and commit comment affordances', () => {
     const selectedCommit = fixtureWorkspace.activeStack.commits.find((commit) => commit.id === 'commit-boundary')!
     const changedFilesLabel = `${selectedCommit.files.length} changed files`
+    const orderedPaths = selectedCommit.files.map((file) => file.path).reverse()
+    const guidedCommit = {
+      ...selectedCommit,
+      readerGuide: {
+        summary: 'This commit creates the boundary used by later payment changes.',
+        whyItMatters: 'A clear boundary keeps provider details out of checkout code.',
+        concepts: [{term: 'boundary', explanation: 'A defined place where two parts of a system interact.'}],
+      },
+      fileGuides: orderedPaths.map((path, index) => ({
+        path,
+        role: index === 0 ? 'Start here' : 'Supporting change',
+        summary: `Understand ${path} before continuing.`,
+        reviewFocus: ['Check that the responsibility is clear.'],
+      })),
+    }
     const html = renderToString(
-      <ReviewWorkspace workspace={fixtureWorkspace} initialCommitId="commit-boundary" />,
+      <ReviewWorkspace workspace={withCommits([guidedCommit])} initialCommitId="commit-boundary" />,
     ).replaceAll('<!-- -->', '')
 
     expect(html).toContain('Rephrased Commit 1')
@@ -104,7 +119,15 @@ describe('ReviewWorkspace', () => {
     expect(html).toContain('aria-label="Comment on file src/payments/provider.ts"')
     expect(html).toContain('Viewed')
     expect(html.indexOf(changedFilesLabel)).toBeLessThan(html.indexOf('aria-label="Recorded Rephrased Commit status"'))
-    expect(html.indexOf('aria-label="Recorded Rephrased Commit status"')).toBeLessThan(html.indexOf('Review context and focused questions'))
+    expect(html).toContain('Guide to this Rephrased Commit')
+    expect(html).toContain('This commit creates the boundary used by later payment changes.')
+    expect(html).toContain('Why it matters:')
+    expect(html).toContain('aria-label="Guide for src/payments/provider.ts"')
+    expect(html).not.toContain('Review context and focused questions')
+    expect(html).not.toContain('suggested reading order')
+    if (orderedPaths.length > 1) {
+      expect(html.indexOf(orderedPaths[0])).toBeLessThan(html.indexOf(orderedPaths[1]))
+    }
     expect(html).toMatch(/class="[^"]*syntax_keyword[^"]*">export<\/span>/)
     expect(html).toMatch(/class="[^"]*syntax_keyword[^"]*">interface<\/span>/)
   })

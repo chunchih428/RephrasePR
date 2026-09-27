@@ -39,6 +39,10 @@ function sha256(value: string) {
   return createHash('sha256').update(value).digest('hex')
 }
 
+function jsonInput(value: unknown): Prisma.InputJsonValue {
+  return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue
+}
+
 export function durableReviewStackPersistenceEnabled(
   environment: Readonly<Record<string, string | undefined>> = process.env,
 ) {
@@ -330,6 +334,8 @@ async function persistAttempt(
             risk: commit.risk,
             dependencies: commit.dependencies,
             reviewQuestions: commit.reviewQuestions,
+            readerGuide: jsonInput(commit.readerGuide),
+            fileGuides: jsonInput(commit.fileGuides),
             assumptions: commit.assumptions,
             confidence: commit.confidence,
             treeSha: workspace.activeStack.commits.find((item) => item.id === commit.id)?.treeSha,
@@ -740,6 +746,8 @@ export async function ensurePersistedVerifiedArtifactStack(attemptId: string) {
           risk: commit.risk,
           dependencies: commit.dependencies,
           reviewQuestions: commit.reviewQuestions,
+          readerGuide: jsonInput(commit.readerGuide),
+          fileGuides: jsonInput(commit.fileGuides),
           assumptions: commit.assumptions,
           confidence: commit.confidence,
           treeSha: workspace.activeStack.commits.find((item) => item.id === commit.id)?.treeSha,

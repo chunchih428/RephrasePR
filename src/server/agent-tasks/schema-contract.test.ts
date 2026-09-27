@@ -199,6 +199,8 @@ describe('agent v1 machine contract', () => {
           patchPath: 'commits/001.patch',
           patchSha256: 'f'.repeat(64),
           reviewQuestions: [],
+          readerGuide: {summary: 'This unit verifies the public task DTOs.', concepts: []},
+          fileGuides: [{path: 'src/unit.ts', reviewFocus: []}],
           confidence: 1,
           assumptions: [],
         }],

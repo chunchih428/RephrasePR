@@ -41,6 +41,16 @@ describe('hosted Review Stack bundle builder', () => {
           risk: 'low',
           dependencies: [],
           reviewQuestions: [],
+          readerGuide: {
+            summary: 'This small commit changes one example file.',
+            concepts: [],
+          },
+          fileGuides: [{
+            path: 'src/example.ts',
+            role: 'Example implementation',
+            summary: 'Shows the behavior changed by this review unit.',
+            reviewFocus: ['Confirm the example still has one clear responsibility.'],
+          }],
           confidence: 0.95,
           assumptions: [],
           files: ['src/example.ts'],
@@ -70,6 +80,8 @@ describe('hosted Review Stack bundle builder', () => {
     expect(validated.result.stack.commits[0]).toMatchObject({
       patchPath: 'commits/001.patch',
       patchSha256: expect.stringMatching(/^[a-f0-9]{64}$/),
+      readerGuide: {summary: 'This small commit changes one example file.'},
+      fileGuides: [{path: 'src/example.ts'}],
     })
   })
 })

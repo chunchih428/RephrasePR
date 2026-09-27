@@ -92,6 +92,10 @@ describe('Review Stack bundle validation', () => {
       'low',
     ])
     expect(result.workspace.activeStack.commits.every((commit) => commit.files.length > 0)).toBe(true)
+    expect(result.workspace.activeStack.commits.every((commit) => commit.readerGuide?.summary)).toBe(true)
+    expect(result.workspace.activeStack.commits.every((commit) =>
+      commit.files.map((file) => file.path).join('\n') === commit.fileGuides?.map((guide) => guide.path).join('\n'),
+    )).toBe(true)
   })
 
   it('normalizes two independent producers through the same validation and view path', async () => {

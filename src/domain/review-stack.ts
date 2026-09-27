@@ -22,6 +22,24 @@ export interface ChangedFile {
   lines: DiffLine[]
 }
 
+export interface ReaderGuideConcept {
+  term: string
+  explanation: string
+}
+
+export interface ReaderGuide {
+  summary: string
+  whyItMatters?: string
+  concepts: ReaderGuideConcept[]
+}
+
+export interface FileReaderGuide {
+  path: string
+  role?: string
+  summary?: string
+  reviewFocus: string[]
+}
+
 export interface ReframedCommit {
   id: string
   sequence: number
@@ -35,6 +53,8 @@ export interface ReframedCommit {
   crossRoundState: 'added' | 'changed' | 'dependency-affected' | 'unchanged'
   dependencies: string[]
   reviewQuestions: string[]
+  readerGuide?: ReaderGuide
+  fileGuides?: FileReaderGuide[]
   files: ChangedFile[]
   hasDirection: boolean
   confidence: number

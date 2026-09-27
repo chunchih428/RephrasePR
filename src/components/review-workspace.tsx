@@ -33,6 +33,7 @@ import {Fragment, useEffect, useRef, useState, type FormEvent} from 'react'
 import type {
   ChangedFile,
   DiffLine,
+  FileReaderGuide,
   PullRequestWorkspace,
   ReframedCommit,
   ReviewLevel,
@@ -651,6 +652,7 @@ function FileDiffReview({
   commitId,
   expandContext,
   file,
+  guide,
   isViewed,
   layout,
   onAddComment,
@@ -661,6 +663,7 @@ function FileDiffReview({
   commitId: string
   expandContext?: ExpandContext
   file: ChangedFile
+  guide?: FileReaderGuide
   isViewed: boolean
   layout: DiffLayout
   onAddComment: (comment: PendingCommentInput) => void
@@ -909,6 +912,22 @@ function FileDiffReview({
             <IconButton aria-label={`Options for ${file.path}`} icon={KebabHorizontalIcon} size="small" variant="invisible" />
           </div>
         </header>
+
+        {guide && (guide.role || guide.summary || guide.reviewFocus.length > 0) ? (
+          <section className={styles.fileReaderGuide} aria-label={`Guide for ${file.path}`}>
+            <div>
+              <span>File guide</span>
+              {guide.role ? <strong>{guide.role}</strong> : null}
+            </div>
+            {guide.summary ? <p>{guide.summary}</p> : null}
+            {guide.reviewFocus.length > 0 ? (
+              <div className={styles.fileReviewFocus}>
+                <strong>What to check</strong>
+                <ul>{guide.reviewFocus.map((focus) => <li key={focus}>{focus}</li>)}</ul>
+              </div>
+            ) : null}
+          </section>
+        ) : null}
 
         {fileComments.length > 0 ? (
           <div className={styles.fileCommentThreads}>
@@ -1166,6 +1185,12 @@ function CommitReview({
   const [layout, setLayout] = useState<DiffLayout>('split')
   const changedLines = getChangedLineStats(commit)
   const pendingCommentSequence = useRef(0)
+  const fileGuideByPath = new Map(commit.fileGuides?.map((guide) => [guide.path, guide]))
+  const fileOrder = new Map(commit.fileGuides?.map((guide, index) => [guide.path, index]))
+  const orderedFiles = [...commit.files].sort((left, right) =>
+    (fileOrder.get(left.path) ?? Number.MAX_SAFE_INTEGER) -
+    (fileOrder.get(right.path) ?? Number.MAX_SAFE_INTEGER),
+  )
 
   function addPendingComment(comment: PendingCommentInput) {
     pendingCommentSequence.current += 1
@@ -1223,23 +1248,36 @@ function CommitReview({
         <CommitFacts commit={commit} />
       </header>
 
-      <details className={styles.reviewContext}>
-        <summary>Review context and focused questions</summary>
-        <div className={styles.contextGrid}>
-          <section><h2>Why it is ordered here</h2><p>{commit.orderingReason}</p></section>
-          <section><h2>Classification</h2><p>{commit.classificationReason}</p><span>Agent confidence {Math.round(commit.confidence * 100)}%</span></section>
-          <section><h2>Dependencies</h2><p>{commit.dependencies.length > 0 ? commit.dependencies.map((dependency) => dependency.replace('commit-', '')).join(', ') : 'None'}</p></section>
-          <section><h2>Review questions</h2><ol>{commit.reviewQuestions.map((question) => <li key={question}>{question}</li>)}</ol></section>
-        </div>
-      </details>
+      {commit.readerGuide ? (
+        <details className={styles.readerGuide} open>
+          <summary>Guide to this Rephrased Commit</summary>
+          <div className={styles.readerGuideBody}>
+            <p>{commit.readerGuide.summary}</p>
+            {commit.readerGuide.whyItMatters ? (
+              <p><strong>Why it matters:</strong> {commit.readerGuide.whyItMatters}</p>
+            ) : null}
+            {commit.readerGuide.concepts.length > 0 ? (
+              <dl className={styles.readerGuideConcepts}>
+                {commit.readerGuide.concepts.map((concept) => (
+                  <div key={concept.term}>
+                    <dt>{concept.term}</dt>
+                    <dd>{concept.explanation}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
+          </div>
+        </details>
+      ) : null}
 
       <div className={styles.fileDiffStream}>
-        {commit.files.map((file) => (
+        {orderedFiles.map((file) => (
           <FileDiffReview
             comments={pendingComments.filter((comment) => comment.filePath === file.path)}
             commitId={commit.id}
             expandContext={expandContext}
             file={file}
+            guide={fileGuideByPath.get(file.path)}
             isViewed={viewedFiles.has(file.path)}
             key={file.path}
             layout={layout}

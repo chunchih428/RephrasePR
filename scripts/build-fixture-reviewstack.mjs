@@ -196,6 +196,11 @@ export function checkoutInvoice(service: CheckoutService, orderId: string, cents
       risk: 'high',
       dependencies: [],
       reviewQuestions: ['Does the interface expose only stable authorization behavior?'],
+      readerGuide: {
+        summary: 'This commit defines the small contract used to authorize a payment.',
+        whyItMatters: 'The later implementation and callers depend on this contract.',
+        concepts: [{term: 'boundary', explanation: 'A defined interface between two parts of a system.'}],
+      },
       confidence: 0.96,
       assumptions: [],
     },
@@ -210,6 +215,11 @@ export function checkoutInvoice(service: CheckoutService, orderId: string, cents
       risk: 'high',
       dependencies: ['provider-boundary'],
       reviewQuestions: ['Is cancellation checked at the correct boundary?'],
+      readerGuide: {
+        summary: 'This commit implements the steps that happen while a payment authorization is running.',
+        whyItMatters: 'Cancellation and failure handling determine whether checkout can stop safely.',
+        concepts: [{term: 'lifecycle', explanation: 'The sequence of states an operation passes through.'}],
+      },
       confidence: 0.72,
       assumptions: ['Providers do not need a second cancellation signal in protocol 1.0.'],
     },
@@ -224,6 +234,10 @@ export function checkoutInvoice(service: CheckoutService, orderId: string, cents
       risk: 'low',
       dependencies: ['authorization-lifecycle'],
       reviewQuestions: ['Do both call sites follow the same delegation pattern?'],
+      readerGuide: {
+        summary: 'This commit updates two checkout entry points to use the reviewed service.',
+        concepts: [{term: 'call site', explanation: 'A place in the code that invokes another function or service.'}],
+      },
       confidence: 0.99,
       assumptions: [],
     },
@@ -232,7 +246,8 @@ export function checkoutInvoice(service: CheckoutService, orderId: string, cents
   const patchEntries = commitSpecs.map((spec, index) => {
     const patchPath = `commits/${String(index + 1).padStart(3, '0')}.patch`
     const patch = Buffer.from(git(['diff', '--binary', `${spec.sha}^`, spec.sha]))
-    return {patchPath, patch, spec, sequence: index + 1}
+    const files = git(['diff', '--name-only', `${spec.sha}^`, spec.sha]).trim().split('\n').filter(Boolean)
+    return {patchPath, patch, spec, files, sequence: index + 1}
   })
 
   const result = Buffer.from(
@@ -244,7 +259,7 @@ export function checkoutInvoice(service: CheckoutService, orderId: string, cents
         stack: {
           title: 'Verified payment provider extraction',
           summary: 'A deterministic three-step stack covering high, uncertain, and low review levels.',
-          commits: patchEntries.map(({patchPath, patch, spec, sequence}) => ({
+          commits: patchEntries.map(({patchPath, patch, spec, files, sequence}) => ({
             id: spec.id,
             sequence,
             title: spec.title,
@@ -257,6 +272,13 @@ export function checkoutInvoice(service: CheckoutService, orderId: string, cents
             patchPath,
             patchSha256: sha256(patch),
             reviewQuestions: spec.reviewQuestions,
+            readerGuide: spec.readerGuide,
+            fileGuides: files.map((path) => ({
+              path,
+              role: 'Changed file in this review unit',
+              summary: `Read ${path} to understand this part of the change.`,
+              reviewFocus: spec.reviewQuestions,
+            })),
             confidence: spec.confidence,
             assumptions: spec.assumptions,
           })),

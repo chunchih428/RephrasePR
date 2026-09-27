@@ -70,6 +70,30 @@ function assertBinding(manifest: ReviewStackManifest, binding: FixtureBinding) {
   }
 }
 
+const nonEnglishGuideScript = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
+
+function assertEnglishGuides(result: ReviewStackAgentResult) {
+  for (const commit of result.stack.commits) {
+    const guideText = [
+      commit.readerGuide.summary,
+      commit.readerGuide.whyItMatters,
+      ...commit.readerGuide.concepts.flatMap((concept) => [concept.term, concept.explanation]),
+      ...commit.fileGuides.flatMap((guide) => [
+        guide.role,
+        guide.summary,
+        ...guide.reviewFocus,
+      ]),
+    ].filter((value): value is string => typeof value === 'string')
+    if (guideText.some((value) => nonEnglishGuideScript.test(value))) {
+      throw new BundleValidationError(
+        'SCHEMA_INVALID',
+        'Reader guides and file guides must be written in English.',
+        {sequence: commit.sequence, member: 'agent-result.json'},
+      )
+    }
+  }
+}
+
 function assertMembers(
   manifest: ReviewStackManifest,
   result: ReviewStackAgentResult,
@@ -187,6 +211,7 @@ export async function validateBundleContract(
       {expectedTaskId, declaredTaskId: resultValue.taskId},
     )
   }
+  assertEnglishGuides(resultValue)
   assertMembers(manifestValue, resultValue, members)
   return {manifest: manifestValue, result: resultValue, members}
 }

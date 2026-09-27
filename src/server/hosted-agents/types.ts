@@ -42,6 +42,20 @@ export interface HostedStackPlanCommit {
   readonly risk: 'low' | 'medium' | 'high'
   readonly dependencies: readonly string[]
   readonly reviewQuestions: readonly string[]
+  readonly readerGuide: {
+    readonly summary: string
+    readonly whyItMatters?: string
+    readonly concepts: readonly {
+      readonly term: string
+      readonly explanation: string
+    }[]
+  }
+  readonly fileGuides: readonly {
+    readonly path: string
+    readonly role?: string
+    readonly summary?: string
+    readonly reviewFocus: readonly string[]
+  }[]
   readonly confidence: number
   readonly assumptions: readonly string[]
   readonly files: readonly string[]

@@ -21,6 +21,19 @@ export interface ReviewStackManifest {
 export type BundleReviewLevel = 'high' | 'low' | 'uncertain'
 export type BundleRisk = 'low' | 'medium' | 'high'
 
+export interface AgentResultReaderGuide {
+  summary: string
+  whyItMatters?: string
+  concepts: Array<{term: string; explanation: string}>
+}
+
+export interface AgentResultFileGuide {
+  path: string
+  role?: string
+  summary?: string
+  reviewFocus: string[]
+}
+
 export interface AgentResultCommit {
   id: string
   sequence: number
@@ -34,6 +47,8 @@ export interface AgentResultCommit {
   patchPath: string
   patchSha256: string
   reviewQuestions: string[]
+  readerGuide: AgentResultReaderGuide
+  fileGuides: AgentResultFileGuide[]
   confidence: number
   assumptions: string[]
 }
