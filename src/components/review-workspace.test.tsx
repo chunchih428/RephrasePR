@@ -84,6 +84,8 @@ describe('ReviewWorkspace', () => {
     expect(html).toContain('aria-label="76 changed lines"')
     expect(html).toContain('+72')
     expect(html).toContain('−4')
+    expect(html).not.toContain('+0')
+    expect(html).not.toContain('−0')
     expect(html.indexOf(changedFilesLabel)).toBeLessThan(html.indexOf('+72'))
     expect(html.indexOf('+72')).toBeLessThan(html.indexOf('High risk'))
     expect(html).toContain('src/payments/provider.ts')

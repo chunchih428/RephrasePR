@@ -33,10 +33,13 @@ function DiffViewer({file}: {file: ChangedFile}) {
           <strong>{file.path}</strong>
         </div>
         <div className="diff-toolbar">
-          <span className="diff-summary">
-            <span className="additions">+{file.additions}</span>{' '}
-            <span className="deletions">−{file.deletions}</span>
-          </span>
+          {file.additions > 0 || file.deletions > 0 ? (
+            <span className="diff-summary">
+              {file.additions > 0 ? <span className="additions">+{file.additions}</span> : null}
+              {file.additions > 0 && file.deletions > 0 ? ' ' : null}
+              {file.deletions > 0 ? <span className="deletions">−{file.deletions}</span> : null}
+            </span>
+          ) : null}
           <div className="segmented compact" aria-label="Diff layout">
             <button
               type="button"
@@ -88,7 +91,9 @@ export function OriginalDiffWorkspace({files, reviewStackHref}: OriginalDiffWork
               <Label variant="accent">Source of Truth</Label>
             </div>
             <span className="stack-meta">
-              {stats.totalFiles} files changed · +{stats.totalAdditions} additions · −{stats.totalDeletions} deletions
+              {stats.totalFiles} files changed
+              {stats.totalAdditions > 0 ? ` · +${stats.totalAdditions} additions` : null}
+              {stats.totalDeletions > 0 ? ` · −${stats.totalDeletions} deletions` : null}
             </span>
           </div>
         </div>
@@ -118,10 +123,13 @@ export function OriginalDiffWorkspace({files, reviewStackHref}: OriginalDiffWork
                 >
                   <FileCodeIcon size={16} />
                   <span title={file.path}>{file.path}</span>
-                  <span className="file-stats">
-                    <span className="additions">+{file.additions}</span>{' '}
-                    <span className="deletions">−{file.deletions}</span>
-                  </span>
+                  {file.additions > 0 || file.deletions > 0 ? (
+                    <span className="file-stats">
+                      {file.additions > 0 ? <span className="additions">+{file.additions}</span> : null}
+                      {file.additions > 0 && file.deletions > 0 ? ' ' : null}
+                      {file.deletions > 0 ? <span className="deletions">−{file.deletions}</span> : null}
+                    </span>
+                  ) : null}
                 </button>
               ))}
             </div>

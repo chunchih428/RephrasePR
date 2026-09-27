@@ -752,7 +752,13 @@ function FileDiffReview({
             <strong>{file.path}</strong>
           </div>
           <div className={styles.diffToolbar}>
-            <span><b className={styles.additions}>+{file.additions}</b> <b className={styles.deletions}>−{file.deletions}</b></span>
+            {file.additions > 0 || file.deletions > 0 ? (
+              <span>
+                {file.additions > 0 ? <b className={styles.additions}>+{file.additions}</b> : null}
+                {file.additions > 0 && file.deletions > 0 ? ' ' : null}
+                {file.deletions > 0 ? <b className={styles.deletions}>−{file.deletions}</b> : null}
+              </span>
+            ) : null}
             <label className={styles.viewedControl}>
               <input type="checkbox" checked={isViewed} onChange={(event) => onViewedChange(event.target.checked)} />
               Viewed
@@ -1052,14 +1058,16 @@ function CommitReview({
           <div className={styles.filesToolbarSummary}>
             <FileDiffIcon size={16} />
             <strong>{commit.files.length} changed {commit.files.length === 1 ? 'file' : 'files'}</strong>
-            <span
-              className={styles.changedLineTotals}
-              aria-label={`${changedLines.total} changed lines`}
-              title={`${changedLines.total} changed lines across ${commit.files.length} ${commit.files.length === 1 ? 'file' : 'files'}`}
-            >
-              <span className={styles.additions}>+{changedLines.additions}</span>
-              <span className={styles.deletions}>−{changedLines.deletions}</span>
-            </span>
+            {changedLines.total > 0 ? (
+              <span
+                className={styles.changedLineTotals}
+                aria-label={`${changedLines.total} changed lines`}
+                title={`${changedLines.total} changed lines across ${commit.files.length} ${commit.files.length === 1 ? 'file' : 'files'}`}
+              >
+                {changedLines.additions > 0 ? <span className={styles.additions}>+{changedLines.additions}</span> : null}
+                {changedLines.deletions > 0 ? <span className={styles.deletions}>−{changedLines.deletions}</span> : null}
+              </span>
+            ) : null}
             <span className={styles.toolbarDivider} aria-hidden="true" />
             <div className={styles.commitTitleMeta}>
               <RiskLabel risk={commit.risk} />
