@@ -98,6 +98,7 @@ export function validateHostedStackPlan(
   const expectedFiles = new Set(changedFiles)
   const assignedFiles = new Set<string>()
   const seenIds = new Set<string>()
+  const normalizedCommits: HostedStackPlanCommit[] = []
   for (const commit of plan.commits as HostedStackPlanCommit[]) {
     if (seenIds.has(commit.id)) throwInvalid('Gemini returned duplicate Rephrased Commit IDs.')
     for (const dependency of commit.dependencies) {
@@ -111,18 +112,26 @@ export function validateHostedStackPlan(
       }
       assignedFiles.add(file)
     }
+    const declaredFiles = new Set(commit.files)
+    const guidedFiles = commit.fileGuides.map((guide) => guide.path)
     if (
-      commit.fileGuides.length !== commit.files.length ||
-      commit.fileGuides.some((guide, index) => guide.path !== commit.files[index])
+      guidedFiles.length !== commit.files.length ||
+      new Set(guidedFiles).size !== guidedFiles.length ||
+      guidedFiles.some((file) => !declaredFiles.has(file))
     ) {
-      throwInvalid('Gemini must return fileGuides in the same comprehension-first order as files.')
+      throwInvalid('Gemini fileGuides must cover every file in their Rephrased Commit exactly once.')
     }
+    normalizedCommits.push({...commit, files: guidedFiles})
     seenIds.add(commit.id)
   }
   if (assignedFiles.size !== expectedFiles.size) {
     throwInvalid('Gemini did not assign every changed file exactly once.')
   }
-  return plan as unknown as HostedStackPlan
+  return {
+    title: plan.title as string,
+    summary: plan.summary as string,
+    commits: normalizedCommits,
+  }
 }
 
 function throwInvalid(message = 'Gemini returned a Review Stack plan that does not match the required schema.'): never {

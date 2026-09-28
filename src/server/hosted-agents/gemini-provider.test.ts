@@ -122,16 +122,27 @@ describe('Gemini hosted stack provider', () => {
     })).rejects.toMatchObject({diagnostic: {code: 'PROVIDER_OUTPUT_INVALID'}})
   })
 
-  it('requires file guides to use the applied file order', async () => {
-    const badPlan = structuredClone(validPlan)
-    badPlan.commits[0].fileGuides[0].path = 'test/runtime_test.cc'
-    await expect(generateGeminiStackPlan({
+  it('normalizes the applied file order to the comprehension-first file guide order', async () => {
+    const reorderedPlan = {
+      ...validPlan,
+      commits: [{
+        ...validPlan.commits[0],
+        files: ['src/runtime.cc', 'test/runtime_test.cc'],
+        fileGuides: [
+          validPlan.commits[1].fileGuides[0],
+          validPlan.commits[0].fileGuides[0],
+        ],
+      }],
+    }
+    const result = await generateGeminiStackPlan({
       configuration: {provider: 'gemini', model: 'gemini-3.8-flash', apiKey: 'secret-key', maxDiffBytes: 1_000_000},
       task,
       changedFiles: ['src/runtime.cc', 'test/runtime_test.cc'],
       unifiedDiff: 'diff --git',
-      fetchImpl: vi.fn().mockResolvedValue(interaction(badPlan)),
-    })).rejects.toMatchObject({diagnostic: {code: 'PROVIDER_OUTPUT_INVALID'}})
+      fetchImpl: vi.fn().mockResolvedValue(interaction(reorderedPlan)),
+    })
+
+    expect(result.commits[0].files).toEqual(['test/runtime_test.cc', 'src/runtime.cc'])
   })
 
   it('rejects a plan that invents or omits changed files', async () => {
