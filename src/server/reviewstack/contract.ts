@@ -29,8 +29,8 @@ export interface AgentResultReaderGuide {
 
 export interface AgentResultFileGuide {
   path: string
-  role?: string
-  summary?: string
+  summary: string
+  implementationDetails: Array<{subject: string; explanation: string}>
   reviewFocus: string[]
 }
 

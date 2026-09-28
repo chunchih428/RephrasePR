@@ -62,8 +62,11 @@ export interface HostedStackPlanCommit {
   }
   readonly fileGuides: readonly {
     readonly path: string
-    readonly role?: string
-    readonly summary?: string
+    readonly summary: string
+    readonly implementationDetails: readonly {
+      readonly subject: string
+      readonly explanation: string
+    }[]
     readonly reviewFocus: readonly string[]
   }[]
   readonly confidence: number

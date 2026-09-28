@@ -1033,16 +1033,23 @@ function FileDiffReview({
           </div>
         </header>
 
-        {guide && (guide.role || guide.summary || guide.reviewFocus.length > 0) ? (
+        {guide && (guide.summary || guide.implementationDetails?.length > 0 || guide.reviewFocus.length > 0) ? (
           <section className={styles.fileReaderGuide} aria-label={`Guide for ${file.path}`}>
-            <div>
-              <span>File guide</span>
-              {guide.role ? <strong>{guide.role}</strong> : null}
-            </div>
-            {guide.summary ? <p>{guide.summary}</p> : null}
+            <strong className={styles.fileGuideHeading}>Implementation guide</strong>
+            {guide.summary ? <p className={styles.fileGuideSummary}>{guide.summary}</p> : null}
+            {guide.implementationDetails?.length > 0 ? (
+              <dl className={styles.fileImplementationDetails}>
+                {guide.implementationDetails.map((detail) => (
+                  <div key={`${detail.subject}:${detail.explanation}`}>
+                    <dt>{detail.subject}</dt>
+                    <dd>{detail.explanation}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
             {guide.reviewFocus.length > 0 ? (
               <div className={styles.fileReviewFocus}>
-                <strong>What to check</strong>
+                <strong>Review focus</strong>
                 <ul>{guide.reviewFocus.map((focus) => <li key={focus}>{focus}</li>)}</ul>
               </div>
             ) : null}

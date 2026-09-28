@@ -27,6 +27,16 @@ const sourceSegments = [
   {id: 'segment-tests', path: 'test/runtime_test.cc', location: 'RuntimeConfigTest', additions: 12, deletions: 0},
 ]
 
+const runtimeImplementationExplanation =
+  'ApplyRuntimeConfig reads the explicitly supplied runtime option when present and otherwise selects the documented fallback. ' +
+  'It validates the selected value before updating runtime state, so callers observe one configuration path regardless of where the value originated. ' +
+  'The review should follow the input through fallback selection, validation, and the final state update.'
+
+const testImplementationExplanation =
+  'RuntimeConfigTest constructs both an explicit configuration and an omitted-value case, invokes the same runtime entry point for each, ' +
+  'and compares the resulting state with the expected value. These paired cases protect the branch between caller-provided input and fallback behavior ' +
+  'without introducing a separate test-only execution path.'
+
 const validPlan = {
   title: 'Separate runtime configuration from tests',
   summary: 'Review configuration before its focused coverage.',
@@ -48,8 +58,11 @@ const validPlan = {
       },
       fileGuides: [{
         path: 'src/runtime.cc',
-        role: 'Runtime behavior',
-        summary: 'Defines and applies the new configuration.',
+        summary: 'Defines how runtime configuration moves from caller input through fallback selection and validation into the active runtime state.',
+        implementationDetails: [{
+          subject: 'ApplyRuntimeConfig',
+          explanation: runtimeImplementationExplanation,
+        }],
         reviewFocus: ['Check the fallback value.'],
       }],
       confidence: 0.9,
@@ -72,8 +85,11 @@ const validPlan = {
       },
       fileGuides: [{
         path: 'test/runtime_test.cc',
-        role: 'Behavior verification',
-        summary: 'Exercises explicit and fallback configuration values.',
+        summary: 'Exercises the public runtime configuration path with both explicit and fallback values so the behavioral branch remains observable.',
+        implementationDetails: [{
+          subject: 'RuntimeConfigTest',
+          explanation: testImplementationExplanation,
+        }],
         reviewFocus: [],
       }],
       confidence: 0.98,
@@ -116,6 +132,9 @@ describe('Gemini hosted stack provider', () => {
     expect(body.input).toContain('clear English for a first-year university student')
     expect(body.input).toContain('same file may appear in multiple Rephrased Commits')
     expect(body.input).toContain('Authoritative change-segment catalog')
+    expect(body.input).toContain('Guide depth must be proportional to the implementation')
+    expect(body.input).toContain('every named function, method, class, type, configuration target')
+    expect(body.input).toContain('"Core patch file"')
   })
 
   it('rejects non-English reader guidance', async () => {
@@ -165,8 +184,11 @@ describe('Gemini hosted stack provider', () => {
     plan.commits[1].segments = ['segment-runtime-application']
     plan.commits[1].fileGuides = [{
       path: 'src/runtime.cc',
-      role: 'Runtime application',
-      summary: 'Applies the configuration declared by the earlier segment.',
+      summary: 'Applies the previously declared configuration through the shared runtime path and records the selected value in active state.',
+      implementationDetails: [{
+        subject: 'ApplyRuntimeConfig',
+        explanation: runtimeImplementationExplanation,
+      }],
       reviewFocus: ['Check the application path.'],
     }]
 
@@ -183,6 +205,52 @@ describe('Gemini hosted stack provider', () => {
       ['src/runtime.cc'],
       ['src/runtime.cc'],
     ])
+  })
+
+  it('rejects generic file-category guidance', async () => {
+    const badPlan = structuredClone(validPlan)
+    badPlan.commits[0].fileGuides[0] = {
+      path: 'src/runtime.cc',
+      summary: 'Core patch file',
+      implementationDetails: [{subject: 'Implementation file', explanation: 'Changes runtime behavior.'}],
+      reviewFocus: [],
+    }
+
+    await expect(generateGeminiStackPlan({
+      configuration: {provider: 'gemini', model: 'gemini-3.8-flash', apiKey: 'secret-key', maxDiffBytes: 1_000_000},
+      task,
+      changedFiles: ['src/runtime.cc', 'test/runtime_test.cc'],
+      segments: sourceSegments,
+      unifiedDiff: 'diff --git',
+      fetchImpl: vi.fn().mockResolvedValue(interaction(badPlan)),
+    })).rejects.toMatchObject({diagnostic: {code: 'PROVIDER_OUTPUT_INVALID'}})
+  })
+
+  it('rejects a concrete guide whose depth is too short for its assigned change', async () => {
+    const badPlan = structuredClone(validPlan)
+    badPlan.commits[0].fileGuides[0] = {
+      path: 'src/runtime.cc',
+      summary: 'Changes how runtime fallback selection works.',
+      implementationDetails: [{
+        subject: 'ApplyRuntimeConfig',
+        explanation: 'Selects and applies a fallback value.',
+      }],
+      reviewFocus: ['Check the fallback value.'],
+    }
+
+    await expect(generateGeminiStackPlan({
+      configuration: {provider: 'gemini', model: 'gemini-3.8-flash', apiKey: 'secret-key', maxDiffBytes: 1_000_000},
+      task,
+      changedFiles: ['src/runtime.cc', 'test/runtime_test.cc'],
+      segments: sourceSegments,
+      unifiedDiff: 'diff --git',
+      fetchImpl: vi.fn().mockResolvedValue(interaction(badPlan)),
+    })).rejects.toMatchObject({
+      diagnostic: {
+        code: 'PROVIDER_OUTPUT_INVALID',
+        message: expect.stringContaining('underspecified file guide for src/runtime.cc'),
+      },
+    })
   })
 
   it('rejects a plan that invents or omits change segments', async () => {

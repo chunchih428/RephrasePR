@@ -200,7 +200,15 @@ describe('agent v1 machine contract', () => {
           patchSha256: 'f'.repeat(64),
           reviewQuestions: [],
           readerGuide: {summary: 'This unit verifies the public task DTOs.', concepts: []},
-          fileGuides: [{path: 'src/unit.ts', reviewFocus: []}],
+          fileGuides: [{
+            path: 'src/unit.ts',
+            summary: 'Defines the public task data used by the schema contract fixture.',
+            implementationDetails: [{
+              subject: 'Task contract fixture',
+              explanation: 'Provides a deterministic task shape so schema validation can verify every public field.',
+            }],
+            reviewFocus: [],
+          }],
           confidence: 1,
           assumptions: [],
         }],

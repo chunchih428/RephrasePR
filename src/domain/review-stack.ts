@@ -35,8 +35,11 @@ export interface ReaderGuide {
 
 export interface FileReaderGuide {
   path: string
-  role?: string
-  summary?: string
+  summary: string
+  implementationDetails: Array<{
+    subject: string
+    explanation: string
+  }>
   reviewFocus: string[]
 }
 

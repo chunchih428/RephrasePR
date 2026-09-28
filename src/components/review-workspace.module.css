@@ -643,41 +643,61 @@
 
 .fileReaderGuide {
   display: grid;
-  grid-template-columns: minmax(150px, 0.32fr) minmax(240px, 0.68fr) minmax(260px, 1fr);
-  gap: 16px;
-  padding: 10px 14px;
+  gap: 10px;
+  padding: 14px 16px 16px;
   border-bottom: 1px solid var(--borderColor-default, #d0d7de);
   background: var(--bgColor-inset, #f6f8fa);
   color: var(--fgColor-muted, #59636e);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.fileGuideHeading {
+  color: var(--fgColor-default, #1f2328);
   font-size: 12px;
-  line-height: 1.45;
-}
-
-.fileReaderGuide > div:first-child {
-  display: grid;
-  align-content: start;
-  gap: 2px;
-}
-
-.fileReaderGuide > div:first-child span {
-  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
-.fileReaderGuide strong {
+.fileReaderGuide p,
+.fileReaderGuide ul,
+.fileReaderGuide dl,
+.fileReaderGuide dd {
+  margin: 0;
+}
+
+.fileGuideSummary {
+  max-width: 1120px;
   color: var(--fgColor-default, #1f2328);
 }
 
-.fileReaderGuide p,
-.fileReaderGuide ul {
-  margin: 0;
+.fileImplementationDetails {
+  display: grid;
+  gap: 8px;
+  max-width: 1120px;
+}
+
+.fileImplementationDetails > div {
+  padding: 9px 11px;
+  border: 1px solid var(--borderColor-muted, #d8dee4);
+  border-left: 3px solid var(--borderColor-accent-emphasis, #0969da);
+  border-radius: 6px;
+  background: var(--bgColor-default, #ffffff);
+}
+
+.fileImplementationDetails dt {
+  margin-bottom: 3px;
+  color: var(--fgColor-default, #1f2328);
+  font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, monospace;
+  font-weight: 600;
 }
 
 .fileReviewFocus {
   display: grid;
-  gap: 3px;
+  gap: 4px;
+  margin-top: 2px;
+  color: var(--fgColor-default, #1f2328);
 }
 
 .fileReviewFocus ul {

@@ -93,23 +93,23 @@
                 "items": {"type": "string", "minLength": 1, "maxLength": 500}
               },
               "readerGuide": {
-                "description": "A concise English guide for a reader new to the codebase.",
+                "description": "A detailed English guide for a reader new to the codebase; depth should reflect implementation complexity.",
                 "type": "object",
                 "additionalProperties": false,
                 "required": ["summary", "concepts"],
                 "properties": {
-                  "summary": {"type": "string", "minLength": 1, "maxLength": 600},
-                  "whyItMatters": {"type": "string", "minLength": 1, "maxLength": 500},
+                  "summary": {"type": "string", "minLength": 1, "maxLength": 6000},
+                  "whyItMatters": {"type": "string", "minLength": 1, "maxLength": 4000},
                   "concepts": {
                     "type": "array",
-                    "maxItems": 3,
+                    "maxItems": 12,
                     "items": {
                       "type": "object",
                       "additionalProperties": false,
                       "required": ["term", "explanation"],
                       "properties": {
-                        "term": {"type": "string", "minLength": 1, "maxLength": 80},
-                        "explanation": {"type": "string", "minLength": 1, "maxLength": 300}
+                        "term": {"type": "string", "minLength": 1, "maxLength": 120},
+                        "explanation": {"type": "string", "minLength": 1, "maxLength": 1000}
                       }
                     }
                   }
@@ -123,15 +123,28 @@
                 "items": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["path", "reviewFocus"],
+                  "required": ["path", "summary", "implementationDetails", "reviewFocus"],
                   "properties": {
                     "path": {"type": "string", "minLength": 1, "maxLength": 4096},
-                    "role": {"type": "string", "minLength": 1, "maxLength": 200},
-                    "summary": {"type": "string", "minLength": 1, "maxLength": 500},
+                    "summary": {"type": "string", "minLength": 1, "maxLength": 8000},
+                    "implementationDetails": {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 64,
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["subject", "explanation"],
+                        "properties": {
+                          "subject": {"type": "string", "minLength": 1, "maxLength": 300},
+                          "explanation": {"type": "string", "minLength": 1, "maxLength": 4000}
+                        }
+                      }
+                    },
                     "reviewFocus": {
                       "type": "array",
-                      "maxItems": 3,
-                      "items": {"type": "string", "minLength": 1, "maxLength": 300}
+                      "maxItems": 8,
+                      "items": {"type": "string", "minLength": 1, "maxLength": 1000}
                     }
                   }
                 }

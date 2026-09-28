@@ -275,8 +275,13 @@ export function checkoutInvoice(service: CheckoutService, orderId: string, cents
             readerGuide: spec.readerGuide,
             fileGuides: files.map((path) => ({
               path,
-              role: 'Changed file in this review unit',
-              summary: `Read ${path} to understand this part of the change.`,
+              summary: `${spec.purpose} In ${path}, the patch provides the concrete behavior ` +
+                `needed for the ${spec.title.toLowerCase()} review unit and connects it to the ` +
+                'surrounding checkout flow.',
+              implementationDetails: [{
+                subject: spec.title,
+                explanation: `${spec.readerGuide.summary} ${spec.readerGuide.whyItMatters ?? ''}`.trim(),
+              }],
               reviewFocus: spec.reviewQuestions,
             })),
             confidence: spec.confidence,

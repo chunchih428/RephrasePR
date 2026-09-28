@@ -126,7 +126,15 @@ function verifiedResult(taskId: string): ReviewStackAgentResult {
           summary: 'This commit defines where two parts of the system communicate.',
           concepts: [{term: 'boundary', explanation: 'A stable interface between system parts.'}],
         },
-        fileGuides: [{path: 'src/boundary.ts', reviewFocus: ['Check that the interface stays focused.']}],
+        fileGuides: [{
+          path: 'src/boundary.ts',
+          summary: 'Defines the stable interface between the two system parts exercised by this fixture.',
+          implementationDetails: [{
+            subject: 'Boundary interface',
+            explanation: 'Restricts communication to the operation required by the caller and hides implementation details.',
+          }],
+          reviewFocus: ['Check that the interface stays focused.'],
+        }],
         confidence: 0.9,
         assumptions: [],
       }],

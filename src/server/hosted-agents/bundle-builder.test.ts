@@ -47,8 +47,11 @@ describe('hosted Review Stack bundle builder', () => {
           },
           fileGuides: [{
             path: 'src/example.ts',
-            role: 'Example implementation',
-            summary: 'Shows the behavior changed by this review unit.',
+            summary: 'Changes the example implementation used to verify deterministic hosted bundle construction.',
+            implementationDetails: [{
+              subject: 'Example behavior',
+              explanation: 'Represents the single changed implementation unit whose patch is derived by the trusted server.',
+            }],
             reviewFocus: ['Confirm the example still has one clear responsibility.'],
           }],
           confidence: 0.95,

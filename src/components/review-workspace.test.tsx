@@ -80,8 +80,11 @@ describe('ReviewWorkspace', () => {
       },
       fileGuides: orderedPaths.map((path, index) => ({
         path,
-        role: index === 0 ? 'Start here' : 'Supporting change',
-        summary: `Understand ${path} before continuing.`,
+        summary: `${path} defines the concrete behavior for this review unit and connects it to the payment boundary.`,
+        implementationDetails: [{
+          subject: index === 0 ? 'Payment provider contract' : 'Checkout integration',
+          explanation: 'This unit establishes one responsibility and shows how the surrounding code calls it.',
+        }],
         reviewFocus: ['Check that the responsibility is clear.'],
       })),
     }
@@ -123,6 +126,9 @@ describe('ReviewWorkspace', () => {
     expect(html).toContain('This commit creates the boundary used by later payment changes.')
     expect(html).toContain('Why it matters:')
     expect(html).toContain('aria-label="Guide for src/payments/provider.ts"')
+    expect(html).toContain('Implementation guide')
+    expect(html).toContain('Payment provider contract')
+    expect(html).not.toContain('Core patch file')
     expect(html).not.toContain('Review context and focused questions')
     expect(html).not.toContain('suggested reading order')
     if (orderedPaths.length > 1) {

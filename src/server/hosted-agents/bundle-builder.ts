@@ -83,6 +83,7 @@ export async function buildHostedReviewStackBundle(input: {
         },
         fileGuides: commit.fileGuides.map((guide) => ({
           ...guide,
+          implementationDetails: guide.implementationDetails.map((detail) => ({...detail})),
           reviewFocus: [...guide.reviewFocus],
         })),
         confidence: commit.confidence,

@@ -25,29 +25,52 @@ function validReaderGuide(value: unknown) {
   const guide = value as Record<string, unknown>
   return (
     Object.keys(guide).every((key) => ['summary', 'whyItMatters', 'concepts'].includes(key)) &&
-    englishGuideText(guide.summary, 600) &&
-    (guide.whyItMatters === undefined || englishGuideText(guide.whyItMatters, 500)) &&
-    Array.isArray(guide.concepts) && guide.concepts.length <= 3 &&
+    englishGuideText(guide.summary, 6000) &&
+    (guide.whyItMatters === undefined || englishGuideText(guide.whyItMatters, 4000)) &&
+    Array.isArray(guide.concepts) && guide.concepts.length <= 12 &&
     guide.concepts.every((value) => {
       if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
       const concept = value as Record<string, unknown>
       return Object.keys(concept).every((key) => ['term', 'explanation'].includes(key)) &&
-        englishGuideText(concept.term, 80) && englishGuideText(concept.explanation, 300)
+        englishGuideText(concept.term, 120) && englishGuideText(concept.explanation, 1000)
     })
   )
 }
+
+const genericGuideLabel = /^(?:core patch file|implementation file|test file|supporting change|start here)$/i
 
 function validFileGuide(value: unknown) {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const guide = value as Record<string, unknown>
   return (
-    Object.keys(guide).every((key) => ['path', 'role', 'summary', 'reviewFocus'].includes(key)) &&
+    Object.keys(guide).every((key) => [
+      'path', 'summary', 'implementationDetails', 'reviewFocus',
+    ].includes(key)) &&
     boundedText(guide.path, 4096) &&
-    (guide.role === undefined || englishGuideText(guide.role, 200)) &&
-    (guide.summary === undefined || englishGuideText(guide.summary, 500)) &&
-    Array.isArray(guide.reviewFocus) && guide.reviewFocus.length <= 3 &&
-    guide.reviewFocus.every((item) => englishGuideText(item, 300))
+    englishGuideText(guide.summary, 8000) && !genericGuideLabel.test(guide.summary.trim()) &&
+    Array.isArray(guide.implementationDetails) &&
+    guide.implementationDetails.length > 0 && guide.implementationDetails.length <= 64 &&
+    guide.implementationDetails.every((value) => {
+      if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
+      const detail = value as Record<string, unknown>
+      return Object.keys(detail).every((key) => ['subject', 'explanation'].includes(key)) &&
+        englishGuideText(detail.subject, 300) && !genericGuideLabel.test(detail.subject.trim()) &&
+        englishGuideText(detail.explanation, 4000)
+    }) &&
+    Array.isArray(guide.reviewFocus) && guide.reviewFocus.length <= 8 &&
+    guide.reviewFocus.every((item) => englishGuideText(item, 1000))
   )
+}
+
+function fileGuideInformationLength(guide: HostedStackPlanCommitInput['fileGuides'][number]) {
+  return guide.summary.length + guide.implementationDetails.reduce(
+    (length, detail) => length + detail.subject.length + detail.explanation.length,
+    0,
+  )
+}
+
+function minimumFileGuideLength(changedLines: number, segmentCount: number) {
+  return Math.min(6000, 240 + changedLines * 6 + segmentCount * 120)
 }
 
 function validCommit(value: unknown): value is HostedStackPlanCommitInput {
@@ -121,6 +144,22 @@ export function validateHostedStackPlan(
       guidedFiles.some((file) => !declaredFiles.has(file))
     ) {
       throwInvalid('Gemini fileGuides must cover every file in their Rephrased Commit exactly once.')
+    }
+    for (const guide of commit.fileGuides) {
+      const fileSegments = commit.segments
+        .map((segmentId) => segmentById.get(segmentId)!)
+        .filter((segment) => segment.path === guide.path)
+      const changedLines = fileSegments.reduce(
+        (total, segment) => total + segment.additions + segment.deletions,
+        0,
+      )
+      const requiredLength = minimumFileGuideLength(changedLines, fileSegments.length)
+      if (fileGuideInformationLength(guide) < requiredLength) {
+        throwInvalid(
+          `Gemini returned an underspecified file guide for ${guide.path}; ` +
+          `the explanation must reflect the size and complexity of its assigned change segments.`,
+        )
+      }
     }
     normalizedCommits.push({...commit, files: guidedFiles})
     seenIds.add(commit.id)

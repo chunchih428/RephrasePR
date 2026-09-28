@@ -79,8 +79,8 @@ function assertEnglishGuides(result: ReviewStackAgentResult) {
       commit.readerGuide.whyItMatters,
       ...commit.readerGuide.concepts.flatMap((concept) => [concept.term, concept.explanation]),
       ...commit.fileGuides.flatMap((guide) => [
-        guide.role,
         guide.summary,
+        ...guide.implementationDetails.flatMap((detail) => [detail.subject, detail.explanation]),
         ...guide.reviewFocus,
       ]),
     ].filter((value): value is string => typeof value === 'string')
