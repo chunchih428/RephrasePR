@@ -73,6 +73,29 @@ function minimumFileGuideLength(changedLines: number, segmentCount: number) {
   return Math.min(6000, 240 + changedLines * 6 + segmentCount * 120)
 }
 
+export interface HostedFileGuideDepthDeficit {
+  readonly commitId: string
+  readonly path: string
+  readonly informationLength: number
+  readonly requiredLength: number
+}
+
+export class HostedFileGuideDepthError extends HostedGenerationError {
+  constructor(readonly deficits: readonly HostedFileGuideDepthDeficit[]) {
+    const [first] = deficits
+    const additional = deficits.length > 1
+      ? ` ${deficits.length - 1} additional file guide(s) are also underspecified.`
+      : ''
+    super({
+      code: 'PROVIDER_OUTPUT_INVALID',
+      message: `Gemini returned an underspecified file guide for ${first.path}; ` +
+        `it contains ${first.informationLength} explanatory characters but requires at least ` +
+        `${first.requiredLength} for its assigned change segments.${additional}`,
+    })
+    this.name = 'HostedFileGuideDepthError'
+  }
+}
+
 function validCommit(value: unknown): value is HostedStackPlanCommitInput {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const commit = value as Record<string, unknown>
@@ -123,6 +146,7 @@ export function validateHostedStackPlan(
   const assignedSegments = new Set<string>()
   const seenIds = new Set<string>()
   const normalizedCommits: HostedStackPlanCommit[] = []
+  const guideDepthDeficits: HostedFileGuideDepthDeficit[] = []
   for (const commit of plan.commits as HostedStackPlanCommitInput[]) {
     if (seenIds.has(commit.id)) throwInvalid('Gemini returned duplicate Rephrased Commit IDs.')
     for (const dependency of commit.dependencies) {
@@ -156,11 +180,12 @@ export function validateHostedStackPlan(
       const requiredLength = minimumFileGuideLength(changedLines, fileSegments.length)
       const informationLength = fileGuideInformationLength(guide)
       if (informationLength < requiredLength) {
-        throwInvalid(
-          `Gemini returned an underspecified file guide for ${guide.path}; ` +
-          `it contains ${informationLength} explanatory characters but requires at least ` +
-          `${requiredLength} for its assigned change segments.`,
-        )
+        guideDepthDeficits.push({
+          commitId: commit.id,
+          path: guide.path,
+          informationLength,
+          requiredLength,
+        })
       }
     }
     normalizedCommits.push({...commit, files: guidedFiles})
@@ -168,6 +193,9 @@ export function validateHostedStackPlan(
   }
   if (assignedSegments.size !== segmentById.size) {
     throwInvalid('Gemini did not assign every change segment exactly once.')
+  }
+  if (guideDepthDeficits.length > 0) {
+    throw new HostedFileGuideDepthError(guideDepthDeficits)
   }
   return {
     title: plan.title as string,

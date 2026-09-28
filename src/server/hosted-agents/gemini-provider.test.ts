@@ -106,6 +106,13 @@ function interaction(plan: unknown) {
   }), {status: 200})
 }
 
+function fileGuideRepairInteraction(
+  commitId: string,
+  guide: (typeof validPlan.commits)[number]['fileGuides'][number],
+) {
+  return interaction({fileGuides: [{commitId, ...guide}]})
+}
+
 describe('Gemini hosted stack provider', () => {
   it('uses a server-only header, stateless structured output, and accepts an exact segment partition', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(interaction(validPlan))
@@ -239,7 +246,12 @@ describe('Gemini hosted stack provider', () => {
       reviewFocus: ['Check the fallback value.'],
     }
 
-    const fetchImpl = vi.fn().mockImplementation(() => Promise.resolve(interaction(badPlan)))
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(interaction(badPlan))
+      .mockImplementation(() => Promise.resolve(fileGuideRepairInteraction(
+        'runtime-config',
+        badPlan.commits[0].fileGuides[0],
+      )))
     await expect(generateGeminiStackPlan({
       configuration: {provider: 'gemini', model: 'gemini-3.8-flash', apiKey: 'secret-key', maxDiffBytes: 1_000_000},
       task,
@@ -253,7 +265,7 @@ describe('Gemini hosted stack provider', () => {
         message: expect.stringContaining('underspecified file guide for src/runtime.cc'),
       },
     })
-    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
   })
 
   it('repairs an underspecified guide once while preserving the validated plan contract', async () => {
@@ -269,7 +281,10 @@ describe('Gemini hosted stack provider', () => {
     }
     const fetchImpl = vi.fn()
       .mockResolvedValueOnce(interaction(underspecifiedPlan))
-      .mockResolvedValueOnce(interaction(validPlan))
+      .mockResolvedValueOnce(fileGuideRepairInteraction(
+        'runtime-config',
+        validPlan.commits[0].fileGuides[0],
+      ))
 
     const result = await generateGeminiStackPlan({
       configuration: {provider: 'gemini', model: 'gemini-3.8-flash', apiKey: 'secret-key', maxDiffBytes: 1_000_000},
@@ -283,10 +298,12 @@ describe('Gemini hosted stack provider', () => {
     expect(result.commits).toHaveLength(2)
     expect(fetchImpl).toHaveBeenCalledTimes(2)
     const repairBody = JSON.parse(fetchImpl.mock.calls[1][1].body)
-    expect(repairBody.input).toContain('failed independent guide-depth validation')
-    expect(repairBody.input).toContain('underspecified file guide for src/runtime.cc')
-    expect(repairBody.input).toContain('Keep the previous commit IDs, segment assignments, dependency graph')
-    expect(repairBody.input).toContain('BEGIN UNTRUSTED PREVIOUS MODEL DRAFT')
+    expect(repairBody.input).toContain('repairing only the underspecified implementation guides')
+    expect(repairBody.input).toContain('"path":"src/runtime.cc"')
+    expect(repairBody.input).toContain('"requiredMinimum":420')
+    expect(repairBody.input).toContain('"requestedMinimum":630')
+    expect(repairBody.input).toContain('BEGIN UNTRUSTED DIFF FOR src/runtime.cc')
+    expect(repairBody.response_format.schema.required).toEqual(['fileGuides'])
   })
 
   it('rejects a plan that invents or omits change segments', async () => {
