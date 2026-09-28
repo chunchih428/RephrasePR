@@ -743,9 +743,38 @@
   text-align: center;
 }
 
-.diffGap button {
+.diffGapActions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 34px;
+  padding: 2px 8px;
+}
+
+.diffGapDirection {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.diffGapDirection:last-child {
+  justify-content: flex-end;
+}
+
+.diffGapActions span {
+  color: var(--fgColor-muted, #59636e);
+  white-space: nowrap;
+}
+
+.diffGapActions button {
+  display: inline-flex;
   min-height: 30px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
   border: 0;
+  border-radius: 6px;
   background: transparent;
   color: var(--fgColor-accent, #0969da);
   font: inherit;
@@ -753,12 +782,11 @@
   cursor: pointer;
 }
 
-.diffGap button:hover:not(:disabled) {
+.diffGapActions button:hover:not(:disabled) {
   background: color-mix(in srgb, var(--bgColor-accent-emphasis, #0969da) 10%, transparent);
-  text-decoration: underline;
 }
 
-.diffGap button:disabled {
+.diffGapActions button:disabled {
   color: var(--fgColor-muted, #59636e);
   cursor: progress;
 }
@@ -770,6 +798,17 @@
 
 .diffGap small {
   color: var(--fgColor-danger, #cf222e);
+}
+
+@media (max-width: 760px) {
+  .diffGapActions {
+    grid-template-columns: 1fr;
+  }
+
+  .diffGapDirection,
+  .diffGapDirection:last-child {
+    justify-content: center;
+  }
 }
 
 .codeLine {

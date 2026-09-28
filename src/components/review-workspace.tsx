@@ -6,6 +6,7 @@ import {
   CheckIcon,
   ChevronDownIcon,
   ChevronRightIcon,
+  ChevronUpIcon,
   CommentDiscussionIcon,
   CodeReviewIcon,
   CodeIcon,
@@ -39,6 +40,13 @@ import type {
   ReviewLevel,
 } from '@/domain/review-stack'
 import {getChangedLineStats} from '@/domain/review-stack'
+import {
+  remainingHiddenContext,
+  revealDiffContext,
+  type ContextExpansionDirection,
+  type ContextExpansionTarget,
+  type ContextReveal,
+} from './diff-context-expansion'
 
 import styles from './review-workspace.module.css'
 
@@ -55,6 +63,10 @@ type ExpandContext = (input: {
   filePath: string
   gapAfterLineIndex: number
 }) => Promise<{lines: DiffLine[]}>
+
+type ExpandedGap = ContextReveal & {
+  readonly lines: DiffLine[]
+}
 
 type ReviewLaneState = {
   label: string
@@ -672,7 +684,7 @@ function FileDiffReview({
 }) {
   const [activeLine, setActiveLine] = useState<number | null>(null)
   const [fileComposerOpen, setFileComposerOpen] = useState(false)
-  const [expandedGaps, setExpandedGaps] = useState<Record<number, DiffLine[]>>({})
+  const [expandedGaps, setExpandedGaps] = useState<Record<number, ExpandedGap>>({})
   const [expandingGap, setExpandingGap] = useState<number | null>(null)
   const [gapErrors, setGapErrors] = useState<Record<number, string>>({})
   const activeComposerRef = useRef<HTMLDivElement>(null)
@@ -755,17 +767,29 @@ function FileDiffReview({
     return oldCount > 0 && oldCount === newCount ? oldCount : 0
   }
 
-  async function expandGap(index: number) {
+  async function expandGap(
+    index: number,
+    direction: ContextExpansionDirection,
+    target: ContextExpansionTarget,
+  ) {
     if (!expandContext || expandingGap !== null) return
     setExpandingGap(index)
     setGapErrors((current) => ({...current, [index]: ''}))
     try {
-      const result = await expandContext({
+      const loaded = expandedGaps[index]
+      const lines = loaded?.lines ?? (await expandContext({
         reframedCommitId: commitId,
         filePath: file.path,
         gapAfterLineIndex: index,
-      })
-      setExpandedGaps((current) => ({...current, [index]: result.lines}))
+      })).lines
+      const reveal = revealDiffContext(
+        lines,
+        loaded ?? {fromStart: 0, fromEnd: 0},
+        direction,
+        target,
+        {beforeContent: file.lines[index]?.content ?? ''},
+      )
+      setExpandedGaps((current) => ({...current, [index]: {lines, ...reveal}}))
     } catch (error) {
       setGapErrors((current) => ({
         ...current,
@@ -809,22 +833,70 @@ function FileDiffReview({
     const lineCount = omittedLineCount(index)
     if (lineCount === 0) return null
     const expanded = expandedGaps[index]
-    if (expanded) return expandedContextRows(expanded, index, split)
+    const revealedFromStart = expanded?.lines.slice(0, expanded.fromStart) ?? []
+    const revealedFromEnd = expanded?.fromEnd
+      ? expanded.lines.slice(expanded.lines.length - expanded.fromEnd)
+      : []
+    const hiddenLineCount = expanded
+      ? remainingHiddenContext(expanded.lines.length, expanded)
+      : lineCount
+    if (expanded && hiddenLineCount === 0) {
+      return expandedContextRows(expanded.lines, index, split)
+    }
     const error = gapErrors[index]
     return (
-      <div className={styles.diffGap} role="row">
-        {expandContext ? (
-          <button
-            aria-label={`Expand ${lineCount} hidden lines in ${file.path}`}
-            disabled={expandingGap !== null}
-            onClick={() => void expandGap(index)}
-            type="button"
-          >
-            {expandingGap === index ? 'Loading context…' : `↕ Expand ${lineCount} hidden lines`}
-          </button>
-        ) : <span>{lineCount} unchanged lines hidden</span>}
-        {error ? <small role="alert">{error}</small> : null}
-      </div>
+      <>
+        {revealedFromStart.length > 0
+          ? expandedContextRows(revealedFromStart, index, split)
+          : null}
+        <div className={styles.diffGap} role="row">
+          {expandContext ? (
+            <div className={styles.diffGapActions}>
+              <div className={styles.diffGapDirection}>
+                <button
+                  aria-label={`Expand 20 lines upward in ${file.path}`}
+                  disabled={expandingGap !== null}
+                  onClick={() => void expandGap(index, 'up', 'lines')}
+                  type="button"
+                >
+                  <ChevronUpIcon size={14} /> +20 lines
+                </button>
+                <button
+                  aria-label={`Expand upward to function start in ${file.path}`}
+                  disabled={expandingGap !== null}
+                  onClick={() => void expandGap(index, 'up', 'function')}
+                  type="button"
+                >
+                  <ChevronUpIcon size={14} /> To function start
+                </button>
+              </div>
+              <span>{expandingGap === index ? 'Loading context…' : `${hiddenLineCount} unchanged lines hidden`}</span>
+              <div className={styles.diffGapDirection}>
+                <button
+                  aria-label={`Expand 20 lines downward in ${file.path}`}
+                  disabled={expandingGap !== null}
+                  onClick={() => void expandGap(index, 'down', 'lines')}
+                  type="button"
+                >
+                  <ChevronDownIcon size={14} /> +20 lines
+                </button>
+                <button
+                  aria-label={`Expand downward to function end in ${file.path}`}
+                  disabled={expandingGap !== null}
+                  onClick={() => void expandGap(index, 'down', 'function')}
+                  type="button"
+                >
+                  <ChevronDownIcon size={14} /> To function end
+                </button>
+              </div>
+            </div>
+          ) : <span>{hiddenLineCount} unchanged lines hidden</span>}
+          {error ? <small role="alert">{error}</small> : null}
+        </div>
+        {revealedFromEnd.length > 0
+          ? expandedContextRows(revealedFromEnd, index, split)
+          : null}
+      </>
     )
   }
 

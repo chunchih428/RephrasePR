@@ -161,8 +161,11 @@ describe('ReviewWorkspace', () => {
       />,
     )
 
-    expect(html).toContain(`aria-label="Expand 15 hidden lines in ${baseCommit.files[0].path}"`)
-    expect(html).toContain('Expand 15 hidden lines')
+    expect(html).toContain(`aria-label="Expand 20 lines upward in ${baseCommit.files[0].path}"`)
+    expect(html).toContain(`aria-label="Expand upward to function start in ${baseCommit.files[0].path}"`)
+    expect(html).toContain(`aria-label="Expand 20 lines downward in ${baseCommit.files[0].path}"`)
+    expect(html).toContain(`aria-label="Expand downward to function end in ${baseCommit.files[0].path}"`)
+    expect(html).toContain('15 unchanged lines hidden')
   })
 
   it('keeps Approval separate from completion for a low-level Agent-routed unit', () => {
