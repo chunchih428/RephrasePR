@@ -1,5 +1,5 @@
 .page {
-  width: min(960px, calc(100% - 48px));
+  width: calc(100% - clamp(48px, 6vw, 144px));
   margin: 0 auto;
   padding: 36px 0 64px;
 }
@@ -73,7 +73,7 @@
 
 @media (max-width: 720px) {
   .page {
-    width: min(100% - 24px, 960px);
+    width: calc(100% - 24px);
   }
 
   .grid {

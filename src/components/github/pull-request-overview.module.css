@@ -10,34 +10,6 @@
   padding-top: 32px;
 }
 
-.breadcrumbs {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-  margin-bottom: 18px;
-  color: var(--fgColor-muted, #59636e);
-}
-
-.breadcrumbLink {
-  color: var(--fgColor-accent, #0969da);
-  text-decoration: none;
-  font-weight: 500;
-}
-
-.breadcrumbLink:hover {
-  text-decoration: underline;
-}
-
-.breadcrumbDivider {
-  color: var(--borderColor-muted, #d8dee4);
-}
-
-.breadcrumbCurrent {
-  color: var(--fgColor-default, #1f2328);
-  font-weight: 600;
-}
-
 .contextBar {
   position: relative;
   z-index: 10;

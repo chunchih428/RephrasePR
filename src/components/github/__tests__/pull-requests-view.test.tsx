@@ -10,10 +10,9 @@ describe('PullRequestsView component', () => {
       <PullRequestsView owner="octo-labs" repo="checkout-platform" />,
     )
 
-    // Header and title
+    // Page title; repository directory context belongs to the shared app header.
     expect(html).toContain('Pull requests')
-    expect(html).toContain('octo-labs')
-    expect(html).toContain('checkout-platform')
+    expect(html).not.toContain('Repository breadcrumb')
 
     // Table role and accessibility
     expect(html).toContain('role="table"')
@@ -66,8 +65,6 @@ describe('PullRequestsView component', () => {
     )
 
     expect(html).toContain('No pull requests found')
-    expect(html).toContain('octo-labs')
-    expect(html).toContain('payment-service')
     expect(html).toContain('Check for new pull requests')
     expect(html).toContain('Add PR')
     expect(html).not.toContain('state=connected')
@@ -90,15 +87,13 @@ describe('PullRequestsView component', () => {
     expect(html).not.toContain('#184')
   })
 
-  it('renders target mirror banner and real open QNN pull requests for onnxruntime-qnn', () => {
+  it('renders real open QNN pull requests without duplicating global directory context', () => {
     const html = renderToString(
       <PullRequestsView owner="onnxruntime" repo="onnxruntime-qnn" />,
     )
 
-    // Target Mirror banner
-    expect(html).toContain('Target Mirror')
-    expect(html).toContain('https://github.com/onnxruntime/onnxruntime-qnn')
-    expect(html).toContain('Up to date · Read-only')
+    expect(html).not.toContain('Target Mirror')
+    expect(html).not.toContain('Repository breadcrumb')
 
     // Genuine open QNN PR #42
     expect(html).toContain('#42')
@@ -122,9 +117,8 @@ describe('PullRequestsView component', () => {
     // Add PR button exists
     expect(html).toContain('Add PR')
 
-    // One-click clear mirrored PR buttons exist in banner and rows
-    expect(html).toContain('Clear mirrored PR #42')
-    expect(html).toContain('Clear mirrored PR')
+    // One-click clear controls remain on their corresponding rows.
+    expect(html).toContain('Clear PR')
 
     // No assigned to you card/badge
     expect(html).not.toContain('Assigned to you')

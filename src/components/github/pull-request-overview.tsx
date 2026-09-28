@@ -1,7 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import {useState} from 'react'
 
 import {
   pr184Overview,
@@ -15,7 +14,6 @@ import type {
 import {
   RateLimitedView,
 } from './connection-states'
-import {ConnectionStatusBanner} from './connection-status-banner'
 import {LostAccessView} from './lost-access-view'
 import {PullRequestWorkspaceHeader} from './pull-request-workspace-header'
 import {
@@ -51,7 +49,7 @@ export function PullRequestOverview({
   data = pr184Overview,
   selectedHeadSha,
 }: PullRequestOverviewProps) {
-  const [connectionState, setConnectionState] = useState<GitHubConnectionState>(initialState)
+  const connectionState = initialState
 
   // Use the appropriate fixture based on simulated state
   const activeData: PullRequestOverviewData =
@@ -65,10 +63,6 @@ export function PullRequestOverview({
   if (connectionState === 'access-denied' || activeData.accessState === 'lost') {
     return (
       <div className={`page-width review-workspace-width ${styles.page}`}>
-        <ConnectionStatusBanner
-          activeState={connectionState}
-          onStateChange={setConnectionState}
-        />
         <LostAccessView
           owner={owner}
           repo={repo}
@@ -84,10 +78,6 @@ export function PullRequestOverview({
   if (connectionState === 'rate-limited') {
     return (
       <div className={`page-width review-workspace-width ${styles.page}`}>
-        <ConnectionStatusBanner
-          activeState={connectionState}
-          onStateChange={setConnectionState}
-        />
         <RateLimitedView resetsInMinutes={18} />
       </div>
     )
@@ -106,23 +96,6 @@ export function PullRequestOverview({
 
   return (
     <div className={`page-width review-workspace-width ${styles.page}`}>
-      <ConnectionStatusBanner
-        activeState={connectionState}
-        onStateChange={setConnectionState}
-      />
-
-      <nav className={styles.breadcrumbs} aria-label="Breadcrumb navigation">
-        <Link href="/repositories" className={styles.breadcrumbLink}>
-          Repositories
-        </Link>
-        <span className={styles.breadcrumbDivider}>/</span>
-        <Link href={`/${owner}/${repo}/pulls`} className={styles.breadcrumbLink}>
-          {`${owner} / ${repo}`}
-        </Link>
-        <span className={styles.breadcrumbDivider}>/</span>
-        <span className={styles.breadcrumbCurrent}>{`#${number}`}</span>
-      </nav>
-
       <PullRequestWorkspaceHeader
         owner={owner}
         repo={repo}

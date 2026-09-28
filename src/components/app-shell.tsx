@@ -2,28 +2,44 @@
 
 import {
   BellIcon,
+  ChevronDownIcon,
   InboxIcon,
+  RepoIcon,
   SearchIcon,
 } from '@primer/octicons-react'
 import {Avatar, Button, IconButton, TextInput} from '@primer/react'
 import Link from 'next/link'
 import {usePathname, useRouter} from 'next/navigation'
-import {useState, type ReactNode} from 'react'
+import {useEffect, useRef, useState, type ReactNode} from 'react'
 
 import {StackIcon} from '@/components/github/ui'
 import {createSvgAvatar} from '@/fixtures/github/avatar'
-
-function parsePullRequestPath(pathname: string) {
-  const match = /^\/([^/]+)\/([^/]+)\/pulls\/(\d+)(?:\/|$)/.exec(pathname)
-  if (!match) return null
-  return {owner: match[1], repository: match[2], number: match[3]}
-}
+import {parseRepositoryPath} from '@/lib/repository-path'
 
 export function AppShell({children}: {children: ReactNode}) {
   const pathname = usePathname()
   const router = useRouter()
   const [jumpText, setJumpText] = useState('')
-  const pullRequest = parsePullRequestPath(pathname)
+  const [directoryOpen, setDirectoryOpen] = useState(false)
+  const directoryRef = useRef<HTMLDetailsElement>(null)
+  const repositoryContext = parseRepositoryPath(pathname)
+
+  useEffect(() => {
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (event.target instanceof Node && !directoryRef.current?.contains(event.target)) {
+        setDirectoryOpen(false)
+      }
+    }
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDirectoryOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOnOutsidePointer)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [])
 
   const handleJump = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
@@ -50,32 +66,51 @@ export function AppShell({children}: {children: ReactNode}) {
             </span>
             <span className="brand-name">Review Stack</span>
           </Link>
-          <Link
-            href="/repositories"
-            style={{
-              fontSize: '13px',
-              fontWeight: 500,
-              color: 'var(--fgColor-muted, #59636e)',
-              textDecoration: 'none',
-              marginLeft: '16px',
-            }}
-          >
-            Repositories
-          </Link>
-          {pullRequest ? (
-            <nav className="header-breadcrumb" aria-label="Repository breadcrumb">
-              <span>/</span>
-              <Link href="/repositories">{pullRequest.owner}</Link>
-              <span>/</span>
-              <Link href={`/${pullRequest.owner}/${pullRequest.repository}/pulls`}>
-                {pullRequest.repository}
-              </Link>
-              <span>/</span>
-              <Link href={`/${pullRequest.owner}/${pullRequest.repository}/pulls/${pullRequest.number}/overview`}>
-                #{pullRequest.number}
-              </Link>
-            </nav>
-          ) : null}
+          <nav className="header-breadcrumb" aria-label="Repository directory">
+            <Link href="/repositories">Repositories</Link>
+            {repositoryContext ? (
+              <>
+                <span>/</span>
+                <Link href="/repositories">{repositoryContext.owner}</Link>
+                <span>/</span>
+                <details ref={directoryRef} className="header-directory" open={directoryOpen}>
+                  <summary
+                    aria-label={`Switch repository. Current ${repositoryContext.owner}/${repositoryContext.repository}`}
+                    aria-expanded={directoryOpen}
+                    onClick={(event) => {
+                      event.preventDefault()
+                      setDirectoryOpen((open) => !open)
+                    }}
+                  >
+                    <span className="header-directory-name">{repositoryContext.repository}</span>
+                    <ChevronDownIcon size={14} />
+                  </summary>
+                  <div className="header-directory-menu">
+                    <span className="header-directory-label">Repository directory</span>
+                    <Link href="/repositories" onClick={() => setDirectoryOpen(false)}>
+                      <RepoIcon size={16} /> All repositories
+                    </Link>
+                    <Link
+                      href={`/${repositoryContext.owner}/${repositoryContext.repository}/pulls`}
+                      aria-current="page"
+                      onClick={() => setDirectoryOpen(false)}
+                    >
+                      <RepoIcon size={16} />
+                      {`${repositoryContext.owner}/${repositoryContext.repository}`}
+                    </Link>
+                  </div>
+                </details>
+                {repositoryContext.number ? (
+                  <>
+                    <span>/</span>
+                    <Link href={`/${repositoryContext.owner}/${repositoryContext.repository}/pulls/${repositoryContext.number}/overview`}>
+                      #{repositoryContext.number}
+                    </Link>
+                  </>
+                ) : null}
+              </>
+            ) : null}
+          </nav>
         </div>
 
         <div className="header-actions">

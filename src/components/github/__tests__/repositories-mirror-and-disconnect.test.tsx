@@ -233,7 +233,7 @@ describe('Repository Mirroring and Disconnection Test Suite', () => {
       expect(html).toContain('+ Mirror Target Repo')
     })
 
-    it('renders Disconnect mirror button in PullRequestsView when viewing a mirrored repo', () => {
+    it('keeps mirror controls on the repository directory instead of duplicating them in PullRequestsView', () => {
       const mirrorRepo: GitHubRepository = {
         id: 12345,
         owner: 'onnxruntime',
@@ -263,10 +263,10 @@ describe('Repository Mirroring and Disconnection Test Suite', () => {
         />,
       )
 
-      // Target mirror banner and disconnect button
-      expect(html).toContain('Target Mirror')
-      expect(html).toContain('Mirrored from:')
-      expect(html).toContain('Disconnect mirror')
+      expect(html).not.toContain('Target Mirror')
+      expect(html).not.toContain('Mirrored from:')
+      expect(html).not.toContain('Disconnect mirror')
+      expect(html).toContain('Clear mirrored PR')
     })
   })
 })

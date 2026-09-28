@@ -1,7 +1,13 @@
 .page {
-  width: min(100% - 32px, 920px);
+  width: calc(100% - clamp(48px, 6vw, 144px));
   margin: 0 auto;
   padding: 64px 0;
+}
+
+@media (max-width: 760px) {
+  .page {
+    width: calc(100% - 24px);
+  }
 }
 
 .card {

@@ -56,6 +56,9 @@ describe('PullRequestOverview component', () => {
     // Compact context bar
     expect(html).toContain('Extract payment authorization from checkout orchestration')
     expect(html).toContain('#184')
+    expect(html).not.toContain('Breadcrumb navigation')
+    expect(html).not.toContain('Fixture mode')
+    expect(html).not.toContain('Simulate states')
     expect(html).not.toContain('wants to merge into')
     expect(html).not.toMatch(/data-label[^>]*>Open<\/span>/)
     expect(html).not.toMatch(/data-label[^>]*>Current<\/span>/)

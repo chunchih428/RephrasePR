@@ -34,12 +34,10 @@ import {
   GitPullRequestIcon,
   Heading,
   Label,
-  MirrorIcon,
   SearchIcon,
   Text,
   TextInput,
 } from './ui'
-import {DisconnectModal} from './disconnect-modal'
 import styles from './pull-requests-view.module.css'
 
 function subscribeStorage(callback: () => void) {
@@ -97,7 +95,6 @@ export function PullRequestsView({
   const [connectionState, setConnectionState] = useState<GitHubConnectionState>(initialState)
   const [searchQuery, setSearchQuery] = useState('')
   const [stateFilter, setStateFilter] = useState<'all' | 'open' | 'closed'>('all')
-  const [isDisconnectModalOpen, setIsDisconnectModalOpen] = useState(false)
   const [isAddPrModalOpen, setIsAddPrModalOpen] = useState(false)
   const [isChecking, setIsChecking] = useState(false)
   const [checkMessage, setCheckMessage] = useState<{tone: 'success' | 'danger'; text: string} | null>(null)
@@ -166,47 +163,6 @@ export function PullRequestsView({
   }, [refreshDbPrs])
 
   const repositoryFullName = `${owner}/${repo}`
-
-  const handleConfirmDisconnect = () => {
-    try {
-      if (typeof window !== 'undefined' && window.sessionStorage) {
-        // 1. Remove from custom-repositories
-        const currentCustomJson = window.sessionStorage.getItem('review-stack:custom-repositories')
-        const currentCustom = currentCustomJson ? JSON.parse(currentCustomJson) : []
-        if (Array.isArray(currentCustom)) {
-          const updated = currentCustom.filter((r: GitHubRepository) => r.fullName.toLowerCase() !== repositoryFullName.toLowerCase())
-          window.sessionStorage.setItem('review-stack:custom-repositories', JSON.stringify(updated))
-        }
-
-        // 2. Remove from custom-pull-requests
-        const currentPrsJson = window.sessionStorage.getItem('review-stack:custom-pull-requests')
-        if (currentPrsJson) {
-          const currentPrs = JSON.parse(currentPrsJson)
-          delete currentPrs[repositoryFullName]
-          window.sessionStorage.setItem('review-stack:custom-pull-requests', JSON.stringify(currentPrs))
-        }
-
-        // 3. Mark in disconnected fixtures
-        const currentDisconnectedJson = window.sessionStorage.getItem('review-stack:disconnected-fixtures')
-        const currentDisconnected = currentDisconnectedJson ? JSON.parse(currentDisconnectedJson) : []
-        if (Array.isArray(currentDisconnected) && !currentDisconnected.some((s: string) => s.toLowerCase() === repositoryFullName.toLowerCase())) {
-          window.sessionStorage.setItem(
-            'review-stack:disconnected-fixtures',
-            JSON.stringify([...currentDisconnected, repositoryFullName]),
-          )
-        }
-
-        window.dispatchEvent(new Event('review-stack:storage-change'))
-      }
-    } catch {
-      // Ignore storage errors
-    }
-
-    if (typeof window !== 'undefined') {
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.href = '/repositories'
-    }
-  }
 
   const customPrsJson = useSyncExternalStore(
     subscribeStorage,
@@ -505,55 +461,6 @@ export function PullRequestsView({
         />
       ) : (
         <>
-          <nav className={styles.breadcrumbs} aria-label="Repository breadcrumb">
-            <Link href="/repositories" className={styles.breadcrumbLink}>Repositories</Link>
-            <span className={styles.breadcrumbDivider}>/</span>
-            <Link href="/repositories" className={styles.breadcrumbLink}>{owner}</Link>
-            <span className={styles.breadcrumbDivider}>/</span>
-            <span className={styles.breadcrumbCurrent}>{repo}</span>
-          </nav>
-
-          {(repoMeta?.isMirror || repoMeta?.dataSource === 'local-fixture') && (
-            <div className={styles.targetMirrorBanner}>
-              <div className={styles.mirrorHeaderLine}>
-                <Label variant="accent">
-                  <MirrorIcon size={12} /> Target Mirror
-                </Label>
-                <span className={styles.mirrorTargetUrlText}>
-                  Mirrored from: <strong>{repoMeta.mirrorTargetUrl || repoMeta.fixtureSourceUrl}</strong>
-                </span>
-                <span className={styles.mirrorStatusPill}>
-                  <CheckCircleFillIcon size={12} /> Up to date · Read-only
-                </span>
-                <div style={{marginLeft: 'auto', display: 'flex', gap: '8px', alignItems: 'center'}}>
-                  {repoMeta.referencedPrNumber && !clearedPrNumbers.includes(repoMeta.referencedPrNumber) && (
-                    <Button
-                      size="small"
-                      variant="invisible"
-                      className={styles.clearMirroredPrHeaderButton}
-                      disabled={clearingPrNumber !== null}
-                      onClick={() => handleClearPr(repoMeta.referencedPrNumber!)}
-                    >
-                      {clearingPrNumber === repoMeta.referencedPrNumber
-                        ? `Clearing PR #${repoMeta.referencedPrNumber}…`
-                        : `Clear mirrored PR #${repoMeta.referencedPrNumber}`}
-                    </Button>
-                  )}
-                  <Button
-                    size="small"
-                    variant="danger"
-                    onClick={() => setIsDisconnectModalOpen(true)}
-                  >
-                    Disconnect mirror
-                  </Button>
-                </div>
-              </div>
-              <p className={styles.mirrorDescriptionText}>
-                This repository is a local mirror for Qualcomm Neural Processing SDK (QNN) Execution Provider. Review rounds, stacks, and directions are tracked with full SHA identity and zero external network access.
-              </p>
-            </div>
-          )}
-
           <section className={styles.headerRow}>
             <div>
               <div className={styles.titleLine}>
@@ -718,12 +625,6 @@ export function PullRequestsView({
         </>
       )}
 
-      <DisconnectModal
-        isOpen={isDisconnectModalOpen}
-        repoFullName={repositoryFullName}
-        onClose={() => setIsDisconnectModalOpen(false)}
-        onConfirm={handleConfirmDisconnect}
-      />
 
       <AddPrModal
         owner={owner}
