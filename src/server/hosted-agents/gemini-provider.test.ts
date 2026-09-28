@@ -134,6 +134,7 @@ describe('Gemini hosted stack provider', () => {
     expect(body.input).toContain('Authoritative change-segment catalog')
     expect(body.input).toContain('Guide depth must be proportional to the implementation')
     expect(body.input).toContain('every named function, method, class, type, configuration target')
+    expect(body.input).toContain('min(6000, 240 + 6 * changed lines + 120 * assigned segments)')
     expect(body.input).toContain('"Core patch file"')
   })
 
@@ -238,19 +239,54 @@ describe('Gemini hosted stack provider', () => {
       reviewFocus: ['Check the fallback value.'],
     }
 
+    const fetchImpl = vi.fn().mockImplementation(() => Promise.resolve(interaction(badPlan)))
     await expect(generateGeminiStackPlan({
       configuration: {provider: 'gemini', model: 'gemini-3.8-flash', apiKey: 'secret-key', maxDiffBytes: 1_000_000},
       task,
       changedFiles: ['src/runtime.cc', 'test/runtime_test.cc'],
       segments: sourceSegments,
       unifiedDiff: 'diff --git',
-      fetchImpl: vi.fn().mockResolvedValue(interaction(badPlan)),
+      fetchImpl,
     })).rejects.toMatchObject({
       diagnostic: {
         code: 'PROVIDER_OUTPUT_INVALID',
         message: expect.stringContaining('underspecified file guide for src/runtime.cc'),
       },
     })
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+  })
+
+  it('repairs an underspecified guide once while preserving the validated plan contract', async () => {
+    const underspecifiedPlan = structuredClone(validPlan)
+    underspecifiedPlan.commits[0].fileGuides[0] = {
+      path: 'src/runtime.cc',
+      summary: 'Changes runtime fallback selection.',
+      implementationDetails: [{
+        subject: 'ApplyRuntimeConfig',
+        explanation: 'Selects a fallback.',
+      }],
+      reviewFocus: ['Check the fallback value.'],
+    }
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(interaction(underspecifiedPlan))
+      .mockResolvedValueOnce(interaction(validPlan))
+
+    const result = await generateGeminiStackPlan({
+      configuration: {provider: 'gemini', model: 'gemini-3.8-flash', apiKey: 'secret-key', maxDiffBytes: 1_000_000},
+      task,
+      changedFiles: ['src/runtime.cc', 'test/runtime_test.cc'],
+      segments: sourceSegments,
+      unifiedDiff: 'diff --git',
+      fetchImpl,
+    })
+
+    expect(result.commits).toHaveLength(2)
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    const repairBody = JSON.parse(fetchImpl.mock.calls[1][1].body)
+    expect(repairBody.input).toContain('failed independent guide-depth validation')
+    expect(repairBody.input).toContain('underspecified file guide for src/runtime.cc')
+    expect(repairBody.input).toContain('Keep the previous commit IDs, segment assignments, dependency graph')
+    expect(repairBody.input).toContain('BEGIN UNTRUSTED PREVIOUS MODEL DRAFT')
   })
 
   it('rejects a plan that invents or omits change segments', async () => {

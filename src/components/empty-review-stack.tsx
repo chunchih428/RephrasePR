@@ -1,16 +1,10 @@
 'use client'
 
-import {
-  CopilotIcon,
-  FileZipIcon,
-  LockIcon,
-  ShieldCheckIcon,
-} from '@primer/octicons-react'
+import {CopilotIcon, FileZipIcon} from '@primer/octicons-react'
 import {Button, Heading, Label, Text} from '@primer/react'
 import {useRouter} from 'next/navigation'
-import {useEffect, useState} from 'react'
+import {useEffect} from 'react'
 
-import {BundleUploadModal} from './bundle-upload-modal'
 import styles from './empty-review-stack.module.css'
 
 interface EmptyReviewStackProps {
@@ -26,16 +20,10 @@ interface EmptyReviewStackProps {
 }
 
 export function EmptyReviewStack({
-  owner,
-  repository,
-  pullRequestNumber,
   reviewRoundId,
-  baseSha,
-  headSha,
   hostedAgent,
 }: EmptyReviewStackProps) {
   const router = useRouter()
-  const [uploadOpen, setUploadOpen] = useState(false)
   const generationHref = `/tasks/start?reviewRoundId=${encodeURIComponent(reviewRoundId)}`
 
   useEffect(() => {
@@ -52,88 +40,32 @@ export function EmptyReviewStack({
             Prepare a Review Stack for this Head SHA
           </Heading>
           <Text className={styles.description}>
-            Upload a verified agent result or create an exact-SHA generation task. Nothing is written to the GitHub pull request.
+            Generate an exact-SHA Review Stack in the background. Nothing is written to the GitHub pull request.
           </Text>
         </div>
       </section>
 
-      <section className={styles.binding} aria-labelledby="binding-title">
-        <div className={styles.sectionHeading}>
-          <LockIcon size={16} />
-          <Heading as="h2" id="binding-title">Immutable target</Heading>
+      <section className={styles.actionCard} aria-labelledby="generate-stack-title">
+        <div className={styles.actionIcon}><CopilotIcon size={22} /></div>
+        <div className={styles.actionContent}>
+          <Heading as="h2" id="generate-stack-title">Generate automatically with Gemini</Heading>
+          <p>
+            Run a SHA-bound task in an isolated background worker. Gemini plans the semantic Rephrased Commits and their implementation guides, while deterministic validation verifies every patch and the final Git tree.
+          </p>
+          <p className={styles.providerStatus}>
+            {hostedAgent.available
+              ? `Ready · ${hostedAgent.model} · server-only credential`
+              : hostedAgent.message}
+          </p>
         </div>
-        <dl>
-          <div><dt>Repository</dt><dd>{owner}/{repository}</dd></div>
-          <div><dt>Pull request</dt><dd>#{pullRequestNumber}</dd></div>
-          <div><dt>Base SHA</dt><dd><code title={baseSha}>{baseSha}</code></dd></div>
-          <div><dt>Head SHA</dt><dd><code title={headSha}>{headSha}</code></dd></div>
-        </dl>
+        <Button
+          variant="primary"
+          disabled={!hostedAgent.available}
+          onClick={() => router.push(generationHref)}
+        >
+          Generate in background
+        </Button>
       </section>
-
-      <div className={styles.actionsGrid}>
-        <section className={styles.actionCard} aria-labelledby="upload-stack-title">
-          <div className={styles.actionIcon}><FileZipIcon size={22} /></div>
-          <div className={styles.actionContent}>
-            <Heading as="h2" id="upload-stack-title">Upload Rephrased Commits</Heading>
-            <p>
-              Upload one <code>.reviewstack</code> ZIP. The server quarantines it, validates the schema and checksums, applies every patch in order, and requires the final tree to equal this Head SHA.
-            </p>
-          </div>
-          <Button variant="primary" onClick={() => setUploadOpen(true)}>Upload .reviewstack</Button>
-        </section>
-
-        <section className={styles.actionCard} aria-labelledby="generate-stack-title">
-          <div className={styles.actionIcon}><CopilotIcon size={22} /></div>
-          <div className={styles.actionContent}>
-            <Heading as="h2" id="generate-stack-title">Generate automatically with Gemini</Heading>
-            <p>
-              Run a SHA-bound task in an isolated background worker. The public PR diff is sent to Gemini for semantic planning; deterministic patches still pass the same independent validation as an upload.
-            </p>
-            <p className={styles.providerStatus}>
-              {hostedAgent.available
-                ? `Ready · ${hostedAgent.model} · server-only credential`
-                : hostedAgent.message}
-            </p>
-          </div>
-          <Button
-            disabled={!hostedAgent.available}
-            onClick={() => router.push(generationHref)}
-          >
-            Generate in background
-          </Button>
-        </section>
-      </div>
-
-      <section className={styles.formatCard} aria-labelledby="format-title">
-        <div className={styles.sectionHeading}>
-          <ShieldCheckIcon size={16} />
-          <Heading as="h2" id="format-title">Required .reviewstack format</Heading>
-        </div>
-        <div className={styles.formatGrid}>
-          <pre aria-label="Required archive members">{`result.reviewstack
-├── manifest.json
-├── agent-result.json
-└── commits/
-    ├── 001.patch
-    ├── 002.patch
-    └── ...`}</pre>
-          <ul>
-            <li>ZIP archive with a <code>.reviewstack</code> filename; maximum compressed size 10 MiB.</li>
-            <li>Protocol version <code>1.0</code>; only declared members are accepted.</li>
-            <li>Patch names are contiguous from <code>commits/001.patch</code>.</li>
-            <li>Manifest repository, PR, Base SHA, and Head SHA must exactly match the target above.</li>
-            <li>Every member needs a SHA-256 checksum; unsafe paths, links, executable files, and nested archives are rejected.</li>
-            <li>The complete patch sequence must reconstruct the original Head tree before it can be previewed or activated.</li>
-          </ul>
-        </div>
-      </section>
-
-      <BundleUploadModal
-        isOpen={uploadOpen}
-        onClose={() => setUploadOpen(false)}
-        showExampleBundle={false}
-        uploadEndpoint={`/api/fixture/rounds/${encodeURIComponent(reviewRoundId)}/review-stacks`}
-      />
     </main>
   )
 }

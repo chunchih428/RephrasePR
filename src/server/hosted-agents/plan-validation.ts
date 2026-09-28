@@ -154,10 +154,12 @@ export function validateHostedStackPlan(
         0,
       )
       const requiredLength = minimumFileGuideLength(changedLines, fileSegments.length)
-      if (fileGuideInformationLength(guide) < requiredLength) {
+      const informationLength = fileGuideInformationLength(guide)
+      if (informationLength < requiredLength) {
         throwInvalid(
           `Gemini returned an underspecified file guide for ${guide.path}; ` +
-          `the explanation must reflect the size and complexity of its assigned change segments.`,
+          `it contains ${informationLength} explanatory characters but requires at least ` +
+          `${requiredLength} for its assigned change segments.`,
         )
       }
     }
