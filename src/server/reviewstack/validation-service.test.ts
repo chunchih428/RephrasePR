@@ -6,11 +6,13 @@ import {afterEach, describe, expect, it, vi} from 'vitest'
 
 import {
   activateVerifiedAttempt,
+  clearValidationAttemptsForPullRequest,
   createValidationAttempt,
   findLatestVerifiedAttemptForTarget,
   readValidationAttempt,
   readVerifiedOriginalDiff,
   readVerifiedWorkspace,
+  restoreClearedValidationAttempts,
 } from './attempt-store'
 import {runValidationAttempt} from './validation-service'
 
@@ -92,5 +94,35 @@ describe('local validation attempt lifecycle', () => {
 
     expect((await findLatestVerifiedAttemptForTarget(target))?.id).toBe(attempt.id)
     expect(await findLatestVerifiedAttemptForTarget({...target, pullRequestNumber: 185})).toBeNull()
+  })
+
+  it('makes every attempt for a cleared PR undiscoverable without deleting its evidence', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'reviewstack-attempt-test-'))
+    temporaryRoots.push(root)
+    vi.stubEnv('REVIEW_STACK_DATA_ROOT', root)
+    const body = await readFile(path.resolve('fixtures', 'valid.reviewstack'))
+    const target = {
+      repository: 'octo-labs/checkout-platform',
+      pullRequestNumber: 184,
+      baseSha: '18f1c0409afbe60d70c1122aa076fa71805bd02a',
+      originalHeadSha: '73a4f27e591b702f6502e1868f09c52215e89c85',
+    }
+    const {attempt} = await createValidationAttempt(body, 'fixture.reviewstack', {target})
+    await runValidationAttempt(attempt.id)
+
+    const snapshots = await clearValidationAttemptsForPullRequest({
+      repository: target.repository,
+      pullRequestNumber: target.pullRequestNumber,
+    })
+
+    expect(snapshots).toHaveLength(1)
+    expect((await readValidationAttempt(attempt.id))?.state).toBe('invalid')
+    expect(await findLatestVerifiedAttemptForTarget(target)).toBeNull()
+    expect(await readVerifiedWorkspace(attempt.id)).toBeNull()
+    expect(await readFile(path.join(root, 'reviewstack', 'attempts', attempt.id, 'bundle.reviewstack')))
+      .toEqual(body)
+
+    await restoreClearedValidationAttempts(snapshots)
+    expect((await findLatestVerifiedAttemptForTarget(target))?.id).toBe(attempt.id)
   })
 })

@@ -10,7 +10,7 @@ import {fixtureBinding, validateGitSequence} from './git-validator'
 
 export async function runValidationAttempt(attemptId: string) {
   const existing = await readValidationAttempt(attemptId)
-  if (!existing || existing.state === 'verified' || existing.state === 'invalid') return
+  if (!existing || !['quarantined', 'validating'].includes(existing.state)) return
 
   await updateValidationAttempt(attemptId, {state: 'validating', diagnostic: undefined})
   try {
@@ -34,6 +34,8 @@ export async function runValidationAttempt(attemptId: string) {
       },
     })
     const result = await validateGitSequence(bundle, attemptId)
+    const latest = await readValidationAttempt(attemptId)
+    if (!latest || latest.state !== 'validating') return
     await publishVerifiedAttempt(
       attemptId,
       result.workspace,
@@ -42,6 +44,7 @@ export async function runValidationAttempt(attemptId: string) {
       bundle.result,
     )
   } catch (error) {
+    if ((await readValidationAttempt(attemptId))?.state === 'invalid') return
     await updateValidationAttempt(attemptId, {state: 'invalid', diagnostic: toSafeDiagnostic(error)})
   }
 }

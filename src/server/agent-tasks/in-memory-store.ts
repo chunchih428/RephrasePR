@@ -153,6 +153,38 @@ export class InMemoryAgentTaskStore {
     return [...this.tasks.values()]
   }
 
+  revokePullRequestTasks(target: {
+    repository: {owner: string; name: string}
+    pullRequestNumber: number
+  }) {
+    const snapshots: Array<{taskId: string; state: AgentTaskRecord['state']}> = []
+    for (const task of this.tasks.values()) {
+      if (
+        task.envelope.repository.owner.toLowerCase() !== target.repository.owner.toLowerCase() ||
+        task.envelope.repository.name.toLowerCase() !== target.repository.name.toLowerCase() ||
+        task.envelope.pullRequestNumber !== target.pullRequestNumber
+      ) continue
+      snapshots.push({taskId: task.envelope.taskId, state: task.state})
+      task.state = 'revoked'
+    }
+    return snapshots
+  }
+
+  restoreRevokedTasks(snapshots: readonly {taskId: string; state: AgentTaskRecord['state']}[]) {
+    for (const snapshot of snapshots) {
+      const task = this.tasks.get(snapshot.taskId)
+      if (task?.state === 'revoked') task.state = snapshot.state
+    }
+  }
+
+  clearReviewRounds(reviewRoundIds: readonly string[]) {
+    const ids = new Set(reviewRoundIds)
+    for (const roundId of ids) this.activeStacks.delete(roundId)
+    for (const [revisionId, revision] of this.revisions) {
+      if (ids.has(revision.reviewRoundId)) this.revisions.delete(revisionId)
+    }
+  }
+
   verifyTaskToken(taskId: string, token: string) {
     const task = this.getTask(taskId)
     if (!task || !secureEqual(task.tokenDigest, hash(token))) {

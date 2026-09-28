@@ -101,6 +101,7 @@ export function PullRequestsView({
   const [isAddPrModalOpen, setIsAddPrModalOpen] = useState(false)
   const [isChecking, setIsChecking] = useState(false)
   const [checkMessage, setCheckMessage] = useState<{tone: 'success' | 'danger'; text: string} | null>(null)
+  const [clearingPrNumber, setClearingPrNumber] = useState<number | null>(null)
   const [discoveredPrs, setDiscoveredPrs] = useState<GitHubPullRequestSummary[]>([])
   const [livePullRequests, setLivePullRequests] = useState<GitHubPullRequestSummary[] | null>(pullRequests ?? null)
 
@@ -222,40 +223,42 @@ export function PullRequestsView({
     }
   }, [clearedPrsJson, repositoryFullName])
 
-  const handleClearPr = (prNumber: number) => {
-    // 1. Delete from PostgreSQL database
+  const handleClearPr = async (prNumber: number) => {
+    if (clearingPrNumber !== null) return
+    setClearingPrNumber(prNumber)
+    setCheckMessage(null)
     try {
-      fetch('/api/db/pull-requests', {
+      const response = await fetch('/api/db/pull-requests', {
         method: 'DELETE',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({owner, repo, prNumber}),
-      }).catch(() => {})
-    } catch {
-      // Ignore network errors
-    }
+      })
+      const payload = await response.json().catch(() => null) as {
+        error?: {message?: string}
+      } | null
+      if (!response.ok) {
+        throw new Error(payload?.error?.message ?? 'The pull request could not be cleared.')
+      }
 
-    // 2. Broadcast to other tabs
-    try {
-      const ch = new BroadcastChannel('review-stack:db-sync')
-      ch.postMessage({type: 'pr-sync'})
-      ch.close()
-    } catch {
-      // Ignore
-    }
+      try {
+        const channel = new BroadcastChannel('review-stack:db-sync')
+        channel.postMessage({type: 'pr-sync'})
+        channel.close()
+      } catch {
+        // BroadcastChannel is an enhancement; the polling fallback remains active.
+      }
 
-    // 3. Immediately update local state
-    setLivePullRequests((prev) => (prev ? prev.filter((p) => p.number !== prNumber) : null))
+      setLivePullRequests((current) =>
+        current ? current.filter((pullRequest) => pullRequest.number !== prNumber) : null,
+      )
 
-    try {
       if (typeof window !== 'undefined' && window.sessionStorage) {
-        // 1. Add to cleared-pull-requests
         const storedCleared = window.sessionStorage.getItem('review-stack:cleared-pull-requests')
         const clearedMap = storedCleared ? JSON.parse(storedCleared) : {}
         const currentCleared = clearedMap[repositoryFullName] ?? []
         clearedMap[repositoryFullName] = Array.from(new Set([...currentCleared, prNumber]))
         window.sessionStorage.setItem('review-stack:cleared-pull-requests', JSON.stringify(clearedMap))
 
-        // 2. Also remove from custom-pull-requests if present
         const currentCustomJson = window.sessionStorage.getItem('review-stack:custom-pull-requests')
         if (currentCustomJson) {
           const prsMap = JSON.parse(currentCustomJson)
@@ -266,8 +269,14 @@ export function PullRequestsView({
 
         window.dispatchEvent(new Event('review-stack:storage-change'))
       }
-    } catch {
-      // Ignore storage errors
+      setCheckMessage({tone: 'success', text: `Pull request #${prNumber} was cleared.`})
+    } catch (error) {
+      setCheckMessage({
+        tone: 'danger',
+        text: error instanceof Error ? error.message : 'The pull request could not be cleared.',
+      })
+    } finally {
+      setClearingPrNumber(null)
     }
   }
 
@@ -512,9 +521,12 @@ export function PullRequestsView({
                       size="small"
                       variant="invisible"
                       className={styles.clearMirroredPrHeaderButton}
+                      disabled={clearingPrNumber !== null}
                       onClick={() => handleClearPr(repoMeta.referencedPrNumber!)}
                     >
-                      {`Clear mirrored PR #${repoMeta.referencedPrNumber}`}
+                      {clearingPrNumber === repoMeta.referencedPrNumber
+                        ? `Clearing PR #${repoMeta.referencedPrNumber}…`
+                        : `Clear mirrored PR #${repoMeta.referencedPrNumber}`}
                     </Button>
                   )}
                   <Button
@@ -673,10 +685,13 @@ export function PullRequestsView({
                       size="small"
                       variant="invisible"
                       className={styles.clearPrButton}
+                      disabled={clearingPrNumber !== null}
                       onClick={() => handleClearPr(pr.number)}
                       aria-label={`Clear pull request #${pr.number}`}
                     >
-                      {repoMeta?.isMirror ? 'Clear mirrored PR' : 'Clear PR'}
+                      {clearingPrNumber === pr.number
+                        ? 'Clearing…'
+                        : repoMeta?.isMirror ? 'Clear mirrored PR' : 'Clear PR'}
                     </Button>
                   </div>
                 </div>

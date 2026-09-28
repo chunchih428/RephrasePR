@@ -5,6 +5,19 @@ import {
   deletePullRequestInDb,
 } from '@/server/db/pull-requests'
 import type {GitHubPullRequestSummary} from '@/fixtures/github/types'
+import {
+  agentJson,
+  agentProblem,
+  requireJson,
+  requireSameOrigin,
+} from '@/server/agent-tasks/http'
+import {AgentTaskError} from '@/server/agent-tasks/errors'
+import {getFixtureAgentTaskRuntime} from '@/server/agent-tasks/fixture-runtime'
+import type {AgentTaskRecord} from '@/server/agent-tasks/types'
+import {
+  clearValidationAttemptsForPullRequest,
+  restoreClearedValidationAttempts,
+} from '@/server/reviewstack/attempt-store'
 
 export const dynamic = 'force-dynamic'
 
@@ -46,21 +59,54 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  let clearedAttempts: Awaited<ReturnType<typeof clearValidationAttemptsForPullRequest>> = []
+  let revokedTasks: Array<{taskId: string; state: AgentTaskRecord['state']}> = []
+  const agentRuntime = getFixtureAgentTaskRuntime()
   try {
-    const body = await request.json()
+    requireSameOrigin(request)
+    requireJson(request)
+    const body = await request.json() as Record<string, unknown>
     const {owner, repo, prNumber} = body as {
       owner: string
       repo: string
       prNumber: number
     }
 
-    if (!owner || !repo || !prNumber) {
-      return NextResponse.json({error: 'Missing parameters'}, {status: 400})
+    if (
+      Object.keys(body).sort().join(',') !== 'owner,prNumber,repo' ||
+      typeof owner !== 'string' || !/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(owner) ||
+      typeof repo !== 'string' || !/^(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/.test(repo) ||
+      typeof prNumber !== 'number' || !Number.isSafeInteger(prNumber) || prNumber < 1
+    ) {
+      throw new AgentTaskError('INVALID_REQUEST', 'The pull request clear request is invalid.')
     }
 
-    await deletePullRequestInDb(owner, repo, prNumber)
-    return NextResponse.json({success: true, prNumber})
+    revokedTasks = agentRuntime?.store.revokePullRequestTasks({
+      repository: {owner, name: repo},
+      pullRequestNumber: prNumber,
+    }) ?? []
+    clearedAttempts = await clearValidationAttemptsForPullRequest({
+      repository: `${owner}/${repo}`,
+      pullRequestNumber: prNumber,
+    })
+    const result = await deletePullRequestInDb(owner, repo, prNumber)
+    agentRuntime?.store.clearReviewRounds(result.clearedReviewRoundIds)
+    return agentJson({
+      success: true,
+      prNumber,
+      deletedMirror: result.deleted,
+      clearedStackRevisions: result.clearedStackRevisions,
+      clearedValidationAttempts: clearedAttempts.length,
+    })
   } catch (error) {
-    return NextResponse.json({error: String(error)}, {status: 500})
+    if (clearedAttempts.length > 0) {
+      try {
+        await restoreClearedValidationAttempts(clearedAttempts)
+      } catch {
+        // The original safe error remains authoritative; a retry re-runs the idempotent clear.
+      }
+    }
+    if (revokedTasks.length > 0) agentRuntime?.store.restoreRevokedTasks(revokedTasks)
+    return agentProblem(error)
   }
 }

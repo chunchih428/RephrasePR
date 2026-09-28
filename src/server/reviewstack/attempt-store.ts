@@ -106,6 +106,55 @@ export async function readValidationAttempt(attemptId: string): Promise<Validati
   }
 }
 
+export interface ClearedValidationAttemptSnapshot {
+  readonly attempt: ValidationAttempt
+}
+
+export async function clearValidationAttemptsForPullRequest(target: {
+  repository: string
+  pullRequestNumber: number
+}) {
+  let entries
+  try {
+    entries = await readdir(attemptsRoot(), {withFileTypes: true})
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    throw error
+  }
+
+  const snapshots: ClearedValidationAttemptSnapshot[] = []
+  try {
+    for (const entry of entries) {
+      if (!entry.isDirectory() || !/^[a-f0-9]{32}$/.test(entry.name)) continue
+      const attempt = await readValidationAttempt(entry.name)
+      if (
+        !attempt?.target ||
+        attempt.state === 'invalid' ||
+        attempt.target.repository.toLowerCase() !== target.repository.toLowerCase() ||
+        attempt.target.pullRequestNumber !== target.pullRequestNumber
+      ) continue
+      snapshots.push({attempt})
+      await updateValidationAttempt(attempt.id, {
+        state: 'invalid',
+        activatedAt: undefined,
+        diagnostic: undefined,
+      })
+    }
+    return snapshots
+  } catch (error) {
+    await restoreClearedValidationAttempts(snapshots)
+    throw error
+  }
+}
+
+export async function restoreClearedValidationAttempts(
+  snapshots: readonly ClearedValidationAttemptSnapshot[],
+) {
+  for (const {attempt} of snapshots) {
+    await writeJsonAtomic(path.join(attemptDirectory(attempt.id), 'attempt.json'), attempt)
+  }
+}
+
 export async function updateValidationAttempt(
   attemptId: string,
   update: Partial<Omit<ValidationAttempt, 'id' | 'createdAt' | 'bundleSha256' | 'byteLength'>>,
