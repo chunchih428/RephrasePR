@@ -29,6 +29,7 @@ export async function runHostedGeneration(taskId: string) {
       configuration,
       task: job.task,
       changedFiles: source.changedFiles,
+      segments: source.segments,
       unifiedDiff: source.unifiedDiff,
     })
     await updateHostedGenerationJob(taskId, 'packaging')

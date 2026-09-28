@@ -34,6 +34,14 @@ export interface HostedGenerationJob {
   diagnostic?: HostedGenerationDiagnostic
 }
 
+export interface HostedSourceSegment {
+  readonly id: string
+  readonly path: string
+  readonly location: string
+  readonly additions: number
+  readonly deletions: number
+}
+
 export interface HostedStackPlanCommit {
   readonly id: string
   readonly title: string
@@ -60,6 +68,7 @@ export interface HostedStackPlanCommit {
   }[]
   readonly confidence: number
   readonly assumptions: readonly string[]
+  readonly segments: readonly string[]
   readonly files: readonly string[]
 }
 

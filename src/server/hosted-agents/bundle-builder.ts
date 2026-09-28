@@ -32,7 +32,7 @@ export async function buildHostedReviewStackBundle(input: {
 }) {
   const patches = input.plan.commits.map((commit, index) => {
     const path = `commits/${String(index + 1).padStart(3, '0')}.patch`
-    const body = input.source.createPatch(commit.files)
+    const body = input.source.createPatch(commit.segments)
     if (body.byteLength === 0 || body.byteLength > REVIEWSTACK_LIMITS.memberBytes) {
       throw new HostedGenerationError({
         code: 'BUNDLE_BUILD_FAILED',

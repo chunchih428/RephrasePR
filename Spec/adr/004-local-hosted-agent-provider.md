@@ -1,6 +1,6 @@
 # ADR-004: Local Hosted Agent Provider
 
-**Status:** Accepted for local development only
+**Status:** Superseded in part by ADR-005; remaining decisions accepted for local development only
 
 ## Context
 
@@ -15,7 +15,7 @@ This introduces a new source-egress and credential boundary. It must not silentl
 - Keep provider credentials out of task bundles, browser props, URLs, logs, diagnostics, and persisted job documents.
 - Send only the exact public PR Base-to-Head diff and safe task metadata to Gemini.
 - Treat repository content and Gemini output as untrusted data.
-- Gemini produces a structured semantic file-partition plan; an isolated local worker deterministically creates patches. Gemini receives no shell, GitHub write, filesystem, or network tool.
+- Gemini produces a structured semantic partition plan; ADR-005 replaces the original file-only partition with verified change segments. An isolated local worker deterministically creates patches. Gemini receives no shell, GitHub write, filesystem, or network tool.
 - Every result enters the same quarantine, bundle-contract, patch-application, and final-tree verification path as an external upload.
 - Hosted generation creates a verified Draft Stack Revision only. It cannot activate a Stack or mutate GitHub.
 - Preserve the external task/download/upload path as the vendor-neutral and private-source fallback.
@@ -23,7 +23,7 @@ This introduces a new source-egress and credential boundary. It must not silentl
 ## Initial limitations
 
 - Public repositories only; no GitHub credential is passed to the hosted worker.
-- One changed file belongs to exactly one Rephrased Commit. Hunk-level splitting of a file is deferred.
+- The original one-file-to-one-commit limitation is superseded by ADR-005.
 - Local filesystem job state and child processes are development infrastructure, not durable production jobs.
 - No production deployment, private-source use, or multi-tenant credential storage is authorized by this ADR.
 
@@ -31,7 +31,7 @@ This introduces a new source-egress and credential boundary. It must not silentl
 
 - A user can request background generation and later preview a validated Draft Stack without manually packaging a bundle.
 - Model output cannot change source content because patches are derived from the authoritative Base and Head trees.
-- File-level grouping cannot express every ideal semantic decomposition.
+- Verified segment grouping can express multiple semantic units in one file as described by ADR-005.
 - A future production hosted Agent Profile requires organization consent, encrypted secret management or BYOK, durable queues, cost controls, retention disclosure, egress policy, audit events, and production worker isolation.
 
 ## Revisit when

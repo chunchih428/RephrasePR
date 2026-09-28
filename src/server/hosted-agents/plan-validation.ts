@@ -1,7 +1,8 @@
 import {HostedGenerationError} from './errors'
-import type {HostedStackPlan, HostedStackPlanCommit} from './types'
+import type {HostedSourceSegment, HostedStackPlan, HostedStackPlanCommit} from './types'
 
 const idPattern = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/
+type HostedStackPlanCommitInput = Omit<HostedStackPlanCommit, 'files'>
 
 function boundedText(value: unknown, maximum: number): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= maximum
@@ -49,14 +50,14 @@ function validFileGuide(value: unknown) {
   )
 }
 
-function validCommit(value: unknown): value is HostedStackPlanCommit {
+function validCommit(value: unknown): value is HostedStackPlanCommitInput {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const commit = value as Record<string, unknown>
   return (
     Object.keys(commit).every((key) => [
       'id', 'title', 'purpose', 'orderingReason', 'reviewLevel', 'classificationReason',
       'risk', 'dependencies', 'reviewQuestions', 'readerGuide', 'fileGuides',
-      'confidence', 'assumptions', 'files',
+      'confidence', 'assumptions', 'segments',
     ].includes(key)) &&
     typeof commit.id === 'string' && idPattern.test(commit.id) &&
     boundedText(commit.title, 200) &&
@@ -73,13 +74,13 @@ function validCommit(value: unknown): value is HostedStackPlanCommit {
     typeof commit.confidence === 'number' && Number.isFinite(commit.confidence) &&
     commit.confidence >= 0 && commit.confidence <= 1 &&
     stringList(commit.assumptions, 20, 500) &&
-    stringList(commit.files, 10_000, 4096) && commit.files.length > 0
+    stringList(commit.segments, 10_000, 128) && commit.segments.length > 0
   )
 }
 
 export function validateHostedStackPlan(
   value: unknown,
-  changedFiles: readonly string[],
+  sourceSegments: readonly HostedSourceSegment[],
 ): HostedStackPlan {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throwInvalid()
@@ -95,27 +96,27 @@ export function validateHostedStackPlan(
     !plan.commits.every(validCommit)
   ) throwInvalid()
 
-  const expectedFiles = new Set(changedFiles)
-  const assignedFiles = new Set<string>()
+  const segmentById = new Map(sourceSegments.map((segment) => [segment.id, segment]))
+  const assignedSegments = new Set<string>()
   const seenIds = new Set<string>()
   const normalizedCommits: HostedStackPlanCommit[] = []
-  for (const commit of plan.commits as HostedStackPlanCommit[]) {
+  for (const commit of plan.commits as HostedStackPlanCommitInput[]) {
     if (seenIds.has(commit.id)) throwInvalid('Gemini returned duplicate Rephrased Commit IDs.')
     for (const dependency of commit.dependencies) {
       if (!seenIds.has(dependency)) {
         throwInvalid('A Gemini dependency does not refer to an earlier Rephrased Commit.')
       }
     }
-    for (const file of commit.files) {
-      if (!expectedFiles.has(file) || assignedFiles.has(file)) {
-        throwInvalid('Gemini returned an unknown or duplicate changed file.')
+    for (const segmentId of commit.segments) {
+      if (!segmentById.has(segmentId) || assignedSegments.has(segmentId)) {
+        throwInvalid('Gemini returned an unknown or duplicate change segment.')
       }
-      assignedFiles.add(file)
+      assignedSegments.add(segmentId)
     }
-    const declaredFiles = new Set(commit.files)
+    const declaredFiles = new Set(commit.segments.map((segmentId) => segmentById.get(segmentId)!.path))
     const guidedFiles = commit.fileGuides.map((guide) => guide.path)
     if (
-      guidedFiles.length !== commit.files.length ||
+      guidedFiles.length !== declaredFiles.size ||
       new Set(guidedFiles).size !== guidedFiles.length ||
       guidedFiles.some((file) => !declaredFiles.has(file))
     ) {
@@ -124,8 +125,8 @@ export function validateHostedStackPlan(
     normalizedCommits.push({...commit, files: guidedFiles})
     seenIds.add(commit.id)
   }
-  if (assignedFiles.size !== expectedFiles.size) {
-    throwInvalid('Gemini did not assign every changed file exactly once.')
+  if (assignedSegments.size !== segmentById.size) {
+    throwInvalid('Gemini did not assign every change segment exactly once.')
   }
   return {
     title: plan.title as string,

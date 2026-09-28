@@ -53,14 +53,22 @@ describe('hosted Review Stack bundle builder', () => {
           }],
           confidence: 0.95,
           assumptions: [],
+          segments: ['segment-0001'],
           files: ['src/example.ts'],
         }],
       },
       source: {
         changedFiles: ['src/example.ts'],
+        segments: [{
+          id: 'segment-0001',
+          path: 'src/example.ts',
+          location: 'example change',
+          additions: 1,
+          deletions: 0,
+        }],
         unifiedDiff: 'not used by the builder',
-        createPatch(files) {
-          expect(files).toEqual(['src/example.ts'])
+        createPatch(segmentIds) {
+          expect(segmentIds).toEqual(['segment-0001'])
           return Buffer.from('diff --git a/src/example.ts b/src/example.ts\n')
         },
       },

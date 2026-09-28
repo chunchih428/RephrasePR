@@ -168,6 +168,39 @@ describe('ReviewWorkspace', () => {
     expect(html).toContain('15 unchanged lines hidden')
   })
 
+  it('shows other Rephrased Commit regions from the same file as subdued review context', () => {
+    const [selected, related] = fixtureWorkspace.activeStack.commits
+    const sharedPath = selected.files[0].path
+    const workspace = withCommits([
+      selected,
+      {
+        ...related,
+        id: 'commit-related-region',
+        sequence: 2,
+        title: 'Handle the second region in the provider file',
+        files: [{
+          path: sharedPath,
+          additions: 1,
+          deletions: 1,
+          lines: [
+            {oldLine: 80, newLine: null, kind: 'deletion', content: '  return legacy_provider;'},
+            {oldLine: null, newLine: 80, kind: 'addition', content: '  return selected_provider;'},
+          ],
+        }],
+      },
+    ])
+    const html = renderToString(
+      <ReviewWorkspace workspace={workspace} initialCommitId={selected.id} />,
+    )
+
+    expect(html).toContain(`aria-label="Other Rephrased Commit changes in ${sharedPath}"`)
+    expect(html).toContain('Shown for context; review decisions here apply only to the selected commit.')
+    expect(html).toContain('Rephrased Commit 2')
+    expect(html).toContain('Handle the second region in the provider file')
+    expect(html).toContain('legacy_provider;')
+    expect(html).toContain('selected_provider;')
+  })
+
   it('keeps Approval separate from completion for a low-level Agent-routed unit', () => {
     const html = renderToString(
       <ReviewWorkspace workspace={fixtureWorkspace} initialCommitId="commit-generated-client" />,

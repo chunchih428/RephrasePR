@@ -5,8 +5,8 @@ import type {HostedGenerationJob} from '@/server/hosted-agents/types'
 const hostedStageCopy: Record<HostedGenerationJob['stage'], {label: string; description: string}> = {
   queued: {label: 'Gemini queued', description: 'The isolated hosted-generation worker is waiting to start.'},
   'preparing-source': {label: 'Preparing exact source', description: 'The worker is loading the immutable Base and Head Git objects.'},
-  planning: {label: 'Gemini planning', description: 'Gemini is classifying changed files into ordered Rephrased Commits.'},
-  packaging: {label: 'Building patches', description: 'The worker is producing deterministic sequential patches from the approved file partition.'},
+  planning: {label: 'Gemini planning', description: 'Gemini is classifying verified change segments into ordered Rephrased Commits.'},
+  packaging: {label: 'Building patches', description: 'The worker is producing deterministic sequential patches from the approved segment plan.'},
   ready: {label: 'Result prepared', description: 'The generated bundle is ready to enter independent quarantine validation.'},
   submitted: {label: 'Result submitted', description: 'The generated bundle entered the same independent validation path as an upload.'},
   failed: {label: 'Hosted generation failed', description: 'No Review Stack was published. The local-agent workflow remains available.'},

@@ -68,6 +68,13 @@ type ExpandedGap = ContextReveal & {
   readonly lines: DiffLine[]
 }
 
+type RelatedFileChange = {
+  readonly commitId: string
+  readonly sequence: number
+  readonly title: string
+  readonly lines: DiffLine[]
+}
+
 type ReviewLaneState = {
   label: string
   tone: 'complete' | 'pending' | 'attention' | 'muted'
@@ -667,6 +674,7 @@ function FileDiffReview({
   guide,
   isViewed,
   layout,
+  relatedChanges,
   onAddComment,
   onRemoveComment,
   onViewedChange,
@@ -678,6 +686,7 @@ function FileDiffReview({
   guide?: FileReaderGuide
   isViewed: boolean
   layout: DiffLayout
+  relatedChanges: RelatedFileChange[]
   onAddComment: (comment: PendingCommentInput) => void
   onRemoveComment: (commentId: string) => void
   onViewedChange: (viewed: boolean) => void
@@ -824,6 +833,45 @@ function FileDiffReview({
         <span className={styles.lineNumber} role="cell">{line.oldLine}</span>
         <span className={styles.lineNumber} role="cell">{line.newLine}</span>
         <span className={styles.lineSign} aria-hidden="true"> </span>
+        <HighlightedCode content={line.content} path={file.path} />
+      </div>
+    ))
+  }
+
+  function relatedChangeRows(change: RelatedFileChange, split: boolean) {
+    if (split) {
+      return change.lines.map((line, index) => {
+        const oldVisible = line.kind !== 'addition'
+        const newVisible = line.kind !== 'deletion'
+        return (
+          <div className={styles.splitCodeLine} key={`${change.commitId}-${index}`} role="row">
+            <div className={`${styles.splitPane} ${line.kind === 'deletion' ? styles.relatedDeletion : ''} ${!oldVisible ? styles.splitPaneEmpty : ''}`}>
+              <span className={styles.splitLineNumber} role="cell">{line.oldLine ?? ''}</span>
+              <span className={styles.splitCommentSpacer} />
+              <span className={styles.lineSign}>{line.kind === 'deletion' ? '−' : ' '}</span>
+              <HighlightedCode content={oldVisible ? line.content : ' '} path={file.path} />
+            </div>
+            <div className={`${styles.splitPane} ${line.kind === 'addition' ? styles.relatedAddition : ''} ${!newVisible ? styles.splitPaneEmpty : ''}`}>
+              <span className={styles.splitLineNumber} role="cell">{line.newLine ?? ''}</span>
+              <span className={styles.splitCommentSpacer} />
+              <span className={styles.lineSign}>{line.kind === 'addition' ? '+' : ' '}</span>
+              <HighlightedCode content={newVisible ? line.content : ' '} path={file.path} />
+            </div>
+          </div>
+        )
+      })
+    }
+    return change.lines.map((line, index) => (
+      <div
+        className={`${styles.codeLine} ${line.kind === 'addition' ? styles.relatedAddition : line.kind === 'deletion' ? styles.relatedDeletion : styles.relatedContext}`}
+        key={`${change.commitId}-${index}`}
+        role="row"
+      >
+        <span className={styles.lineNumber} role="cell">{line.oldLine ?? ''}</span>
+        <span className={styles.lineNumber} role="cell">{line.newLine ?? ''}</span>
+        <span className={styles.lineSign} aria-hidden="true">
+          {line.kind === 'addition' ? '+' : line.kind === 'deletion' ? '−' : ' '}
+        </span>
         <HighlightedCode content={line.content} path={file.path} />
       </div>
     ))
@@ -1085,6 +1133,32 @@ function FileDiffReview({
             })}
           </div>
         )}
+
+        {relatedChanges.length > 0 ? (
+          <section className={styles.relatedChanges} aria-label={`Other Rephrased Commit changes in ${file.path}`}>
+            <header className={styles.relatedChangesHeading}>
+              <strong>Other Rephrased Commit changes in this file</strong>
+              <span>Shown for context; review decisions here apply only to the selected commit.</span>
+            </header>
+            {relatedChanges.map((change) => (
+              <div className={styles.relatedChange} key={change.commitId}>
+                <div className={styles.relatedChangeHeader}>
+                  <span>Rephrased Commit {change.sequence}</span>
+                  <strong>{change.title}</strong>
+                </div>
+                {layout === 'split' ? (
+                  <div className={styles.splitCodeTable} role="table" aria-label={`Context from Rephrased Commit ${change.sequence}`}>
+                    {relatedChangeRows(change, true)}
+                  </div>
+                ) : (
+                  <div className={styles.codeTable} role="table" aria-label={`Context from Rephrased Commit ${change.sequence}`}>
+                    {relatedChangeRows(change, false)}
+                  </div>
+                )}
+              </div>
+            ))}
+          </section>
+        ) : null}
       </section>
     </div>
   )
@@ -1237,12 +1311,14 @@ function CommitReviewDialog({
 }
 
 function CommitReview({
+  allCommits,
   commit,
   expandContext,
   reviewState,
   submitReview,
   onReviewStateChange,
 }: {
+  allCommits: ReframedCommit[]
   commit: ReframedCommit
   expandContext?: ExpandContext
   reviewState: HumanReviewViewState
@@ -1353,6 +1429,16 @@ function CommitReview({
             isViewed={viewedFiles.has(file.path)}
             key={file.path}
             layout={layout}
+            relatedChanges={allCommits
+              .filter((candidate) => candidate.id !== commit.id)
+              .flatMap((candidate) => candidate.files
+                .filter((candidateFile) => candidateFile.path === file.path)
+                .map((candidateFile) => ({
+                  commitId: candidate.id,
+                  sequence: candidate.sequence,
+                  title: candidate.title,
+                  lines: candidateFile.lines,
+                })))}
             onAddComment={addPendingComment}
             onRemoveComment={removePendingComment}
             onViewedChange={(viewed) => setViewedFiles((current) => {
@@ -1430,6 +1516,7 @@ export function ReviewWorkspace({
         <section className={styles.commitReviewPane} aria-label={`Review ${selectedCommit.title}`}>
           <CommitSelector commits={commits} selectedCommit={selectedCommit} onSelect={selectCommit} />
           <CommitReview
+            allCommits={commits}
             commit={selectedCommit}
             expandContext={expandContext}
             key={selectedCommit.id}

@@ -5,11 +5,14 @@ import {randomUUID} from 'node:crypto'
 import {runGit} from '@/server/reviewstack/git-runner'
 import type {AgentTaskEnvelope} from '@/server/agent-tasks/types'
 import {HostedGenerationError} from './errors'
+import {createSegmentedDiff} from './segment-diff'
+import type {HostedSourceSegment} from './types'
 
 export interface HostedSourceContext {
   readonly changedFiles: readonly string[]
+  readonly segments: readonly HostedSourceSegment[]
   readonly unifiedDiff: string
-  createPatch(files: readonly string[]): Buffer
+  createPatch(segmentIds: readonly string[]): Buffer
 }
 
 async function ensureCache(task: AgentTaskEnvelope) {
@@ -106,20 +109,11 @@ export async function loadHostedSourceContext(
     })
   }
 
+  const segmentedDiff = createSegmentedDiff(unifiedDiff, changedFiles)
   return {
     changedFiles,
+    segments: segmentedDiff.segments,
     unifiedDiff,
-    createPatch(files) {
-      if (files.length === 0) {
-        throw new HostedGenerationError({
-          code: 'PROVIDER_OUTPUT_INVALID',
-          message: 'Gemini returned a Rephrased Commit without changed files.',
-        })
-      }
-      return Buffer.from(runGit(
-        ['diff', '--binary', '--no-renames', '--no-color', '--no-ext-diff', task.baseSha, task.originalHeadSha, '--', ...files],
-        {gitDirectory: cache},
-      ), 'utf8')
-    },
+    createPatch: segmentedDiff.createPatch,
   }
 }
