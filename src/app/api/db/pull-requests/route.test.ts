@@ -7,10 +7,11 @@ const mocks = vi.hoisted(() => ({
   revokeTasks: vi.fn(),
   restoreTasks: vi.fn(),
   clearRounds: vi.fn(),
+  list: vi.fn(),
 }))
 
 vi.mock('@/server/db/pull-requests', () => ({
-  getPullRequestsFromDb: vi.fn(),
+  getPullRequestsFromDb: mocks.list,
   upsertPullRequestInDb: vi.fn(),
   deletePullRequestInDb: mocks.remove,
 }))
@@ -30,7 +31,48 @@ vi.mock('@/server/agent-tasks/fixture-runtime', () => ({
   }),
 }))
 
-import {DELETE} from './route'
+import {DELETE, GET} from './route'
+
+describe('GET /api/db/pull-requests', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('returns the persisted summaries without manufacturing fixture state', async () => {
+    mocks.list.mockResolvedValue([{number: 608}])
+
+    const response = await GET(new Request(
+      'http://localhost:3001/api/db/pull-requests?owner=onnxruntime&repo=onnxruntime-qnn',
+    ))
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({pullRequests: [{number: 608}]})
+  })
+
+  it('keeps a missing repository mirror distinct from an empty repository', async () => {
+    mocks.list.mockResolvedValue(null)
+
+    const response = await GET(new Request(
+      'http://localhost:3001/api/db/pull-requests?owner=onnxruntime&repo=onnxruntime-qnn',
+    ))
+
+    expect(response.status).toBe(404)
+    expect(await response.json()).toEqual({
+      error: 'Repository mirror not found.',
+    })
+  })
+
+  it('returns a safe retryable response when the database is unavailable', async () => {
+    mocks.list.mockRejectedValue(new Error('private database host'))
+
+    const response = await GET(new Request(
+      'http://localhost:3001/api/db/pull-requests?owner=onnxruntime&repo=onnxruntime-qnn',
+    ))
+
+    expect(response.status).toBe(503)
+    expect(await response.json()).toEqual({
+      error: 'The pull request mirror is temporarily unavailable.',
+    })
+  })
+})
 
 function clearRequest(body: unknown, origin = 'http://localhost:3001') {
   return new Request('http://localhost:3001/api/db/pull-requests', {

@@ -32,9 +32,18 @@ export async function GET(request: Request) {
     }
 
     const pullRequests = await getPullRequestsFromDb(owner, repo)
-    return NextResponse.json({pullRequests: pullRequests ?? []})
-  } catch (error) {
-    return NextResponse.json({error: String(error)}, {status: 500})
+    if (pullRequests === null) {
+      return NextResponse.json(
+        {error: 'Repository mirror not found.'},
+        {status: 404},
+      )
+    }
+    return NextResponse.json({pullRequests})
+  } catch {
+    return NextResponse.json(
+      {error: 'The pull request mirror is temporarily unavailable.'},
+      {status: 503},
+    )
   }
 }
 

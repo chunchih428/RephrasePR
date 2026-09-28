@@ -7,37 +7,36 @@ export async function getPullRequestsFromDb(
   owner: string,
   repo: string,
 ): Promise<GitHubPullRequestSummary[] | null> {
-  try {
-    const repository = await prisma.repository.findUnique({
-      where: {owner_name: {owner, name: repo}},
-      include: {
-        pullRequests: {
-          orderBy: {githubNumber: 'desc'},
-          include: {
-            reviewRounds: {
-              orderBy: {createdAt: 'desc'},
-              select: {
-                id: true,
-                baseSha: true,
-                originalHeadSha: true,
-                activeStack: {
-                  select: {
-                    stackRevision: {
-                      select: {
-                        id: true,
-                        title: true,
-                        state: true,
-                        commits: {
-                          select: {
-                            level: true,
-                            humanReviewStates: {
-                              where: {status: 'APPROVED'},
-                              select: {status: true},
-                              take: 1,
-                            },
-                            agentCheckState: {
-                              include: {currentAgentCheck: {select: {verdict: true}}},
-                            },
+  const repository = await prisma.repository.findUnique({
+    relationLoadStrategy: 'join',
+    where: {owner_name: {owner, name: repo}},
+    include: {
+      pullRequests: {
+        orderBy: {githubNumber: 'desc'},
+        include: {
+          reviewRounds: {
+            orderBy: {createdAt: 'desc'},
+            select: {
+              id: true,
+              baseSha: true,
+              originalHeadSha: true,
+              activeStack: {
+                select: {
+                  stackRevision: {
+                    select: {
+                      id: true,
+                      title: true,
+                      state: true,
+                      commits: {
+                        select: {
+                          level: true,
+                          humanReviewStates: {
+                            where: {status: 'APPROVED'},
+                            select: {status: true},
+                            take: 1,
+                          },
+                          agentCheckState: {
+                            include: {currentAgentCheck: {select: {verdict: true}}},
                           },
                         },
                       },
@@ -49,59 +48,56 @@ export async function getPullRequestsFromDb(
           },
         },
       },
-    })
+    },
+  })
 
-    if (!repository) return null
+  if (!repository) return null
 
-    return repository.pullRequests.map((pullRequest) => {
-      const state = pullRequest.state.toLowerCase() as PullRequestState
-      const activeRound = pullRequest.reviewRounds.find((round) =>
-        round.baseSha === pullRequest.latestBaseSha &&
-        round.originalHeadSha === pullRequest.latestHeadSha,
-      )
-      const activeRevision = activeRound?.activeStack?.stackRevision
-      const commits = activeRevision?.commits ?? []
-      const approvalCommits = commits.filter((commit) => commit.level !== 'LOW')
-      const agentCommits = commits.filter((commit) => commit.level === 'LOW')
+  return repository.pullRequests.map((pullRequest) => {
+    const state = pullRequest.state.toLowerCase() as PullRequestState
+    const activeRound = pullRequest.reviewRounds.find((round) =>
+      round.baseSha === pullRequest.latestBaseSha &&
+      round.originalHeadSha === pullRequest.latestHeadSha,
+    )
+    const activeRevision = activeRound?.activeStack?.stackRevision
+    const commits = activeRevision?.commits ?? []
+    const approvalCommits = commits.filter((commit) => commit.level !== 'LOW')
+    const agentCommits = commits.filter((commit) => commit.level === 'LOW')
 
-      return {
-        number: pullRequest.githubNumber,
-        title: pullRequest.title,
-        author: pullRequest.authorLogin,
-        authorAvatarUrl: createSvgAvatar(
-          (pullRequest.authorLogin || 'PR').slice(0, 2).toUpperCase(),
-          '#0969da',
-        ),
-        state,
-        isDraft: pullRequest.isDraft,
-        baseBranch: pullRequest.baseRefName,
-        headBranch: pullRequest.headRefName,
-        baseSha: pullRequest.latestBaseSha,
-        headSha: pullRequest.latestHeadSha,
-        roundCount: pullRequest.reviewRounds.length,
-        activeRoundId: activeRound?.id,
-        activeStackId: activeRevision?.id,
-        activeStackTitle: activeRevision?.title,
-        activeStackStatus: activeRevision?.state === 'VERIFIED' ? 'verified' : 'none',
-        freshness: 'current',
-        seniorApproved: approvalCommits.filter((commit) =>
-          commit.humanReviewStates.some((review) => review.status === 'APPROVED'),
-        ).length,
-        seniorTotal: approvalCommits.length,
-        agentChecked: agentCommits.filter((commit) =>
-          commit.agentCheckState?.currentAgentCheck?.verdict === 'PASSED',
-        ).length,
-        agentTotal: agentCommits.length,
-        openDirectionsCount: 0,
-        updatedAt: pullRequest.githubUpdatedAt.toISOString(),
-        createdAt: pullRequest.githubCreatedAt.toISOString(),
-        assignedToUser: false,
-      }
-    })
-  } catch (error) {
-    console.error('Error fetching pull requests from DB:', error)
-    return null
-  }
+    return {
+      number: pullRequest.githubNumber,
+      title: pullRequest.title,
+      author: pullRequest.authorLogin,
+      authorAvatarUrl: createSvgAvatar(
+        (pullRequest.authorLogin || 'PR').slice(0, 2).toUpperCase(),
+        '#0969da',
+      ),
+      state,
+      isDraft: pullRequest.isDraft,
+      baseBranch: pullRequest.baseRefName,
+      headBranch: pullRequest.headRefName,
+      baseSha: pullRequest.latestBaseSha,
+      headSha: pullRequest.latestHeadSha,
+      roundCount: pullRequest.reviewRounds.length,
+      activeRoundId: activeRound?.id,
+      activeStackId: activeRevision?.id,
+      activeStackTitle: activeRevision?.title,
+      activeStackStatus: activeRevision?.state === 'VERIFIED' ? 'verified' : 'none',
+      freshness: 'current',
+      seniorApproved: approvalCommits.filter((commit) =>
+        commit.humanReviewStates.some((review) => review.status === 'APPROVED'),
+      ).length,
+      seniorTotal: approvalCommits.length,
+      agentChecked: agentCommits.filter((commit) =>
+        commit.agentCheckState?.currentAgentCheck?.verdict === 'PASSED',
+      ).length,
+      agentTotal: agentCommits.length,
+      openDirectionsCount: 0,
+      updatedAt: pullRequest.githubUpdatedAt.toISOString(),
+      createdAt: pullRequest.githubCreatedAt.toISOString(),
+      assignedToUser: false,
+    }
+  })
 }
 
 export async function upsertPullRequestInDb(

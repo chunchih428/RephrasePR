@@ -25,7 +25,7 @@ export default async function PullRequestsPage({
   ]
   const initialState = stateParam && validStates.includes(stateParam) ? stateParam : 'connected'
 
-  const dbPullRequests = await getPullRequestsFromDb(owner, repo)
+  const dbPullRequests = await getPullRequestsFromDb(owner, repo).catch(() => undefined)
 
   return (
     <PullRequestsView
