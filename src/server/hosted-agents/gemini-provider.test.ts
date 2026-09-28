@@ -252,6 +252,7 @@ describe('Gemini hosted stack provider', () => {
         'runtime-config',
         badPlan.commits[0].fileGuides[0],
       )))
+    const sleepImpl = vi.fn().mockResolvedValue(undefined)
     await expect(generateGeminiStackPlan({
       configuration: {provider: 'gemini', model: 'gemini-3.8-flash', apiKey: 'secret-key', maxDiffBytes: 1_000_000},
       task,
@@ -259,6 +260,7 @@ describe('Gemini hosted stack provider', () => {
       segments: sourceSegments,
       unifiedDiff: 'diff --git',
       fetchImpl,
+      sleepImpl,
     })).rejects.toMatchObject({
       diagnostic: {
         code: 'PROVIDER_OUTPUT_INVALID',
@@ -266,6 +268,7 @@ describe('Gemini hosted stack provider', () => {
       },
     })
     expect(fetchImpl).toHaveBeenCalledTimes(3)
+    expect(sleepImpl).toHaveBeenCalledTimes(2)
   })
 
   it('repairs an underspecified guide once while preserving the validated plan contract', async () => {
@@ -285,6 +288,7 @@ describe('Gemini hosted stack provider', () => {
         'runtime-config',
         validPlan.commits[0].fileGuides[0],
       ))
+    const sleepImpl = vi.fn().mockResolvedValue(undefined)
 
     const result = await generateGeminiStackPlan({
       configuration: {provider: 'gemini', model: 'gemini-3.8-flash', apiKey: 'secret-key', maxDiffBytes: 1_000_000},
@@ -293,10 +297,12 @@ describe('Gemini hosted stack provider', () => {
       segments: sourceSegments,
       unifiedDiff: 'diff --git',
       fetchImpl,
+      sleepImpl,
     })
 
     expect(result.commits).toHaveLength(2)
     expect(fetchImpl).toHaveBeenCalledTimes(2)
+    expect(sleepImpl).toHaveBeenCalledWith(10_000)
     const repairBody = JSON.parse(fetchImpl.mock.calls[1][1].body)
     expect(repairBody.input).toContain('repairing only the underspecified implementation guides')
     expect(repairBody.input).toContain('"path":"src/runtime.cc"')
@@ -351,5 +357,81 @@ describe('Gemini hosted stack provider', () => {
     expect(result.commits).toHaveLength(2)
     expect(fetchImpl).toHaveBeenCalledTimes(2)
     expect(sleepImpl).toHaveBeenCalledWith(1_000)
+  })
+
+  it('honors Gemini retry timing when a rate limit can recover', async () => {
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(new Response('rate limited', {
+        status: 429,
+        headers: {'retry-after': '12'},
+      }))
+      .mockResolvedValueOnce(interaction(validPlan))
+    const sleepImpl = vi.fn().mockResolvedValue(undefined)
+
+    const result = await generateGeminiStackPlan({
+      configuration: {provider: 'gemini', model: 'gemini-3.5-flash', apiKey: 'secret-key', maxDiffBytes: 1_000_000},
+      task,
+      changedFiles: ['src/runtime.cc', 'test/runtime_test.cc'],
+      segments: sourceSegments,
+      unifiedDiff: 'diff --git',
+      fetchImpl,
+      sleepImpl,
+    })
+
+    expect(result.commits).toHaveLength(2)
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    expect(sleepImpl).toHaveBeenCalledWith(12_000)
+  })
+
+  it('uses bounded rate-limit backoff and returns a useful safe diagnostic', async () => {
+    const fetchImpl = vi.fn().mockImplementation(() => Promise.resolve(
+      new Response('private quota details', {status: 429}),
+    ))
+    const sleepImpl = vi.fn().mockResolvedValue(undefined)
+
+    await expect(generateGeminiStackPlan({
+      configuration: {provider: 'gemini', model: 'gemini-3.5-flash', apiKey: 'secret-key', maxDiffBytes: 1_000_000},
+      task,
+      changedFiles: ['src/runtime.cc', 'test/runtime_test.cc'],
+      segments: sourceSegments,
+      unifiedDiff: 'diff --git',
+      fetchImpl,
+      sleepImpl,
+    })).rejects.toMatchObject({
+      diagnostic: {
+        code: 'PROVIDER_UNAVAILABLE',
+        message: 'Gemini rate limiting did not recover after four attempts. Wait for provider quota to reset, then generate a new task.',
+      },
+    })
+    expect(fetchImpl).toHaveBeenCalledTimes(4)
+    expect(sleepImpl.mock.calls.map(([milliseconds]) => milliseconds)).toEqual([
+      15_000,
+      30_000,
+      60_000,
+    ])
+  })
+
+  it('does not retry a daily quota exhaustion response', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      error: {code: 'quota_exceeded', message: 'private provider quota details'},
+    }), {status: 429}))
+    const sleepImpl = vi.fn().mockResolvedValue(undefined)
+
+    await expect(generateGeminiStackPlan({
+      configuration: {provider: 'gemini', model: 'gemini-3.5-flash', apiKey: 'secret-key', maxDiffBytes: 1_000_000},
+      task,
+      changedFiles: ['src/runtime.cc', 'test/runtime_test.cc'],
+      segments: sourceSegments,
+      unifiedDiff: 'diff --git',
+      fetchImpl,
+      sleepImpl,
+    })).rejects.toMatchObject({
+      diagnostic: {
+        code: 'PROVIDER_UNAVAILABLE',
+        message: 'The Gemini project has exhausted its daily quota. Wait for the quota reset or increase the project quota, then generate a new task.',
+      },
+    })
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+    expect(sleepImpl).not.toHaveBeenCalled()
   })
 })

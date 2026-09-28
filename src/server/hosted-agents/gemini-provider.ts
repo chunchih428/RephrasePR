@@ -122,6 +122,9 @@ interface GeminiInteraction {
   }>
 }
 
+const providerAttemptLimit = 4
+const guideRepairCooldownMilliseconds = 10_000
+
 function outputText(interaction: GeminiInteraction) {
   return interaction.steps
     ?.filter((step) => step.type === 'model_output')
@@ -129,6 +132,49 @@ function outputText(interaction: GeminiInteraction) {
     .filter((content) => content.type === 'text' && typeof content.text === 'string')
     .map((content) => content.text)
     .join('') ?? ''
+}
+
+function retryAfterHeaderMilliseconds(value: string | null) {
+  if (value === null) return null
+  const seconds = Number(value)
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1_000
+  const date = Date.parse(value)
+  if (Number.isNaN(date)) return null
+  return Math.max(0, date - Date.now())
+}
+
+async function providerRetryDelay(response: Response, attempt: number) {
+  const headerDelay = retryAfterHeaderMilliseconds(response.headers.get('retry-after'))
+  if (headerDelay !== null) return Math.min(headerDelay, 60_000)
+
+  if (response.status === 429) {
+    return [15_000, 30_000, 60_000][Math.min(attempt, 2)]
+  }
+
+  return Math.min(1_000 * (2 ** attempt), 15_000)
+}
+
+async function providerErrorMetadata(response: Response) {
+  try {
+    const body = await response.clone().json() as {
+      error?: {
+        code?: unknown
+        details?: Array<{retryDelay?: unknown}>
+      }
+    }
+    const code = typeof body.error?.code === 'string' ? body.error.code : null
+    const retryDelay = body.error?.details
+      ?.map((detail) => detail.retryDelay)
+      .find((value): value is string => typeof value === 'string' && /^\d+(?:\.\d+)?s$/.test(value))
+    return {
+      code,
+      retryDelayMilliseconds: retryDelay
+        ? Math.min(Number.parseFloat(retryDelay) * 1_000, 60_000)
+        : null,
+    }
+  } catch {
+    return {code: null, retryDelayMilliseconds: null}
+  }
 }
 
 function promptFor(
@@ -318,14 +364,15 @@ async function requestGeminiOutput(input: {
     }),
   } as const
   let response: Response | null = null
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  let finalProviderErrorCode: string | null = null
+  for (let attempt = 0; attempt < providerAttemptLimit; attempt += 1) {
     try {
       response = await input.fetchImpl('https://generativelanguage.googleapis.com/v1beta/interactions', {
         ...request,
         signal: AbortSignal.timeout(180_000),
       })
     } catch {
-      if (attempt < 2) {
+      if (attempt < providerAttemptLimit - 1) {
         await input.sleepImpl(1_000 * (2 ** attempt))
         continue
       }
@@ -334,13 +381,19 @@ async function requestGeminiOutput(input: {
         message: 'Gemini could not be reached before the hosted generation timeout.',
       })
     }
-    if (response.ok || (response.status !== 429 && response.status < 500) || attempt === 2) break
-    const retryAfter = response.headers.get('retry-after')
-    const retryAfterSeconds = retryAfter === null ? Number.NaN : Number(retryAfter)
-    const backoff = Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0
-      ? Math.min(retryAfterSeconds * 1_000, 15_000)
-      : 1_000 * (2 ** attempt)
-    await input.sleepImpl(backoff)
+    const errorMetadata = response.status === 429
+      ? await providerErrorMetadata(response)
+      : {code: null, retryDelayMilliseconds: null}
+    finalProviderErrorCode = errorMetadata.code
+    if (
+      response.ok ||
+      (response.status !== 429 && response.status < 500) ||
+      errorMetadata.code === 'quota_exceeded' ||
+      attempt === providerAttemptLimit - 1
+    ) break
+    await input.sleepImpl(
+      errorMetadata.retryDelayMilliseconds ?? await providerRetryDelay(response, attempt),
+    )
   }
   if (!response) {
     throw new HostedGenerationError({
@@ -349,6 +402,14 @@ async function requestGeminiOutput(input: {
     })
   }
   if (!response.ok) {
+    if (response.status === 429) {
+      throw new HostedGenerationError({
+        code: 'PROVIDER_UNAVAILABLE',
+        message: finalProviderErrorCode === 'quota_exceeded'
+          ? 'The Gemini project has exhausted its daily quota. Wait for the quota reset or increase the project quota, then generate a new task.'
+          : 'Gemini rate limiting did not recover after four attempts. Wait for provider quota to reset, then generate a new task.',
+      })
+    }
     throw new HostedGenerationError({
       code: 'PROVIDER_UNAVAILABLE',
       message: `Gemini rejected the hosted generation request (HTTP ${response.status}).`,
@@ -398,6 +459,7 @@ export async function generateGeminiStackPlan(input: {
       return validateHostedStackPlan(plan, input.segments)
     } catch (error) {
       if (!(error instanceof HostedFileGuideDepthError)) throw error
+      await sleepImpl(guideRepairCooldownMilliseconds)
       const repairedOutput = await requestGeminiOutput({
         configuration: input.configuration,
         prompt: fileGuideRepairPrompt({
