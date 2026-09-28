@@ -110,6 +110,26 @@ export interface ClearedValidationAttemptSnapshot {
   readonly attempt: ValidationAttempt
 }
 
+async function mapWithConcurrency<T, R>(
+  values: readonly T[],
+  concurrency: number,
+  mapper: (value: T) => Promise<R>,
+) {
+  const results = new Array<R>(values.length)
+  let nextIndex = 0
+  async function worker() {
+    while (nextIndex < values.length) {
+      const index = nextIndex
+      nextIndex += 1
+      results[index] = await mapper(values[index])
+    }
+  }
+  await Promise.all(
+    Array.from({length: Math.min(concurrency, values.length)}, () => worker()),
+  )
+  return results
+}
+
 export async function clearValidationAttemptsForPullRequest(target: {
   repository: string
   pullRequestNumber: number
@@ -124,9 +144,11 @@ export async function clearValidationAttemptsForPullRequest(target: {
 
   const snapshots: ClearedValidationAttemptSnapshot[] = []
   try {
-    for (const entry of entries) {
-      if (!entry.isDirectory() || !/^[a-f0-9]{32}$/.test(entry.name)) continue
-      const attempt = await readValidationAttempt(entry.name)
+    const attemptIds = entries
+      .filter((entry) => entry.isDirectory() && /^[a-f0-9]{32}$/.test(entry.name))
+      .map((entry) => entry.name)
+    const attempts = await mapWithConcurrency(attemptIds, 8, readValidationAttempt)
+    for (const attempt of attempts) {
       if (
         !attempt?.target ||
         attempt.state === 'invalid' ||

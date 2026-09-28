@@ -99,6 +99,9 @@ export function PullRequestsView({
   const [isChecking, setIsChecking] = useState(false)
   const [checkMessage, setCheckMessage] = useState<{tone: 'success' | 'danger'; text: string} | null>(null)
   const [clearingPrNumber, setClearingPrNumber] = useState<number | null>(null)
+  const [optimisticallyClearedPrNumbers, setOptimisticallyClearedPrNumbers] = useState<Set<number>>(
+    () => new Set(),
+  )
   const [discoveredPrs, setDiscoveredPrs] = useState<GitHubPullRequestSummary[]>([])
   const [livePullRequests, setLivePullRequests] = useState<GitHubPullRequestSummary[] | null>(pullRequests ?? null)
 
@@ -192,6 +195,7 @@ export function PullRequestsView({
   const handleClearPr = async (prNumber: number) => {
     if (clearingPrNumber !== null) return
     setClearingPrNumber(prNumber)
+    setOptimisticallyClearedPrNumbers((current) => new Set(current).add(prNumber))
     setCheckMessage(null)
     try {
       const response = await fetch('/api/db/pull-requests', {
@@ -243,6 +247,11 @@ export function PullRequestsView({
       })
     } finally {
       setClearingPrNumber(null)
+      setOptimisticallyClearedPrNumbers((current) => {
+        const next = new Set(current)
+        next.delete(prNumber)
+        return next
+      })
     }
   }
 
@@ -283,7 +292,7 @@ export function PullRequestsView({
 
   const activePrSource = livePullRequests ?? pullRequests
   const rawPullRequests = useMemo(() => {
-    const clearedSet = new Set(clearedPrNumbers)
+    const clearedSet = new Set([...clearedPrNumbers, ...optimisticallyClearedPrNumbers])
     if (activePrSource) {
       const suppliedNumbers = new Set(activePrSource.map((p) => p.number))
       return [
@@ -301,7 +310,14 @@ export function PullRequestsView({
     const customNumbers = new Set(customAndDiscovered.map((p) => p.number))
     const remainingBase = baseList.filter((p) => !customNumbers.has(p.number))
     return [...customAndDiscovered, ...remainingBase].filter((p) => !clearedSet.has(p.number))
-  }, [activePrSource, repositoryFullName, customPrList, clearedPrNumbers, discoveredPrs])
+  }, [
+    activePrSource,
+    repositoryFullName,
+    customPrList,
+    clearedPrNumbers,
+    optimisticallyClearedPrNumbers,
+    discoveredPrs,
+  ])
 
   const handleCheckNewPrs = async () => {
     setIsChecking(true)
@@ -438,6 +454,15 @@ export function PullRequestsView({
         />
       )}
 
+      {checkMessage ? (
+        <div
+          className={`${styles.operationMessage} ${checkMessage.tone === 'danger' ? styles.operationMessageDanger : ''}`}
+          role={checkMessage.tone === 'danger' ? 'alert' : 'status'}
+        >
+          {checkMessage.text}
+        </div>
+      ) : null}
+
       {connectionState === 'disconnected' ? (
         <DisconnectedView />
       ) : connectionState === 'access-denied' ? (
@@ -457,7 +482,6 @@ export function PullRequestsView({
           onCheckNewPrs={handleCheckNewPrs}
           onAddPr={() => setIsAddPrModalOpen(true)}
           isChecking={isChecking}
-          checkMessage={checkMessage}
         />
       ) : (
         <>

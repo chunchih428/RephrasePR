@@ -151,127 +151,152 @@ export async function upsertPullRequestInDb(
   })
 }
 
+// This SQL is intentionally static. Never interpolate identifiers or request data into it;
+// the target is carried through a parameterized transaction-local setting below.
+export const CLEAR_PULL_REQUEST_GRAPH_SQL = `
+DO $clear_pull_request$
+DECLARE
+  target_pull_request_id text := current_setting('review_stack.clear_pull_request_id', true);
+  artifact_ids text[];
+BEGIN
+  IF target_pull_request_id IS NULL OR target_pull_request_id = '' THEN
+    RAISE EXCEPTION 'clear pull request target is missing';
+  END IF;
+
+  SELECT array_remove(array_agg(DISTINCT artifact_id), NULL)
+  INTO artifact_ids
+  FROM (
+    SELECT commit."patchArtifactId" AS artifact_id
+    FROM "ReframedCommit" commit
+    JOIN "StackRevision" revision ON revision.id = commit."stackRevisionId"
+    JOIN "ReviewRound" round ON round.id = revision."reviewRoundId"
+    WHERE round."pullRequestId" = target_pull_request_id
+    UNION ALL
+    SELECT attempt."resultArtifactId"
+    FROM "AgentResultAttempt" attempt
+    JOIN "AgentTask" task ON task.id = attempt."taskId"
+    WHERE task."pullRequestId" = target_pull_request_id
+    UNION ALL
+    SELECT attempt."bundleArtifactId"
+    FROM "ReviewStackValidationAttempt" attempt
+    JOIN "ReviewRound" round ON round.id = attempt."reviewRoundId"
+    WHERE round."pullRequestId" = target_pull_request_id
+    UNION ALL
+    SELECT agent_check."evidenceArtifactId"
+    FROM "AgentCheck" agent_check
+    JOIN "ReviewRound" round ON round.id = agent_check."reviewRoundId"
+    WHERE round."pullRequestId" = target_pull_request_id
+  ) referenced_artifacts;
+
+  UPDATE "HumanReviewState" SET "lastEventId" = NULL
+  WHERE "reviewRoundId" IN (SELECT id FROM "ReviewRound" WHERE "pullRequestId" = target_pull_request_id);
+  DELETE FROM "HumanReviewEvent"
+  WHERE "reviewRoundId" IN (SELECT id FROM "ReviewRound" WHERE "pullRequestId" = target_pull_request_id);
+  DELETE FROM "HumanReviewState"
+  WHERE "reviewRoundId" IN (SELECT id FROM "ReviewRound" WHERE "pullRequestId" = target_pull_request_id);
+
+  UPDATE "ClassificationOverrideState" SET "latestOverrideId" = NULL
+  WHERE "reviewRoundId" IN (SELECT id FROM "ReviewRound" WHERE "pullRequestId" = target_pull_request_id);
+  DELETE FROM "ClassificationOverride"
+  WHERE "reviewRoundId" IN (SELECT id FROM "ReviewRound" WHERE "pullRequestId" = target_pull_request_id);
+  DELETE FROM "ClassificationOverrideState"
+  WHERE "reviewRoundId" IN (SELECT id FROM "ReviewRound" WHERE "pullRequestId" = target_pull_request_id);
+
+  UPDATE "AgentCheckState" SET "currentAgentCheckId" = NULL
+  WHERE "reviewRoundId" IN (SELECT id FROM "ReviewRound" WHERE "pullRequestId" = target_pull_request_id);
+  UPDATE "AgentCheck" SET "supersedesId" = NULL
+  WHERE "reviewRoundId" IN (SELECT id FROM "ReviewRound" WHERE "pullRequestId" = target_pull_request_id);
+  DELETE FROM "AgentCheck"
+  WHERE "reviewRoundId" IN (SELECT id FROM "ReviewRound" WHERE "pullRequestId" = target_pull_request_id);
+  DELETE FROM "AgentCheckState"
+  WHERE "reviewRoundId" IN (SELECT id FROM "ReviewRound" WHERE "pullRequestId" = target_pull_request_id);
+
+  DELETE FROM "ActiveStack"
+  WHERE "reviewRoundId" IN (SELECT id FROM "ReviewRound" WHERE "pullRequestId" = target_pull_request_id);
+  DELETE FROM "StackActivationEvent"
+  WHERE "reviewRoundId" IN (SELECT id FROM "ReviewRound" WHERE "pullRequestId" = target_pull_request_id);
+  UPDATE "StackRevision" SET "taskId" = NULL, "validationAttemptId" = NULL
+  WHERE "reviewRoundId" IN (SELECT id FROM "ReviewRound" WHERE "pullRequestId" = target_pull_request_id);
+
+  DELETE FROM "BackgroundJob"
+  WHERE "idempotencyKey" IN (SELECT id FROM "AgentTask" WHERE "pullRequestId" = target_pull_request_id);
+  DELETE FROM "AgentResultAttempt"
+  WHERE "taskId" IN (SELECT id FROM "AgentTask" WHERE "pullRequestId" = target_pull_request_id);
+  DELETE FROM "AgentTask" WHERE "pullRequestId" = target_pull_request_id;
+
+  DELETE FROM "PullRequest" WHERE id = target_pull_request_id;
+
+  DELETE FROM "Artifact" artifact
+  WHERE artifact.id = ANY(coalesce(artifact_ids, ARRAY[]::text[]))
+    AND NOT EXISTS (
+      SELECT 1 FROM "ReviewStackValidationAttempt" attempt
+      WHERE attempt."bundleArtifactId" = artifact.id
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM "AgentResultAttempt" attempt
+      WHERE attempt."resultArtifactId" = artifact.id
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM "ReframedCommit" commit
+      WHERE commit."patchArtifactId" = artifact.id
+    )
+    AND NOT EXISTS (
+      SELECT 1 FROM "AgentCheck" agent_check
+      WHERE agent_check."evidenceArtifactId" = artifact.id
+    );
+END
+$clear_pull_request$;
+`
+
 export async function deletePullRequestInDb(
   owner: string,
   repo: string,
   prNumber: number,
 ) {
   return prisma.$transaction(async (transaction) => {
-    const repository = await transaction.repository.findUnique({
-      where: {owner_name: {owner, name: repo}},
-      select: {id: true},
-    })
-    if (!repository) {
+    const targets = await transaction.$queryRaw<Array<{
+      id: string
+      roundIds: string[]
+      revisionCount: number
+      configuredTarget: string
+    }>>`
+      SELECT
+        pull_request.id,
+        coalesce(
+          array_agg(DISTINCT review_round.id)
+            FILTER (WHERE review_round.id IS NOT NULL),
+          ARRAY[]::text[]
+        ) AS "roundIds",
+        count(DISTINCT stack_revision.id)::integer AS "revisionCount",
+        set_config(
+          'review_stack.clear_pull_request_id',
+          pull_request.id,
+          true
+        ) AS "configuredTarget"
+      FROM "Repository" repository
+      JOIN "PullRequest" pull_request
+        ON pull_request."repositoryId" = repository.id
+      LEFT JOIN "ReviewRound" review_round
+        ON review_round."pullRequestId" = pull_request.id
+      LEFT JOIN "StackRevision" stack_revision
+        ON stack_revision."reviewRoundId" = review_round.id
+      WHERE repository.owner = ${owner}
+        AND repository.name = ${repo}
+        AND pull_request."githubNumber" = ${prNumber}
+      GROUP BY pull_request.id
+      LIMIT 1
+    `
+    const target = targets[0]
+    if (!target) {
       return {deleted: false, clearedStackRevisions: 0, clearedReviewRoundIds: [] as string[]}
     }
 
-    const pullRequest = await transaction.pullRequest.findUnique({
-      where: {
-        repositoryId_githubNumber: {
-          repositoryId: repository.id,
-          githubNumber: prNumber,
-        },
-      },
-      select: {id: true},
-    })
-    if (!pullRequest) {
-      return {deleted: false, clearedStackRevisions: 0, clearedReviewRoundIds: [] as string[]}
-    }
-
-    const rounds = await transaction.reviewRound.findMany({
-      where: {pullRequestId: pullRequest.id},
-      select: {id: true},
-    })
-    const roundIds = rounds.map((round) => round.id)
-    const revisions = await transaction.stackRevision.findMany({
-      where: {reviewRoundId: {in: roundIds}},
-      select: {id: true},
-    })
-    const revisionIds = revisions.map((revision) => revision.id)
-    const commits = await transaction.reframedCommit.findMany({
-      where: {stackRevisionId: {in: revisionIds}},
-      select: {id: true, patchArtifactId: true},
-    })
-    const tasks = await transaction.agentTask.findMany({
-      where: {pullRequestId: pullRequest.id},
-      select: {id: true},
-    })
-    const taskIds = tasks.map((task) => task.id)
-    const resultAttempts = await transaction.agentResultAttempt.findMany({
-      where: {taskId: {in: taskIds}},
-      select: {resultArtifactId: true},
-    })
-    const validationAttempts = await transaction.reviewStackValidationAttempt.findMany({
-      where: {reviewRoundId: {in: roundIds}},
-      select: {bundleArtifactId: true},
-    })
-    const checks = await transaction.agentCheck.findMany({
-      where: {reviewRoundId: {in: roundIds}},
-      select: {evidenceArtifactId: true},
-    })
-
-    await transaction.humanReviewState.updateMany({
-      where: {reviewRoundId: {in: roundIds}},
-      data: {lastEventId: null},
-    })
-    await transaction.humanReviewEvent.deleteMany({where: {reviewRoundId: {in: roundIds}}})
-    await transaction.humanReviewState.deleteMany({where: {reviewRoundId: {in: roundIds}}})
-
-    await transaction.classificationOverrideState.updateMany({
-      where: {reviewRoundId: {in: roundIds}},
-      data: {latestOverrideId: null},
-    })
-    await transaction.classificationOverride.deleteMany({where: {reviewRoundId: {in: roundIds}}})
-    await transaction.classificationOverrideState.deleteMany({where: {reviewRoundId: {in: roundIds}}})
-
-    await transaction.agentCheckState.updateMany({
-      where: {reviewRoundId: {in: roundIds}},
-      data: {currentAgentCheckId: null},
-    })
-    await transaction.agentCheck.updateMany({
-      where: {reviewRoundId: {in: roundIds}},
-      data: {supersedesId: null},
-    })
-    await transaction.agentCheck.deleteMany({where: {reviewRoundId: {in: roundIds}}})
-    await transaction.agentCheckState.deleteMany({where: {reviewRoundId: {in: roundIds}}})
-
-    await transaction.activeStack.deleteMany({where: {reviewRoundId: {in: roundIds}}})
-    await transaction.stackActivationEvent.deleteMany({where: {reviewRoundId: {in: roundIds}}})
-    await transaction.stackRevision.updateMany({
-      where: {id: {in: revisionIds}},
-      data: {taskId: null, validationAttemptId: null},
-    })
-    await transaction.backgroundJob.deleteMany({where: {idempotencyKey: {in: taskIds}}})
-    await transaction.agentResultAttempt.deleteMany({where: {taskId: {in: taskIds}}})
-    await transaction.agentTask.deleteMany({where: {id: {in: taskIds}}})
-    await transaction.reframedCommit.deleteMany({where: {id: {in: commits.map((commit) => commit.id)}}})
-    await transaction.stackRevision.deleteMany({where: {id: {in: revisionIds}}})
-    await transaction.reviewStackValidationAttempt.deleteMany({where: {reviewRoundId: {in: roundIds}}})
-    await transaction.reviewRound.deleteMany({where: {id: {in: roundIds}}})
-    await transaction.pullRequest.delete({where: {id: pullRequest.id}})
-
-    const artifactIds = new Set([
-      ...commits.map((commit) => commit.patchArtifactId),
-      ...resultAttempts.map((attempt) => attempt.resultArtifactId),
-      ...validationAttempts.map((attempt) => attempt.bundleArtifactId),
-      ...checks.map((check) => check.evidenceArtifactId),
-    ].filter((id): id is string => id !== null))
-    if (artifactIds.size > 0) {
-      await transaction.artifact.deleteMany({
-        where: {
-          id: {in: [...artifactIds]},
-          validationAttempts: {none: {}},
-          agentResultAttempts: {none: {}},
-          commitPatches: {none: {}},
-          agentCheckEvidence: {none: {}},
-        },
-      })
-    }
+    await transaction.$executeRaw(Prisma.raw(CLEAR_PULL_REQUEST_GRAPH_SQL))
 
     return {
       deleted: true,
-      clearedStackRevisions: revisionIds.length,
-      clearedReviewRoundIds: roundIds,
+      clearedStackRevisions: target.revisionCount,
+      clearedReviewRoundIds: target.roundIds,
     }
   }, {
     isolationLevel: Prisma.TransactionIsolationLevel.Serializable,

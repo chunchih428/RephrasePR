@@ -72,6 +72,7 @@ export async function DELETE(request: Request) {
   let revokedTasks: Array<{taskId: string; state: AgentTaskRecord['state']}> = []
   const agentRuntime = getFixtureAgentTaskRuntime()
   try {
+    const startedAt = performance.now()
     requireSameOrigin(request)
     requireJson(request)
     const body = await request.json() as Record<string, unknown>
@@ -94,11 +95,14 @@ export async function DELETE(request: Request) {
       repository: {owner, name: repo},
       pullRequestNumber: prNumber,
     }) ?? []
+    const attemptClearStartedAt = performance.now()
     clearedAttempts = await clearValidationAttemptsForPullRequest({
       repository: `${owner}/${repo}`,
       pullRequestNumber: prNumber,
     })
+    const attemptClearFinishedAt = performance.now()
     const result = await deletePullRequestInDb(owner, repo, prNumber)
+    const databaseFinishedAt = performance.now()
     agentRuntime?.store.clearReviewRounds(result.clearedReviewRoundIds)
     return agentJson({
       success: true,
@@ -106,6 +110,12 @@ export async function DELETE(request: Request) {
       deletedMirror: result.deleted,
       clearedStackRevisions: result.clearedStackRevisions,
       clearedValidationAttempts: clearedAttempts.length,
+    }, 200, {
+      'Server-Timing': [
+        `attempt-store;dur=${(attemptClearFinishedAt - attemptClearStartedAt).toFixed(1)}`,
+        `database;dur=${(databaseFinishedAt - attemptClearFinishedAt).toFixed(1)}`,
+        `total;dur=${(databaseFinishedAt - startedAt).toFixed(1)}`,
+      ].join(', '),
     })
   } catch (error) {
     if (clearedAttempts.length > 0) {

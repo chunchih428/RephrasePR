@@ -110,6 +110,9 @@ describe('DELETE /api/db/pull-requests', () => {
       clearedStackRevisions: 1,
       clearedValidationAttempts: 1,
     })
+    expect(response.headers.get('server-timing')).toMatch(
+      /^attempt-store;dur=\d+\.\d, database;dur=\d+\.\d, total;dur=\d+\.\d$/,
+    )
     expect(mocks.clear).toHaveBeenCalledWith({
       repository: 'onnxruntime/onnxruntime-qnn',
       pullRequestNumber: 608,

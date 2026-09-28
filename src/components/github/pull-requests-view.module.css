@@ -2,6 +2,21 @@
   padding: 32px 0 64px 0;
 }
 
+.operationMessage {
+  margin-bottom: 18px;
+  padding: 10px 12px;
+  border: 1px solid var(--borderColor-success-muted, #aceebb);
+  border-radius: 6px;
+  background: var(--bgColor-success-muted, #dafbe1);
+  color: var(--fgColor-default, #1f2328);
+  font-size: 13px;
+}
+
+.operationMessageDanger {
+  border-color: var(--borderColor-danger-muted, #ff818266);
+  background: var(--bgColor-danger-muted, #ffebe9);
+}
+
 .headerRow {
   display: flex;
   justify-content: space-between;
