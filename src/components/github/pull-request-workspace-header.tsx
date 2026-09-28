@@ -135,6 +135,7 @@ export function PullRequestWorkspaceHeader({
       <nav className={styles.primaryNav} aria-label="Pull request workspace navigation">
         <Link
           href={selectedOverviewHref}
+          prefetch
           className={activeTab === 'overview' ? styles.activeNavLink : styles.navLink}
           aria-current={activeTab === 'overview' ? 'page' : undefined}
         >
@@ -142,6 +143,7 @@ export function PullRequestWorkspaceHeader({
         </Link>
         <Link
           href={selectedStackHref}
+          prefetch
           className={activeTab === 'stack' ? styles.activeNavLink : styles.navLink}
           aria-current={activeTab === 'stack' ? 'page' : undefined}
         >
@@ -149,6 +151,7 @@ export function PullRequestWorkspaceHeader({
         </Link>
         <Link
           href={`${prBase}/rounds/${selectedRound.headSha}/directions`}
+          prefetch
           className={activeTab === 'directions' ? styles.activeNavLink : styles.navLink}
           aria-current={activeTab === 'directions' ? 'page' : undefined}
         >

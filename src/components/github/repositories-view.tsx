@@ -483,11 +483,12 @@ export function RepositoriesView({
                 <article key={repo.id} className={styles.repoCard}>
                   <div className={styles.repoCardHeader}>
                     <div className={styles.repoCardTitleLine}>
-                      <RepoIcon size={18} className={styles.repoIcon} />
                       <Link
                         href={`/${repo.owner}/${repo.name}/pulls`}
+                        prefetch
                         className={styles.repoNameLink}
                       >
+                        <RepoIcon size={18} className={styles.repoIcon} />
                         <strong>{repo.owner}</strong> / <span className={styles.repoName}>{repo.name}</span>
                       </Link>
                       <Label variant="neutral" className={styles.visibilityLabel}>

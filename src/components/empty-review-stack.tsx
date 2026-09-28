@@ -10,7 +10,6 @@ import {Button, Heading, Label, Text} from '@primer/react'
 import {useRouter} from 'next/navigation'
 import {useEffect, useState} from 'react'
 
-import {createHostedReviewStackGenerationTask} from '@/server/agent-tasks/actions'
 import {BundleUploadModal} from './bundle-upload-modal'
 import styles from './empty-review-stack.module.css'
 
@@ -37,31 +36,11 @@ export function EmptyReviewStack({
 }: EmptyReviewStackProps) {
   const router = useRouter()
   const [uploadOpen, setUploadOpen] = useState(false)
-  const [generationState, setGenerationState] = useState<'idle' | 'creating'>('idle')
-  const [generationError, setGenerationError] = useState('')
+  const generationHref = `/tasks/start?reviewRoundId=${encodeURIComponent(reviewRoundId)}`
 
   useEffect(() => {
-    if (uploadOpen || generationState !== 'idle') return
-    const timer = window.setInterval(() => router.refresh(), 2000)
-    return () => window.clearInterval(timer)
-  }, [generationState, router, uploadOpen])
-
-  async function createGenerationTask() {
-    setGenerationError('')
-    setGenerationState('creating')
-    try {
-      const task = await createHostedReviewStackGenerationTask({
-        reviewRoundId,
-        idempotencyKey: crypto.randomUUID(),
-      })
-      router.push(`/tasks/${encodeURIComponent(task.taskId)}`)
-    } catch (error) {
-      setGenerationError(
-        error instanceof Error ? error.message : 'The generation task could not be created.',
-      )
-      setGenerationState('idle')
-    }
-  }
+    router.prefetch(generationHref)
+  }, [generationHref, router])
 
   return (
     <main className={`page-width review-workspace-width ${styles.page}`}>
@@ -117,12 +96,11 @@ export function EmptyReviewStack({
             </p>
           </div>
           <Button
-            disabled={generationState === 'creating' || !hostedAgent.available}
-            onClick={createGenerationTask}
+            disabled={!hostedAgent.available}
+            onClick={() => router.push(generationHref)}
           >
-            {generationState === 'creating' ? 'Starting Gemini…' : 'Generate in background'}
+            Generate in background
           </Button>
-          {generationError ? <p className={styles.error} role="alert">{generationError}</p> : null}
         </section>
       </div>
 

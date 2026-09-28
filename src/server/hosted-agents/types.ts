@@ -18,6 +18,8 @@ export interface HostedGenerationDiagnostic {
     | 'PROVIDER_OUTPUT_INVALID'
     | 'BUNDLE_BUILD_FAILED'
     | 'HOSTED_GENERATION_TIMEOUT'
+    | 'TASK_REVOKED'
+    | 'TASK_UNAVAILABLE'
   readonly message: string
 }
 

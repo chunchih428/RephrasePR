@@ -104,3 +104,24 @@ export function toAgentTaskViewModel(
     } : {}),
   }
 }
+
+export function toUnavailableHostedTaskViewModel(job: HostedGenerationJob): AgentTaskViewModel {
+  const unavailableJob: HostedGenerationJob = job.stage === 'failed'
+    ? job
+    : {
+        ...job,
+        stage: 'failed',
+        diagnostic: {
+          code: 'TASK_REVOKED',
+          message: 'This background task is no longer available because its pull-request mirror was cleared.',
+        },
+      }
+  return toAgentTaskViewModel({
+    envelope: job.task,
+    createdBy: 'local-user',
+    createdAt: job.createdAt,
+    tokenDigest: '',
+    state: 'revoked',
+    attempts: [],
+  }, unavailableJob)
+}

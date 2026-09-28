@@ -122,35 +122,45 @@ export function PullRequestsView({
   useEffect(() => {
     if (typeof window === 'undefined') return
 
-    // 1. Initial background fetch to ensure DB state is fresh
-    const initialTimer = setTimeout(refreshDbPrs, 0)
+    let stopped = false
+    let syncInFlight = false
+    let pollTimer: number | undefined
+    const syncOnce = async () => {
+      if (syncInFlight) return
+      syncInFlight = true
+      try {
+        await refreshDbPrs()
+      } finally {
+        syncInFlight = false
+      }
+    }
+    const poll = async () => {
+      await syncOnce()
+      if (!stopped) pollTimer = window.setTimeout(poll, 3000)
+    }
+    void poll()
 
-    // 2. BroadcastChannel for cross-tab real-time sync
     let channel: BroadcastChannel | null = null
     try {
       channel = new BroadcastChannel('review-stack:db-sync')
       channel.onmessage = (event) => {
         if (event.data?.type === 'pr-sync') {
-          refreshDbPrs()
+          void syncOnce()
         }
       }
     } catch {
       // BroadcastChannel fallback
     }
 
-    // 3. Tab visibility / focus sync
-    const handleSync = () => refreshDbPrs()
+    const handleSync = () => void syncOnce()
     window.addEventListener('focus', handleSync)
     window.addEventListener('visibilitychange', handleSync)
 
-    // 4. Polling every 3 seconds for active sync across open tabs
-    const interval = setInterval(refreshDbPrs, 3000)
-
     return () => {
-      clearTimeout(initialTimer)
+      stopped = true
+      if (pollTimer !== undefined) window.clearTimeout(pollTimer)
       window.removeEventListener('focus', handleSync)
       window.removeEventListener('visibilitychange', handleSync)
-      clearInterval(interval)
       channel?.close()
     }
   }, [refreshDbPrs])
@@ -628,16 +638,23 @@ export function PullRequestsView({
                 >
                   <div className={styles.cellTitle} role="cell">
                     <div className={styles.prIconLine}>
-                      {pr.state === 'merged' ? (
-                        <CheckCircleFillIcon className={styles.mergedIcon} size={18} />
-                      ) : pr.state === 'closed' ? (
-                        <AlertIcon className={styles.closedIcon} size={18} />
-                      ) : (
-                        <GitPullRequestIcon className={styles.openIcon} size={18} />
-                      )}
+                      <Link
+                        href={overviewHref}
+                        prefetch
+                        className={styles.prIconLink}
+                        aria-label={`Open pull request #${pr.number}`}
+                      >
+                        {pr.state === 'merged' ? (
+                          <CheckCircleFillIcon className={styles.mergedIcon} size={18} />
+                        ) : pr.state === 'closed' ? (
+                          <AlertIcon className={styles.closedIcon} size={18} />
+                        ) : (
+                          <GitPullRequestIcon className={styles.openIcon} size={18} />
+                        )}
+                      </Link>
                       <div className={styles.prBody}>
                         <div className={styles.prHeadingLine}>
-                          <Link href={overviewHref} className={styles.prTitleLink}>
+                          <Link href={overviewHref} prefetch className={styles.prTitleLink}>
                             <strong>{`#${pr.number}`}</strong> {pr.title}
                           </Link>
                           {pr.state === 'merged' ? (

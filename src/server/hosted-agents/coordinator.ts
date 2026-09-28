@@ -9,9 +9,23 @@ import {readHostedGenerationJob, readHostedGenerationOutput, updateHostedGenerat
 
 export async function reconcileHostedGeneration(taskId: string) {
   const runtime = requireAgentFixtureRuntime(getFixtureAgentTaskRuntime())
-  const task = runtime.store.getTask(taskId) ?? await hydratePersistedAgentTask(runtime.store, taskId)
   const job = await readHostedGenerationJob(taskId)
-  if (!job) return null
+  let task = runtime.store.getTask(taskId)
+  if (!task) {
+    try {
+      task = await hydratePersistedAgentTask(runtime.store, taskId)
+    } catch {
+      return job ? {
+        ...job,
+        stage: 'failed' as const,
+        diagnostic: {
+          code: 'TASK_UNAVAILABLE' as const,
+          message: 'The durable background-task state is temporarily unavailable. Refresh to try again.',
+        },
+      } : null
+    }
+  }
+  if (!job || !task) return job
 
   if (job.stage === 'ready' || (job.stage === 'submitted' && task?.attempts.length === 0)) {
     const bundle = await readHostedGenerationOutput(taskId)

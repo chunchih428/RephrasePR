@@ -117,13 +117,16 @@
 }
 
 .repoNameLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   font-size: 16px;
   color: var(--fgColor-accent, #0969da);
   text-decoration: none;
 }
 
 .repoNameLink:hover {
-  text-decoration: underline;
+  text-decoration: none;
 }
 
 .repoName {

@@ -1,6 +1,9 @@
 import {AgentTaskView, getFixtureAgentTask} from '@/components/agent-tasks'
 import {getFixtureAgentTaskRuntime} from '@/server/agent-tasks/fixture-runtime'
-import {toAgentTaskViewModel} from '@/server/agent-tasks/view-model'
+import {
+  toAgentTaskViewModel,
+  toUnavailableHostedTaskViewModel,
+} from '@/server/agent-tasks/view-model'
 import {notFound} from 'next/navigation'
 import {reconcileHostedGeneration} from '@/server/hosted-agents/coordinator'
 
@@ -11,7 +14,11 @@ export default async function TaskPage({params}: {params: Promise<{taskId: strin
   const record = getFixtureAgentTaskRuntime()?.store.getTask(taskId)
   return (
     <AgentTaskView
-      task={record ? toAgentTaskViewModel(record, hostedJob ?? undefined) : getFixtureAgentTask(taskId)}
+      task={record
+        ? toAgentTaskViewModel(record, hostedJob ?? undefined)
+        : hostedJob
+          ? toUnavailableHostedTaskViewModel(hostedJob)
+          : getFixtureAgentTask(taskId)}
     />
   )
 }

@@ -216,7 +216,7 @@ export function PullRequestOverview({
                 </Text>
               </div>
               <div className={styles.noActiveStackActions}>
-                <Link href={selectedStackHref}>
+                <Link href={selectedStackHref} prefetch>
                   <Button size="small" variant="primary" trailingVisual={ArrowRightIcon}>
                     Prepare Review Stack
                   </Button>
@@ -234,7 +234,7 @@ export function PullRequestOverview({
                   {selectedRound.activeStackGenerator ?? 'Verified generator'}
                 </Text>
               </div>
-              <Link href={selectedStackHref}>
+              <Link href={selectedStackHref} prefetch>
                 <Button size="small" variant="primary" trailingVisual={ArrowRightIcon}>
                   Open Review Stack
                 </Button>
