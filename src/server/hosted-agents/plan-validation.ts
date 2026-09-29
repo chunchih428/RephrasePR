@@ -112,6 +112,22 @@ export class HostedSegmentAssignmentError extends HostedGenerationError {
   }
 }
 
+export interface HostedFileGuideCoverageIssue {
+  readonly commitId: string
+  readonly expectedFiles: readonly string[]
+  readonly actualFiles: readonly string[]
+}
+
+export class HostedFileGuideCoverageError extends HostedGenerationError {
+  constructor(readonly issues: readonly HostedFileGuideCoverageIssue[]) {
+    super({
+      code: 'PROVIDER_OUTPUT_INVALID',
+      message: 'Gemini fileGuides must cover every file in their Rephrased Commit exactly once.',
+    })
+    this.name = 'HostedFileGuideCoverageError'
+  }
+}
+
 function validCommit(value: unknown): value is HostedStackPlanCommitInput {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const commit = value as Record<string, unknown>
@@ -131,8 +147,8 @@ function validCommit(value: unknown): value is HostedStackPlanCommitInput {
     stringList(commit.dependencies, 32, 128) &&
     stringList(commit.reviewQuestions, 3, 500) &&
     validReaderGuide(commit.readerGuide) &&
-    Array.isArray(commit.fileGuides) && commit.fileGuides.length > 0 &&
-    commit.fileGuides.length <= 10_000 && commit.fileGuides.every(validFileGuide) &&
+    Array.isArray(commit.fileGuides) && commit.fileGuides.length <= 10_000 &&
+    commit.fileGuides.every(validFileGuide) &&
     typeof commit.confidence === 'number' && Number.isFinite(commit.confidence) &&
     commit.confidence >= 0 && commit.confidence <= 1 &&
     stringList(commit.assumptions, 20, 500) &&
@@ -143,6 +159,7 @@ function validCommit(value: unknown): value is HostedStackPlanCommitInput {
 export function validateHostedStackPlan(
   value: unknown,
   sourceSegments: readonly HostedSourceSegment[],
+  options: {readonly enforceGuideDepth?: boolean} = {},
 ): HostedStackPlan {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throwInvalid()
@@ -162,6 +179,7 @@ export function validateHostedStackPlan(
   const seenIds = new Set<string>()
   const normalizedCommits: HostedStackPlanCommit[] = []
   const guideDepthDeficits: HostedFileGuideDepthDeficit[] = []
+  const fileGuideCoverageIssues: HostedFileGuideCoverageIssue[] = []
   const commits = plan.commits as HostedStackPlanCommitInput[]
   const segmentAssignments = new Map<string, string[]>()
   const unknownSegments = new Set<string>()
@@ -202,7 +220,13 @@ export function validateHostedStackPlan(
       new Set(guidedFiles).size !== guidedFiles.length ||
       guidedFiles.some((file) => !declaredFiles.has(file))
     ) {
-      throwInvalid('Gemini fileGuides must cover every file in their Rephrased Commit exactly once.')
+      fileGuideCoverageIssues.push({
+        commitId: commit.id,
+        expectedFiles: [...declaredFiles],
+        actualFiles: guidedFiles,
+      })
+      normalizedCommits.push({...commit, files: guidedFiles})
+      continue
     }
     for (const guide of commit.fileGuides) {
       const fileSegments = commit.segments
@@ -225,7 +249,10 @@ export function validateHostedStackPlan(
     }
     normalizedCommits.push({...commit, files: guidedFiles})
   }
-  if (guideDepthDeficits.length > 0) {
+  if (fileGuideCoverageIssues.length > 0) {
+    throw new HostedFileGuideCoverageError(fileGuideCoverageIssues)
+  }
+  if (guideDepthDeficits.length > 0 && options.enforceGuideDepth !== false) {
     throw new HostedFileGuideDepthError(guideDepthDeficits)
   }
   return {

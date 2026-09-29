@@ -113,6 +113,17 @@ function fileGuideRepairInteraction(
   return interaction({fileGuides: [{commitId, ...guide}]})
 }
 
+function fileGuideCoverageInteraction(
+  guides: Array<{
+    commitId: string
+    guide: (typeof validPlan.commits)[number]['fileGuides'][number]
+  }>,
+) {
+  return interaction({
+    fileGuides: guides.map(({commitId, guide}) => ({commitId, ...guide})),
+  })
+}
+
 function segmentAssignmentInteraction(plan: typeof validPlan) {
   return interaction({
     commits: plan.commits.map((commit) => ({id: commit.id, segments: commit.segments})),
@@ -241,7 +252,7 @@ describe('Gemini hosted stack provider', () => {
     })).rejects.toMatchObject({diagnostic: {code: 'PROVIDER_OUTPUT_INVALID'}})
   })
 
-  it('rejects a concrete guide whose depth is too short for its assigned change', async () => {
+  it('keeps the stack reviewable when focused guide-depth repair remains too short', async () => {
     const badPlan = structuredClone(validPlan)
     badPlan.commits[0].fileGuides[0] = {
       path: 'src/runtime.cc',
@@ -260,7 +271,7 @@ describe('Gemini hosted stack provider', () => {
         badPlan.commits[0].fileGuides[0],
       )))
     const sleepImpl = vi.fn().mockResolvedValue(undefined)
-    await expect(generateGeminiStackPlan({
+    const result = await generateGeminiStackPlan({
       configuration: {provider: 'gemini', model: 'gemini-3.8-flash', apiKey: 'secret-key', maxDiffBytes: 1_000_000},
       task,
       changedFiles: ['src/runtime.cc', 'test/runtime_test.cc'],
@@ -268,12 +279,8 @@ describe('Gemini hosted stack provider', () => {
       unifiedDiff: 'diff --git',
       fetchImpl,
       sleepImpl,
-    })).rejects.toMatchObject({
-      diagnostic: {
-        code: 'PROVIDER_OUTPUT_INVALID',
-        message: expect.stringContaining('underspecified file guide for src/runtime.cc'),
-      },
     })
+    expect(result.plan.commits[0].fileGuides[0]).toEqual(badPlan.commits[0].fileGuides[0])
     expect(fetchImpl).toHaveBeenCalledTimes(3)
     expect(sleepImpl).toHaveBeenCalledTimes(2)
   })
@@ -372,6 +379,65 @@ describe('Gemini hosted stack provider', () => {
     expect(repairBody.input).toContain('"duplicate":["segment-runtime"]')
     expect(repairBody.input).toContain('"missing":["segment-tests"]')
     expect(repairBody.response_format.schema.required).toEqual(['commits'])
+  })
+
+  it('repairs file-guide coverage for the affected commits only', async () => {
+    const badPlan = structuredClone(validPlan)
+    badPlan.commits[1].fileGuides = [{
+      ...badPlan.commits[1].fileGuides[0],
+      path: 'src/runtime.cc',
+    }]
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(interaction(badPlan))
+      .mockResolvedValueOnce(fileGuideCoverageInteraction([{
+        commitId: 'runtime-tests',
+        guide: validPlan.commits[1].fileGuides[0],
+      }]))
+    const sleepImpl = vi.fn().mockResolvedValue(undefined)
+
+    const result = await generateGeminiStackPlan({
+      configuration: {provider: 'gemini', model: 'gemini-3.8-flash', apiKey: 'secret-key', maxDiffBytes: 1_000_000},
+      task,
+      changedFiles: ['src/runtime.cc', 'test/runtime_test.cc'],
+      segments: sourceSegments,
+      unifiedDiff: 'diff --git',
+      fetchImpl,
+      sleepImpl,
+    })
+
+    expect(result.plan.commits[0].fileGuides).toEqual(validPlan.commits[0].fileGuides)
+    expect(result.plan.commits[1].fileGuides).toEqual(validPlan.commits[1].fileGuides)
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    expect(sleepImpl).toHaveBeenCalledWith(10_000)
+    const repairBody = JSON.parse(fetchImpl.mock.calls[1][1].body)
+    expect(repairBody.input).toContain('Repair only file-guide coverage')
+    expect(repairBody.input).toContain('"expectedFiles":["test/runtime_test.cc"]')
+    expect(repairBody.response_format.schema.required).toEqual(['fileGuides'])
+  })
+
+  it('uses a local guide fallback instead of blocking the stack when coverage repair fails', async () => {
+    const badPlan = structuredClone(validPlan)
+    badPlan.commits[1].fileGuides = []
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(interaction(badPlan))
+      .mockResolvedValue(interaction({fileGuides: []}))
+    const sleepImpl = vi.fn().mockResolvedValue(undefined)
+
+    const result = await generateGeminiStackPlan({
+      configuration: {provider: 'gemini', model: 'gemini-3.8-flash', apiKey: 'secret-key', maxDiffBytes: 1_000_000},
+      task,
+      changedFiles: ['src/runtime.cc', 'test/runtime_test.cc'],
+      segments: sourceSegments,
+      unifiedDiff: 'diff --git',
+      fetchImpl,
+      sleepImpl,
+    })
+
+    expect(result.plan.commits).toHaveLength(2)
+    expect(result.plan.commits[1].fileGuides).toHaveLength(1)
+    expect(result.plan.commits[1].fileGuides[0].path).toBe('test/runtime_test.cc')
+    expect(result.plan.commits[1].fileGuides[0].summary).toContain('12 added and 0 deleted lines')
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
   })
 
   it('does not include an upstream error body in safe diagnostics', async () => {

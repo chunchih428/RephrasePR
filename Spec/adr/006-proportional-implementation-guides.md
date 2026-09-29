@@ -1,6 +1,6 @@
 # ADR-006: Proportional Implementation Guides
 
-**Status:** Accepted for pre-production Review Stack generation
+**Status:** Superseded in part by ADR-007 for guide-only failure handling
 
 ## Context
 
