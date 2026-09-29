@@ -122,8 +122,18 @@ interface GeminiInteraction {
   }>
 }
 
-const providerAttemptLimit = 4
+const providerAttemptLimit = 3
 const guideRepairCooldownMilliseconds = 10_000
+
+class GeminiRateLimitError extends HostedGenerationError {
+  constructor(readonly dailyQuota: boolean) {
+    super({
+      code: 'PROVIDER_UNAVAILABLE',
+      message: 'The selected Gemini model is rate limited.',
+    })
+    this.name = 'GeminiRateLimitError'
+  }
+}
 
 function outputText(interaction: GeminiInteraction) {
   return interaction.steps
@@ -339,8 +349,9 @@ function mergeFileGuideRepairs(
   }
 }
 
-async function requestGeminiOutput(input: {
+async function requestGeminiOutputForModel(input: {
   readonly configuration: HostedAgentConfiguration
+  readonly model: string
   readonly prompt: string
   readonly schema?: typeof responseSchema | typeof fileGuideRepairResponseSchema
   readonly fetchImpl: typeof fetch
@@ -353,7 +364,7 @@ async function requestGeminiOutput(input: {
       'x-goog-api-key': input.configuration.apiKey,
     },
     body: JSON.stringify({
-      model: input.configuration.model,
+      model: input.model,
       store: false,
       input: input.prompt,
       response_format: {
@@ -403,12 +414,7 @@ async function requestGeminiOutput(input: {
   }
   if (!response.ok) {
     if (response.status === 429) {
-      throw new HostedGenerationError({
-        code: 'PROVIDER_UNAVAILABLE',
-        message: finalProviderErrorCode === 'quota_exceeded'
-          ? 'The Gemini project has exhausted its daily quota. Wait for the quota reset or increase the project quota, then generate a new task.'
-          : 'Gemini rate limiting did not recover after four attempts. Wait for provider quota to reset, then generate a new task.',
-      })
+      throw new GeminiRateLimitError(finalProviderErrorCode === 'quota_exceeded')
     }
     throw new HostedGenerationError({
       code: 'PROVIDER_UNAVAILABLE',
@@ -433,6 +439,37 @@ async function requestGeminiOutput(input: {
   return outputText(interaction)
 }
 
+async function requestGeminiOutput(input: {
+  readonly configuration: HostedAgentConfiguration
+  readonly preferredModel?: string
+  readonly prompt: string
+  readonly schema?: typeof responseSchema | typeof fileGuideRepairResponseSchema
+  readonly fetchImpl: typeof fetch
+  readonly sleepImpl: (milliseconds: number) => Promise<void>
+}) {
+  const models = [...new Set([
+    input.preferredModel,
+    input.configuration.model,
+    ...(input.configuration.fallbackModels ?? []),
+  ].filter((model): model is string => typeof model === 'string' && model.length > 0))]
+  let onlyDailyQuotaFailures = true
+  for (const model of models) {
+    try {
+      const output = await requestGeminiOutputForModel({...input, model})
+      return {output, model}
+    } catch (error) {
+      if (!(error instanceof GeminiRateLimitError)) throw error
+      if (!error.dailyQuota) onlyDailyQuotaFailures = false
+    }
+  }
+  throw new HostedGenerationError({
+    code: 'PROVIDER_UNAVAILABLE',
+    message: onlyDailyQuotaFailures
+      ? 'All configured Gemini 3.x models have exhausted their daily quota. Wait for the quota reset or increase the project quota, then generate a new task.'
+      : 'Gemini rate limiting did not recover on the primary model or its configured 3.x fallbacks. Wait for provider quota to reset, then generate a new task.',
+  })
+}
+
 export async function generateGeminiStackPlan(input: {
   readonly configuration: HostedAgentConfiguration
   readonly task: AgentTaskEnvelope
@@ -447,21 +484,27 @@ export async function generateGeminiStackPlan(input: {
     setTimeout(resolve, milliseconds)
   }))
   const originalPrompt = promptFor(input.task, input.changedFiles, input.segments, input.unifiedDiff)
-  const initialOutput = await requestGeminiOutput({
+  const initialResult = await requestGeminiOutput({
     configuration: input.configuration,
     prompt: originalPrompt,
     fetchImpl,
     sleepImpl,
   })
-  let plan = parsePlanOutput(initialOutput) as RawPlan
+  let selectedModel = initialResult.model
+  const usedModels = [selectedModel]
+  let plan = parsePlanOutput(initialResult.output) as RawPlan
   for (let repairAttempt = 0; repairAttempt < 2; repairAttempt += 1) {
     try {
-      return validateHostedStackPlan(plan, input.segments)
+      return {
+        plan: validateHostedStackPlan(plan, input.segments),
+        model: usedModels.join('+'),
+      }
     } catch (error) {
       if (!(error instanceof HostedFileGuideDepthError)) throw error
       await sleepImpl(guideRepairCooldownMilliseconds)
-      const repairedOutput = await requestGeminiOutput({
+      const repairedResult = await requestGeminiOutput({
         configuration: input.configuration,
+        preferredModel: selectedModel,
         prompt: fileGuideRepairPrompt({
           plan,
           deficits: error.deficits,
@@ -472,8 +515,17 @@ export async function generateGeminiStackPlan(input: {
         fetchImpl,
         sleepImpl,
       })
-      plan = mergeFileGuideRepairs(plan, parsePlanOutput(repairedOutput), error.deficits) as RawPlan
+      selectedModel = repairedResult.model
+      if (!usedModels.includes(selectedModel)) usedModels.push(selectedModel)
+      plan = mergeFileGuideRepairs(
+        plan,
+        parsePlanOutput(repairedResult.output),
+        error.deficits,
+      ) as RawPlan
     }
   }
-  return validateHostedStackPlan(plan, input.segments)
+  return {
+    plan: validateHostedStackPlan(plan, input.segments),
+    model: usedModels.join('+'),
+  }
 }

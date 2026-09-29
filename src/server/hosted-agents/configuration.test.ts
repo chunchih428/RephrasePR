@@ -27,12 +27,31 @@ describe('hosted-agent configuration', () => {
       GEMINI_API_KEY: 'secret',
       REVIEW_STACK_GEMINI_MODEL: 'gemini-3.8-flash',
     }
-    expect(getHostedAgentConfiguration(environment)).toMatchObject({apiKey: 'secret'})
+    expect(getHostedAgentConfiguration(environment)).toMatchObject({
+      apiKey: 'secret',
+      fallbackModels: ['gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'],
+    })
     expect(hostedAgentAvailability(environment)).toEqual({
       available: true,
       provider: 'gemini',
       model: 'gemini-3.8-flash',
     })
     expect(JSON.stringify(hostedAgentAvailability(environment))).not.toContain('secret')
+  })
+
+  it('accepts only bounded Gemini 3.x text fallbacks', () => {
+    expect(getHostedAgentConfiguration({
+      REVIEW_STACK_DEPLOYMENT_TIER: 'local',
+      REVIEW_STACK_HOSTED_AGENT_MODE: 'gemini',
+      GEMINI_API_KEY: 'secret',
+      REVIEW_STACK_GEMINI_MODEL: 'gemini-3.5-flash-lite',
+      REVIEW_STACK_GEMINI_FALLBACK_MODELS: [
+        'gemini-3.5-flash',
+        'gemini-3.5-flash-lite',
+        'gemini-2.5-flash',
+        'arbitrary-model',
+        'gemini-3.5-flash',
+      ].join(','),
+    })).toMatchObject({fallbackModels: ['gemini-3.5-flash']})
   })
 })

@@ -25,7 +25,7 @@ export async function runHostedGeneration(taskId: string) {
     await updateHostedGenerationJob(taskId, 'preparing-source')
     const source = await loadHostedSourceContext(job.task, configuration.maxDiffBytes)
     await updateHostedGenerationJob(taskId, 'planning')
-    const plan = await generateGeminiStackPlan({
+    const generated = await generateGeminiStackPlan({
       configuration,
       task: job.task,
       changedFiles: source.changedFiles,
@@ -35,8 +35,8 @@ export async function runHostedGeneration(taskId: string) {
     await updateHostedGenerationJob(taskId, 'packaging')
     const bundle = await buildHostedReviewStackBundle({
       task: job.task,
-      model: configuration.model,
-      plan,
+      model: generated.model,
+      plan: generated.plan,
       source,
     })
     await writeHostedGenerationOutput(taskId, bundle)

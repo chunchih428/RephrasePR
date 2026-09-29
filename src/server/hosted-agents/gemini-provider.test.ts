@@ -125,7 +125,8 @@ describe('Gemini hosted stack provider', () => {
       fetchImpl,
     })
 
-    expect(result.commits).toHaveLength(2)
+    expect(result.plan.commits).toHaveLength(2)
+    expect(result.model).toBe('gemini-3.8-flash')
     const [, request] = fetchImpl.mock.calls[0]
     expect(request.headers['x-goog-api-key']).toBe('secret-key')
     expect(request.body).not.toContain('secret-key')
@@ -179,7 +180,7 @@ describe('Gemini hosted stack provider', () => {
       fetchImpl: vi.fn().mockResolvedValue(interaction(reorderedPlan)),
     })
 
-    expect(result.commits[0].files).toEqual(['test/runtime_test.cc', 'src/runtime.cc'])
+    expect(result.plan.commits[0].files).toEqual(['test/runtime_test.cc', 'src/runtime.cc'])
   })
 
   it('allows separate regions of one file to become different Rephrased Commits', async () => {
@@ -209,7 +210,7 @@ describe('Gemini hosted stack provider', () => {
       fetchImpl: vi.fn().mockResolvedValue(interaction(plan)),
     })
 
-    expect(result.commits.map((commit) => commit.files)).toEqual([
+    expect(result.plan.commits.map((commit) => commit.files)).toEqual([
       ['src/runtime.cc'],
       ['src/runtime.cc'],
     ])
@@ -300,7 +301,7 @@ describe('Gemini hosted stack provider', () => {
       sleepImpl,
     })
 
-    expect(result.commits).toHaveLength(2)
+    expect(result.plan.commits).toHaveLength(2)
     expect(fetchImpl).toHaveBeenCalledTimes(2)
     expect(sleepImpl).toHaveBeenCalledWith(10_000)
     const repairBody = JSON.parse(fetchImpl.mock.calls[1][1].body)
@@ -354,7 +355,7 @@ describe('Gemini hosted stack provider', () => {
       sleepImpl,
     })
 
-    expect(result.commits).toHaveLength(2)
+    expect(result.plan.commits).toHaveLength(2)
     expect(fetchImpl).toHaveBeenCalledTimes(2)
     expect(sleepImpl).toHaveBeenCalledWith(1_000)
   })
@@ -378,7 +379,7 @@ describe('Gemini hosted stack provider', () => {
       sleepImpl,
     })
 
-    expect(result.commits).toHaveLength(2)
+    expect(result.plan.commits).toHaveLength(2)
     expect(fetchImpl).toHaveBeenCalledTimes(2)
     expect(sleepImpl).toHaveBeenCalledWith(12_000)
   })
@@ -400,14 +401,54 @@ describe('Gemini hosted stack provider', () => {
     })).rejects.toMatchObject({
       diagnostic: {
         code: 'PROVIDER_UNAVAILABLE',
-        message: 'Gemini rate limiting did not recover after four attempts. Wait for provider quota to reset, then generate a new task.',
+        message: 'Gemini rate limiting did not recover on the primary model or its configured 3.x fallbacks. Wait for provider quota to reset, then generate a new task.',
       },
     })
-    expect(fetchImpl).toHaveBeenCalledTimes(4)
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
     expect(sleepImpl.mock.calls.map(([milliseconds]) => milliseconds)).toEqual([
       15_000,
       30_000,
-      60_000,
+    ])
+  })
+
+  it('falls back to another configured Gemini 3.x model after primary rate limiting', async () => {
+    const requestedModels: string[] = []
+    const fetchImpl = vi.fn().mockImplementation((_url, request) => {
+      const model = JSON.parse(request.body).model as string
+      requestedModels.push(model)
+      return Promise.resolve(model === 'gemini-3.5-flash-lite'
+        ? new Response('rate limited', {status: 429})
+        : interaction(validPlan))
+    })
+    const sleepImpl = vi.fn().mockResolvedValue(undefined)
+
+    const result = await generateGeminiStackPlan({
+      configuration: {
+        provider: 'gemini',
+        model: 'gemini-3.5-flash-lite',
+        fallbackModels: ['gemini-3.5-flash'],
+        apiKey: 'secret-key',
+        maxDiffBytes: 1_000_000,
+      },
+      task,
+      changedFiles: ['src/runtime.cc', 'test/runtime_test.cc'],
+      segments: sourceSegments,
+      unifiedDiff: 'diff --git',
+      fetchImpl,
+      sleepImpl,
+    })
+
+    expect(result.model).toBe('gemini-3.5-flash')
+    expect(result.plan.commits).toHaveLength(2)
+    expect(requestedModels).toEqual([
+      'gemini-3.5-flash-lite',
+      'gemini-3.5-flash-lite',
+      'gemini-3.5-flash-lite',
+      'gemini-3.5-flash',
+    ])
+    expect(sleepImpl.mock.calls.map(([milliseconds]) => milliseconds)).toEqual([
+      15_000,
+      30_000,
     ])
   })
 
@@ -428,7 +469,7 @@ describe('Gemini hosted stack provider', () => {
     })).rejects.toMatchObject({
       diagnostic: {
         code: 'PROVIDER_UNAVAILABLE',
-        message: 'The Gemini project has exhausted its daily quota. Wait for the quota reset or increase the project quota, then generate a new task.',
+        message: 'All configured Gemini 3.x models have exhausted their daily quota. Wait for the quota reset or increase the project quota, then generate a new task.',
       },
     })
     expect(fetchImpl).toHaveBeenCalledTimes(1)

@@ -10,7 +10,8 @@ export function spawnHostedGenerationWorker(taskId: string) {
   const allowed = new Set([
     'COMSPEC', 'GEMINI_API_KEY', 'LANG', 'LC_ALL', 'NODE_ENV', 'PATH', 'PATHEXT',
     'REVIEW_STACK_DATA_ROOT', 'REVIEW_STACK_DEPLOYMENT_TIER',
-    'REVIEW_STACK_GEMINI_MODEL', 'REVIEW_STACK_HOSTED_AGENT_MODE',
+    'REVIEW_STACK_GEMINI_FALLBACK_MODELS', 'REVIEW_STACK_GEMINI_MODEL',
+    'REVIEW_STACK_HOSTED_AGENT_MODE',
     'REVIEW_STACK_HOSTED_MAX_DIFF_BYTES', 'SYSTEMROOT', 'TEMP', 'TMP', 'TMPDIR', 'WINDIR',
   ])
   const workerEnvironment: NodeJS.ProcessEnv = {NODE_ENV: process.env.NODE_ENV ?? 'development'}
