@@ -96,6 +96,22 @@ export class HostedFileGuideDepthError extends HostedGenerationError {
   }
 }
 
+export interface HostedSegmentAssignmentIssue {
+  readonly unknown: readonly string[]
+  readonly duplicate: readonly string[]
+  readonly missing: readonly string[]
+}
+
+export class HostedSegmentAssignmentError extends HostedGenerationError {
+  constructor(readonly issue: HostedSegmentAssignmentIssue) {
+    super({
+      code: 'PROVIDER_OUTPUT_INVALID',
+      message: 'Gemini returned an unknown or duplicate change segment.',
+    })
+    this.name = 'HostedSegmentAssignmentError'
+  }
+}
+
 function validCommit(value: unknown): value is HostedStackPlanCommitInput {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const commit = value as Record<string, unknown>
@@ -143,11 +159,13 @@ export function validateHostedStackPlan(
   ) throwInvalid()
 
   const segmentById = new Map(sourceSegments.map((segment) => [segment.id, segment]))
-  const assignedSegments = new Set<string>()
   const seenIds = new Set<string>()
   const normalizedCommits: HostedStackPlanCommit[] = []
   const guideDepthDeficits: HostedFileGuideDepthDeficit[] = []
-  for (const commit of plan.commits as HostedStackPlanCommitInput[]) {
+  const commits = plan.commits as HostedStackPlanCommitInput[]
+  const segmentAssignments = new Map<string, string[]>()
+  const unknownSegments = new Set<string>()
+  for (const commit of commits) {
     if (seenIds.has(commit.id)) throwInvalid('Gemini returned duplicate Rephrased Commit IDs.')
     for (const dependency of commit.dependencies) {
       if (!seenIds.has(dependency)) {
@@ -155,11 +173,28 @@ export function validateHostedStackPlan(
       }
     }
     for (const segmentId of commit.segments) {
-      if (!segmentById.has(segmentId) || assignedSegments.has(segmentId)) {
-        throwInvalid('Gemini returned an unknown or duplicate change segment.')
-      }
-      assignedSegments.add(segmentId)
+      if (!segmentById.has(segmentId)) unknownSegments.add(segmentId)
+      else segmentAssignments.set(segmentId, [
+        ...(segmentAssignments.get(segmentId) ?? []),
+        commit.id,
+      ])
     }
+    seenIds.add(commit.id)
+  }
+  const duplicateSegments = [...segmentAssignments]
+    .filter(([, commitIds]) => commitIds.length > 1)
+    .map(([segmentId]) => segmentId)
+  const missingSegments = [...segmentById.keys()]
+    .filter((segmentId) => !segmentAssignments.has(segmentId))
+  if (unknownSegments.size > 0 || duplicateSegments.length > 0 || missingSegments.length > 0) {
+    throw new HostedSegmentAssignmentError({
+      unknown: [...unknownSegments],
+      duplicate: duplicateSegments,
+      missing: missingSegments,
+    })
+  }
+
+  for (const commit of commits) {
     const declaredFiles = new Set(commit.segments.map((segmentId) => segmentById.get(segmentId)!.path))
     const guidedFiles = commit.fileGuides.map((guide) => guide.path)
     if (
@@ -189,10 +224,6 @@ export function validateHostedStackPlan(
       }
     }
     normalizedCommits.push({...commit, files: guidedFiles})
-    seenIds.add(commit.id)
-  }
-  if (assignedSegments.size !== segmentById.size) {
-    throwInvalid('Gemini did not assign every change segment exactly once.')
   }
   if (guideDepthDeficits.length > 0) {
     throw new HostedFileGuideDepthError(guideDepthDeficits)

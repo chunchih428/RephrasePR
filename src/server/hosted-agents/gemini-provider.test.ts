@@ -113,6 +113,12 @@ function fileGuideRepairInteraction(
   return interaction({fileGuides: [{commitId, ...guide}]})
 }
 
+function segmentAssignmentInteraction(plan: typeof validPlan) {
+  return interaction({
+    commits: plan.commits.map((commit) => ({id: commit.id, segments: commit.segments})),
+  })
+}
+
 describe('Gemini hosted stack provider', () => {
   it('uses a server-only header, stateless structured output, and accepts an exact segment partition', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(interaction(validPlan))
@@ -316,14 +322,56 @@ describe('Gemini hosted stack provider', () => {
   it('rejects a plan that invents or omits change segments', async () => {
     const badPlan = structuredClone(validPlan)
     badPlan.commits[1].segments = ['invented-segment']
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(interaction(badPlan))
+      .mockImplementation(() => Promise.resolve(segmentAssignmentInteraction(badPlan)))
+    const sleepImpl = vi.fn().mockResolvedValue(undefined)
     await expect(generateGeminiStackPlan({
       configuration: {provider: 'gemini', model: 'gemini-3.8-flash', apiKey: 'secret-key', maxDiffBytes: 1_000_000},
       task,
       changedFiles: ['src/runtime.cc', 'test/runtime_test.cc'],
       segments: sourceSegments,
       unifiedDiff: 'diff --git',
-      fetchImpl: vi.fn().mockResolvedValue(interaction(badPlan)),
+      fetchImpl,
+      sleepImpl,
     })).rejects.toMatchObject({diagnostic: {code: 'PROVIDER_OUTPUT_INVALID'}})
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
+    expect(sleepImpl).toHaveBeenCalledTimes(2)
+  })
+
+  it('repairs unknown, duplicate, and missing segment assignments without replacing commits', async () => {
+    const badPlan = structuredClone(validPlan)
+    badPlan.commits[1].segments = ['segment-runtime', 'invented-segment']
+    const fetchImpl = vi.fn()
+      .mockResolvedValueOnce(interaction(badPlan))
+      .mockResolvedValueOnce(segmentAssignmentInteraction(validPlan))
+    const sleepImpl = vi.fn().mockResolvedValue(undefined)
+
+    const result = await generateGeminiStackPlan({
+      configuration: {provider: 'gemini', model: 'gemini-3.8-flash', apiKey: 'secret-key', maxDiffBytes: 1_000_000},
+      task,
+      changedFiles: ['src/runtime.cc', 'test/runtime_test.cc'],
+      segments: sourceSegments,
+      unifiedDiff: 'diff --git',
+      fetchImpl,
+      sleepImpl,
+    })
+
+    expect(result.plan.commits.map((commit) => ({
+      id: commit.id,
+      segments: commit.segments,
+    }))).toEqual(validPlan.commits.map((commit) => ({
+      id: commit.id,
+      segments: commit.segments,
+    })))
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    expect(sleepImpl).toHaveBeenCalledWith(10_000)
+    const repairBody = JSON.parse(fetchImpl.mock.calls[1][1].body)
+    expect(repairBody.input).toContain('Repair only the change-segment assignments')
+    expect(repairBody.input).toContain('"unknown":["invented-segment"]')
+    expect(repairBody.input).toContain('"duplicate":["segment-runtime"]')
+    expect(repairBody.input).toContain('"missing":["segment-tests"]')
+    expect(repairBody.response_format.schema.required).toEqual(['commits'])
   })
 
   it('does not include an upstream error body in safe diagnostics', async () => {
