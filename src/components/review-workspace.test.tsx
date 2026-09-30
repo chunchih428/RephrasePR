@@ -159,6 +159,8 @@ describe('ReviewWorkspace', () => {
     expect(html.match(/>Split<\/b>/g)).toHaveLength(1)
     expect(html).not.toContain('Submit review for this Rephrased Commit')
     expect(html).toContain('aria-label="Comment on file src/payments/provider.ts"')
+    expect(html).toContain('aria-label="Collapse file src/payments/provider.ts"')
+    expect(html).toContain('aria-expanded="true"')
     expect(html).toContain('Viewed')
     expect(html.indexOf(changedFilesLabel)).toBeLessThan(html.indexOf('aria-label="Recorded Rephrased Commit status"'))
     expect(html).toContain('Guide to this Rephrased Commit')

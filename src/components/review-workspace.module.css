@@ -631,12 +631,15 @@
 }
 
 .diffCard {
-  overflow: hidden;
+  overflow: clip;
   border: 1px solid var(--borderColor-default, #d0d7de);
   border-radius: 6px;
 }
 
 .diffHeader {
+  position: sticky;
+  z-index: 20;
+  top: 56px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -645,6 +648,29 @@
   padding: 8px 10px 8px 14px;
   border-bottom: 1px solid var(--borderColor-default, #d0d7de);
   background: var(--bgColor-muted, #f6f8fa);
+}
+
+.collapseFileButton {
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fgColor-muted, #59636e);
+  cursor: pointer;
+}
+
+.collapseFileButton:hover {
+  background: var(--control-transparent-bgColor-hover, rgba(208, 215, 222, 0.32));
+}
+
+.collapseFileButton:focus-visible {
+  outline: 2px solid var(--focus-outlineColor, #0969da);
+  outline-offset: -2px;
 }
 
 .fileReaderGuide {

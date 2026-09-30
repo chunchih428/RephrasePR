@@ -29,7 +29,7 @@ import {
 } from '@primer/octicons-react'
 import {Button, IconButton, Label, ProgressBar, Textarea} from '@primer/react'
 import Link from 'next/link'
-import {Fragment, useEffect, useRef, useState, type FormEvent} from 'react'
+import {Fragment, useEffect, useId, useRef, useState, type FormEvent} from 'react'
 
 import type {
   ChangedFile,
@@ -723,6 +723,8 @@ function FileDiffReview({
   onRemoveComment: (commentId: string) => void
   onViewedChange: (viewed: boolean) => void
 }) {
+  const contentId = useId()
+  const [isCollapsed, setIsCollapsed] = useState(false)
   const [activeLine, setActiveLine] = useState<number | null>(null)
   const [fileComposerOpen, setFileComposerOpen] = useState(false)
   const [expandedGaps, setExpandedGaps] = useState<Record<number, ExpandedGap>>({})
@@ -1043,6 +1045,21 @@ function FileDiffReview({
       <section className={styles.diffCard} aria-label={`Diff for ${file.path}`}>
         <header className={styles.diffHeader}>
           <div className={styles.diffFileName}>
+            <button
+              type="button"
+              aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} file ${file.path}`}
+              aria-controls={contentId}
+              aria-expanded={!isCollapsed}
+              className={styles.collapseFileButton}
+              title={`${isCollapsed ? 'Expand' : 'Collapse'} file`}
+              onClick={() => {
+                setActiveLine(null)
+                setFileComposerOpen(false)
+                setIsCollapsed((current) => !current)
+              }}
+            >
+              {isCollapsed ? <ChevronRightIcon size={16} /> : <ChevronDownIcon size={16} />}
+            </button>
             <FileDiffIcon size={16} />
             <strong>{file.path}</strong>
           </div>
@@ -1074,6 +1091,7 @@ function FileDiffReview({
           </div>
         </header>
 
+        {!isCollapsed ? <div id={contentId}>
         {guide && (guide.summary || guide.implementationDetails?.length > 0 || guide.reviewFocus.length > 0) ? (
           <section className={styles.fileReaderGuide} aria-label={`Guide for ${file.path}`}>
             <strong className={styles.fileGuideHeading}>Implementation guide</strong>
@@ -1220,6 +1238,7 @@ function FileDiffReview({
             ))}
           </section>
         ) : null}
+        </div> : null}
       </section>
     </div>
   )
