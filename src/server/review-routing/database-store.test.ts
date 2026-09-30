@@ -50,11 +50,13 @@ describe('database human-review persistence', () => {
     vi.clearAllMocks()
   })
 
-  it('atomically records an approval state, append-only event, audit, and outbox item', async () => {
+  it.each(['HIGH', 'LOW'] as const)(
+    'atomically records an approval state, append-only event, audit, and outbox item for a %s-level unit',
+    async (level) => {
     vi.stubEnv('NODE_ENV', 'development')
     vi.stubEnv('DATABASE_URL', 'postgresql://local/test')
     vi.stubEnv('REVIEW_STACK_GITHUB_MODE', 'database')
-    mocks.prisma.stackRevision.findUnique.mockResolvedValue(target())
+    mocks.prisma.stackRevision.findUnique.mockResolvedValue(target(level))
     mocks.transaction.humanReviewState.findUnique.mockResolvedValue(null)
     mocks.transaction.humanReviewState.create.mockResolvedValue({
       id: 'human-review:1001:database-commit-1',
@@ -97,23 +99,8 @@ describe('database human-review persistence', () => {
     }))
     expect(mocks.transaction.auditEvent.create).toHaveBeenCalledOnce()
     expect(mocks.transaction.outboxEvent.create).toHaveBeenCalledOnce()
-  })
-
-  it('keeps low-level units on the Agent Check route', async () => {
-    vi.stubEnv('NODE_ENV', 'development')
-    vi.stubEnv('DATABASE_URL', 'postgresql://local/test')
-    vi.stubEnv('REVIEW_STACK_GITHUB_MODE', 'database')
-    mocks.prisma.stackRevision.findUnique.mockResolvedValue(target('LOW'))
-
-    await expect(approvePersistedRephrasedCommit({
-      stackRevisionId: 'stack-revision-1',
-      stableKey: 'commit-1',
-      actorId: '1001',
-      expectedVersion: 0,
-      idempotencyKey: 'approval-key-0002',
-    })).rejects.toMatchObject({code: 'INVALID_REQUEST'})
-    expect(mocks.prisma.$transaction).not.toHaveBeenCalled()
-  })
+    },
+  )
 
   it('atomically records comment review content without copying private text into audit or outbox', async () => {
     vi.stubEnv('NODE_ENV', 'development')

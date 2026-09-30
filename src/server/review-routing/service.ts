@@ -124,12 +124,6 @@ export class ReviewRoutingService {
     if (!target.stackIsVerified) {
       throw new ReviewRoutingError('STACK_NOT_VERIFIED', 'Human review requires a verified Stack Revision.')
     }
-    if (target.originalLevel === 'low' && input.action !== 'start') {
-      throw new ReviewRoutingError(
-        'INVALID_REQUEST',
-        'Low-level review units require an Agent Check unless an audited override changes routing.',
-      )
-    }
     if (input.action !== 'start' && !(await this.roleAuthorization.canSeniorReview(access.identity, target))) {
       throw new ReviewRoutingError(
         'SENIOR_REVIEW_REQUIRED',

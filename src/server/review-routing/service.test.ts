@@ -170,11 +170,11 @@ describe('ReviewRoutingService', () => {
     expect(store.events()).toHaveLength(0)
   })
 
-  it('keeps low-level checks separate from human approval', async () => {
+  it('allows low-level human approval without treating it as an Agent Check', async () => {
     const {service} = createHarness({target: {...target, originalLevel: 'low'}})
 
-    await expect(service.appendHumanReview(command())).rejects.toMatchObject({
-      code: 'INVALID_REQUEST',
+    await expect(service.appendHumanReview(command())).resolves.toMatchObject({
+      record: {state: 'approved'},
     })
   })
 

@@ -79,6 +79,29 @@ describe('ReviewWorkspace', () => {
     expect(html).not.toContain('Comment persistence is not connected yet')
   })
 
+  it('allows an authorized approval for a low-level Rephrased Commit', () => {
+    const commit = fixtureWorkspace.activeStack.commits.find((candidate) => candidate.level === 'low')!
+    const html = renderToString(
+      <CommitReviewDialog
+        commit={commit}
+        comment=""
+        decision="approve"
+        pendingComments={[]}
+        reviewState={{status: 'pending', version: 0}}
+        submitReview={vi.fn()}
+        onClose={vi.fn()}
+        onCommentChange={vi.fn()}
+        onDecisionChange={vi.fn()}
+        onRemoveComment={vi.fn()}
+        onSubmitted={vi.fn()}
+      />,
+    ).replaceAll('<!-- -->', '')
+
+    expect(html).toContain('Record an authorized approval for this exact Review Round and Stack.')
+    expect(html).toContain('<button type="submit">Approve commit</button>')
+    expect(html).not.toContain('Low-level commits are completed by Agent review')
+  })
+
   it('uses a compact Rephrased Commit selector above the full-width review', () => {
     const html = renderToString(<ReviewWorkspace workspace={fixtureWorkspace} />)
       .replaceAll('<!-- -->', '')
@@ -263,16 +286,30 @@ describe('ReviewWorkspace', () => {
     expect(html).toContain('selected_provider;')
   })
 
-  it('keeps Approval separate from completion for a low-level Agent-routed unit', () => {
+  it('keeps pending Approval separate from completion for a low-level Agent-routed unit', () => {
     const html = renderToString(
       <ReviewWorkspace workspace={fixtureWorkspace} initialCommitId="commit-generated-client" />,
     )
 
-    expect(html).toContain('aria-label="Approval: Not required"')
+    expect(html).toContain('aria-label="Approval: Pending"')
     expect(html).toContain('disabled=""')
     expect(html).toContain('Agent review')
     expect(html).toContain('Approval')
     expect(html).not.toContain('Senior review')
+  })
+
+  it('records low-level Approval without completing its independent Agent review', () => {
+    const commit = fixtureWorkspace.activeStack.commits.find((candidate) => candidate.level === 'low')!
+    const html = renderToString(
+      <ReviewWorkspace
+        initialCommitId={commit.id}
+        initialReviewStates={{[commit.id]: {status: 'approved', version: 1}}}
+        workspace={fixtureWorkspace}
+      />,
+    )
+
+    expect(html).toContain('aria-label="Approval: Approved"')
+    expect(html).toContain('aria-label="Agent review: Pending"')
   })
 
   it('does not add a separate Senior-scope completion banner', () => {

@@ -180,12 +180,6 @@ export async function recordPersistedRephrasedCommitReview(input: {
       'This Stack Revision is not the current Active Stack and cannot be approved.',
     )
   }
-  if (commit.level === 'LOW' && input.decision === 'approve') {
-    throw new ReviewRoutingError(
-      'INVALID_REQUEST',
-      'Low-level review units require an Agent Check and do not require approval.',
-    )
-  }
   if (!Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 0) {
     throw new ReviewRoutingError('INVALID_REQUEST', 'The expected review version is invalid.')
   }

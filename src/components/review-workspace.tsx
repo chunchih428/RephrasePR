@@ -208,7 +208,6 @@ function getAgentReviewState(commit: ReframedCommit): ReviewLaneState {
 function getApprovalState(commit: ReframedCommit): ReviewLaneState {
   if (commit.status === 'senior-approved') return {label: 'Approved', tone: 'complete'}
   if (commit.status === 'agent-warning') return {label: 'Escalated', tone: 'attention'}
-  if (commit.level === 'low') return {label: 'Not required', tone: 'muted'}
   return {label: 'Pending', tone: 'pending'}
 }
 
@@ -1283,7 +1282,7 @@ export function CommitReviewDialog({
 }) {
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const canSeniorApprove = Boolean(submitReview) && commit.level !== 'low' && reviewState.status !== 'approved'
+  const canApprove = Boolean(submitReview) && reviewState.status !== 'approved'
   const canSubmitComment = Boolean(submitReview) && (pendingComments.length > 0 || comment.trim().length > 0)
 
   useEffect(() => {
@@ -1402,30 +1401,28 @@ export function CommitReviewDialog({
             <input type="radio" name="review-decision" checked={decision === 'comment'} onChange={() => onDecisionChange('comment')} />
             <span><strong>Comment</strong><small>Submit feedback without approving this Rephrased Commit.</small></span>
           </label>
-          <label className={!canSeniorApprove ? styles.disabledChoice : undefined}>
+          <label className={!canApprove ? styles.disabledChoice : undefined}>
             <input
               type="radio"
               name="review-decision"
               checked={decision === 'approve'}
-              disabled={!canSeniorApprove}
+              disabled={!canApprove}
               onChange={() => onDecisionChange('approve')}
             />
             <span>
               <strong>Approve commit</strong>
-              <small>{canSeniorApprove
+              <small>{canApprove
                 ? 'Record an authorized approval for this exact Review Round and Stack.'
                 : !submitReview
                   ? 'Authenticated approval submission is unavailable for this Review Stack.'
-                : reviewState.status === 'approved'
-                  ? 'This Rephrased Commit is already approved.'
-                  : 'Low-level commits are completed by Agent review and do not require approval.'}</small>
+                  : 'This Rephrased Commit is already approved.'}</small>
             </span>
           </label>
         </fieldset>
         <div className={styles.submitReviewRow}>
           <span>The review and its comments are recorded in Review Stack only; they do not mutate the GitHub pull request.</span>
           <Button
-            disabled={isSubmitting || (decision === 'approve' ? !canSeniorApprove : !canSubmitComment)}
+            disabled={isSubmitting || (decision === 'approve' ? !canApprove : !canSubmitComment)}
             type="submit"
             variant="primary"
           >
