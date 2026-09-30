@@ -1072,7 +1072,19 @@ function FileDiffReview({
               </span>
             ) : null}
             <label className={styles.viewedControl}>
-              <input type="checkbox" checked={isViewed} onChange={(event) => onViewedChange(event.target.checked)} />
+              <input
+                type="checkbox"
+                checked={isViewed}
+                onChange={(event) => {
+                  const viewed = event.target.checked
+                  onViewedChange(viewed)
+                  if (viewed) {
+                    setActiveLine(null)
+                    setFileComposerOpen(false)
+                    setIsCollapsed(true)
+                  }
+                }}
+              />
               Viewed
             </label>
             <IconButton
