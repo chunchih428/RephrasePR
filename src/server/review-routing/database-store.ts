@@ -1,6 +1,13 @@
 import {createHash} from 'node:crypto'
 
 import {Prisma} from '@/generated/prisma'
+import {
+  normalizeOverallComment,
+  normalizeReviewComments,
+  type ReviewCommentInput,
+  type ReviewSubmissionDecision,
+  type SubmittedReviewComment,
+} from '@/domain/review-comments'
 import {prisma} from '@/server/db/prisma'
 import {durableReviewStackPersistenceEnabled} from '@/server/reviewstack/database-persistence'
 import {ReviewRoutingError} from './errors'
@@ -9,25 +16,60 @@ function viewStatus(status: 'PENDING' | 'IN_REVIEW' | 'APPROVED' | 'CHANGES_REQU
   return status.toLowerCase() as 'pending' | 'in_review' | 'approved' | 'changes_requested'
 }
 
-export async function readPersistedHumanReviewStates(
+export async function readPersistedReviewSnapshot(
   stackRevisionId: string,
   stableKeys: readonly string[],
   actorId: string,
 ) {
-  if (!durableReviewStackPersistenceEnabled() || stableKeys.length === 0) return {}
+  if (!durableReviewStackPersistenceEnabled() || stableKeys.length === 0) {
+    return {states: {}, submittedComments: {}}
+  }
   const records = await prisma.humanReviewState.findMany({
     where: {
       actorId,
       stackRevisionId,
       reframedCommit: {stableKey: {in: [...stableKeys]}},
     },
-    include: {reframedCommit: {select: {stableKey: true}}},
+    include: {
+      reframedCommit: {select: {stableKey: true}},
+      events: {
+        select: {id: true, occurredAt: true, comments: true},
+        orderBy: {occurredAt: 'asc'},
+      },
+    },
   })
-  return Object.fromEntries(records.map((record) => [record.reframedCommit.stableKey, {
-    status: viewStatus(record.status),
-    version: record.version,
-    updatedAt: record.updatedAt.toISOString(),
-  }]))
+  const states: Record<string, {
+    status: 'pending' | 'in_review' | 'approved' | 'changes_requested'
+    version: number
+    updatedAt: string
+  }> = {}
+  const submittedComments: Record<string, SubmittedReviewComment[]> = {}
+  for (const record of records) {
+    const stableKey = record.reframedCommit.stableKey
+    states[stableKey] = {
+      status: viewStatus(record.status),
+      version: record.version,
+      updatedAt: record.updatedAt.toISOString(),
+    }
+    for (const event of record.events) {
+      let comments: ReviewCommentInput[]
+      try {
+        comments = normalizeReviewComments(event.comments ?? [])
+      } catch {
+        continue
+      }
+      const submittedAt = event.occurredAt.toISOString()
+      submittedComments[stableKey] = [
+        ...(submittedComments[stableKey] ?? []),
+        ...comments.map((comment, index) => ({
+          ...comment,
+          id: `${event.id}:${index}`,
+          submittedAt,
+        })),
+      ]
+    }
+  }
+  return {states, submittedComments}
 }
 
 export async function readPersistedReviewTarget(stackRevisionId: string, stableKey?: string) {
@@ -54,12 +96,15 @@ export async function readPersistedReviewTarget(stackRevisionId: string, stableK
 
 export type PersistedReviewTarget = NonNullable<Awaited<ReturnType<typeof readPersistedReviewTarget>>>
 
-export async function approvePersistedRephrasedCommit(input: {
+export async function recordPersistedRephrasedCommitReview(input: {
   stackRevisionId: string
   stableKey: string
   actorId: string
   expectedVersion: number
   idempotencyKey: string
+  decision: ReviewSubmissionDecision
+  overallComment: string
+  comments: readonly ReviewCommentInput[]
 }, preloadedTarget?: PersistedReviewTarget) {
   const target = preloadedTarget ?? await readPersistedReviewTarget(input.stackRevisionId, input.stableKey)
   const commit = target?.commit
@@ -75,7 +120,7 @@ export async function approvePersistedRephrasedCommit(input: {
       'This Stack Revision is not the current Active Stack and cannot be approved.',
     )
   }
-  if (commit.level === 'LOW') {
+  if (commit.level === 'LOW' && input.decision === 'approve') {
     throw new ReviewRoutingError(
       'INVALID_REQUEST',
       'Low-level review units require an Agent Check and do not require approval.',
@@ -87,9 +132,25 @@ export async function approvePersistedRephrasedCommit(input: {
   if (!/^[A-Za-z0-9][A-Za-z0-9_.:-]{15,127}$/.test(input.idempotencyKey)) {
     throw new ReviewRoutingError('INVALID_IDEMPOTENCY_KEY', 'A valid idempotency key is required.')
   }
+  let comments: ReviewCommentInput[]
+  let overallComment: string
+  try {
+    comments = normalizeReviewComments(input.comments)
+    overallComment = normalizeOverallComment(input.overallComment)
+  } catch (error) {
+    throw new ReviewRoutingError(
+      'INVALID_REQUEST',
+      error instanceof Error ? error.message : 'The review comments are invalid.',
+    )
+  }
+  if (input.decision === 'comment' && comments.length === 0 && !overallComment) {
+    throw new ReviewRoutingError('INVALID_REQUEST', 'Add a comment before submitting a comment review.')
+  }
   const requestSha256 = createHash('sha256').update(JSON.stringify({
-    action: 'approve',
+    action: input.decision,
+    comments,
     expectedVersion: input.expectedVersion,
+    overallComment,
     reviewRoundId: target.revision.reviewRoundId,
     stackRevisionId: target.revision.id,
     reframedCommitId: commit.id,
@@ -117,6 +178,11 @@ export async function approvePersistedRephrasedCommit(input: {
           status: viewStatus(replay.toStatus),
           version: replay.resultingVersion,
           updatedAt: replay.occurredAt.toISOString(),
+          submittedComments: normalizeReviewComments(replay.comments ?? []).map((comment, index) => ({
+            ...comment,
+            id: `${replay.id}:${index}`,
+            submittedAt: replay.occurredAt.toISOString(),
+          })),
         }
       }
     } else {
@@ -133,10 +199,15 @@ export async function approvePersistedRephrasedCommit(input: {
     if (state.version !== input.expectedVersion) {
       throw new ReviewRoutingError('REVIEW_CONFLICT', 'The review state changed before approval was submitted.')
     }
-    if (state.status === 'APPROVED') {
+    if (input.decision === 'approve' && state.status === 'APPROVED') {
       throw new ReviewRoutingError('REVIEW_CONFLICT', 'This Rephrased Commit is already approved.')
     }
     const resultingVersion = state.version + 1
+    const toStatus = input.decision === 'approve'
+      ? 'APPROVED' as const
+      : state.status === 'PENDING'
+        ? 'IN_REVIEW' as const
+        : state.status
     const event = await transaction.humanReviewEvent.create({
       data: {
         humanReviewStateId: state.id,
@@ -145,9 +216,11 @@ export async function approvePersistedRephrasedCommit(input: {
         reframedCommitId: commit.id,
         actorId: input.actorId,
         routingVersion: state.routingVersion,
-        action: 'APPROVE',
+        action: input.decision === 'approve' ? 'APPROVE' : 'BEGIN_REVIEW',
         fromStatus: state.status,
-        toStatus: 'APPROVED',
+        toStatus,
+        overallComment: overallComment || null,
+        comments: comments as Prisma.InputJsonValue,
         expectedVersion: state.version,
         resultingVersion,
         idempotencyKey: input.idempotencyKey,
@@ -156,7 +229,7 @@ export async function approvePersistedRephrasedCommit(input: {
     })
     const updated = await transaction.humanReviewState.updateMany({
       where: {id: state.id, version: state.version},
-      data: {status: 'APPROVED', version: resultingVersion, lastEventId: event.id},
+      data: {status: toStatus, version: resultingVersion, lastEventId: event.id},
     })
     if (updated.count !== 1) {
       throw new ReviewRoutingError('REVIEW_CONFLICT', 'The review state changed before approval was committed.')
@@ -168,7 +241,7 @@ export async function approvePersistedRephrasedCommit(input: {
           repositoryId: repository.id,
           actorType: 'USER',
           actorId: input.actorId,
-          action: 'human_review.approve',
+          action: input.decision === 'approve' ? 'human_review.approve' : 'human_review.comment',
           resourceType: 'reframed_commit',
           resourceId: commit.id,
           correlationId: input.idempotencyKey,
@@ -186,7 +259,7 @@ export async function approvePersistedRephrasedCommit(input: {
           repositoryId: repository.id,
           aggregateType: 'human_review_state',
           aggregateId: state.id,
-          eventType: 'human_review.approved',
+          eventType: input.decision === 'approve' ? 'human_review.approved' : 'human_review.commented',
           deduplicationKey: `human-review:${state.id}:${input.idempotencyKey}`,
           payload: {
             actorId: input.actorId,
@@ -199,13 +272,33 @@ export async function approvePersistedRephrasedCommit(input: {
       }),
     ])
     return {
-      status: 'approved' as const,
+      status: viewStatus(toStatus),
       version: resultingVersion,
       updatedAt: event.occurredAt.toISOString(),
+      submittedComments: comments.map((comment, index) => ({
+        ...comment,
+        id: `${event.id}:${index}`,
+        submittedAt: event.occurredAt.toISOString(),
+      })),
     }
   }, {
     isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
     maxWait: 10_000,
     timeout: 20_000,
   })
+}
+
+export async function approvePersistedRephrasedCommit(input: {
+  stackRevisionId: string
+  stableKey: string
+  actorId: string
+  expectedVersion: number
+  idempotencyKey: string
+}, preloadedTarget?: PersistedReviewTarget) {
+  return recordPersistedRephrasedCommitReview({
+    ...input,
+    decision: 'approve',
+    overallComment: '',
+    comments: [],
+  }, preloadedTarget)
 }

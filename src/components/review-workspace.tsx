@@ -40,6 +40,7 @@ import type {
   ReviewLevel,
 } from '@/domain/review-stack'
 import {getChangedLineStats} from '@/domain/review-stack'
+import type {ReviewCommentInput, SubmittedReviewComment} from '@/domain/review-comments'
 import {
   remainingHiddenContext,
   revealDiffContext,
@@ -54,6 +55,7 @@ interface ReviewWorkspaceProps {
   workspace: PullRequestWorkspace
   initialCommitId?: string
   initialReviewStates?: Record<string, HumanReviewViewState>
+  initialSubmittedComments?: Record<string, SubmittedReviewComment[]>
   submitReview?: SubmitReview
   expandContext?: ExpandContext
 }
@@ -80,24 +82,39 @@ type ReviewLaneState = {
   tone: 'complete' | 'pending' | 'attention' | 'muted'
 }
 
-type PendingLineComment = {
+type PendingLineComment = Extract<ReviewCommentInput, {scope: 'line'}> & {
   id: string
-  scope: 'line'
-  body: string
-  filePath: string
-  lineKey: string
-  lineLabel: string
+  state: 'pending'
 }
 
-type PendingFileComment = {
+type PendingFileComment = Extract<ReviewCommentInput, {scope: 'file'}> & {
   id: string
-  scope: 'file'
-  body: string
-  filePath: string
+  state: 'pending'
 }
 
 type PendingComment = PendingLineComment | PendingFileComment
-type PendingCommentInput = Omit<PendingLineComment, 'id'> | Omit<PendingFileComment, 'id'>
+type DisplayedSubmittedComment = SubmittedReviewComment & {state: 'submitted'}
+type DisplayedComment = PendingComment | DisplayedSubmittedComment
+type DisplayedLineComment = Extract<DisplayedComment, {scope: 'line'}>
+type PendingCommentInput = ReviewCommentInput
+
+function pendingCommentPayload(comment: PendingComment): ReviewCommentInput {
+  if (comment.scope === 'file') {
+    return {scope: 'file', body: comment.body, filePath: comment.filePath}
+  }
+  return {
+    scope: 'line',
+    body: comment.body,
+    filePath: comment.filePath,
+    lineIndex: comment.lineIndex,
+    lineKey: comment.lineKey,
+    lineLabel: comment.lineLabel,
+    side: comment.side,
+    oldLine: comment.oldLine,
+    newLine: comment.newLine,
+    lineKind: comment.lineKind,
+  }
+}
 
 type ReviewDecision = 'comment' | 'approve'
 type DiffLayout = 'unified' | 'split'
@@ -112,8 +129,10 @@ type SubmitReview = (input: {
   reframedCommitId: string
   expectedVersion: number
   idempotencyKey: string
-  decision: 'approve'
-}) => Promise<HumanReviewViewState>
+  decision: ReviewDecision
+  overallComment: string
+  comments: readonly ReviewCommentInput[]
+}) => Promise<HumanReviewViewState & {submittedComments: SubmittedReviewComment[]}>
 
 function applyHumanReviewState(
   commit: ReframedCommit,
@@ -486,8 +505,8 @@ function PendingCommentCard({
   comment,
   onRemove,
 }: {
-  comment: PendingComment
-  onRemove: () => void
+  comment: DisplayedComment
+  onRemove?: () => void
 }) {
   const [isOpen, setIsOpen] = useState(true)
   const [reply, setReply] = useState('')
@@ -522,15 +541,19 @@ function PendingCommentCard({
               <span>just now</span>
             </div>
             <div className={styles.pendingCommentActions}>
-              <Label variant="attention">Pending</Label>
-              <details>
-                <summary aria-label={`Actions for pending comment on ${anchorLabel}`}>
-                  <KebabHorizontalIcon size={16} />
-                </summary>
-                <div className={styles.pendingCommentMenu}>
-                  <button type="button" onClick={onRemove}>Withdraw pending comment</button>
-                </div>
-              </details>
+              <Label variant={comment.state === 'pending' ? 'attention' : 'success'}>
+                {comment.state === 'pending' ? 'Pending' : 'Submitted'}
+              </Label>
+              {comment.state === 'pending' && onRemove ? (
+                <details>
+                  <summary aria-label={`Actions for pending comment on ${anchorLabel}`}>
+                    <KebabHorizontalIcon size={16} />
+                  </summary>
+                  <div className={styles.pendingCommentMenu}>
+                    <button type="button" onClick={onRemove}>Withdraw pending comment</button>
+                  </div>
+                </details>
+              ) : null}
             </div>
           </div>
           <p>{comment.body}</p>
@@ -679,7 +702,7 @@ function FileDiffReview({
   onRemoveComment,
   onViewedChange,
 }: {
-  comments: PendingComment[]
+  comments: DisplayedComment[]
   commitId: string
   expandContext?: ExpandContext
   file: ChangedFile
@@ -951,7 +974,7 @@ function FileDiffReview({
   function lineFeedback(line: ChangedFile['lines'][number], index: number, split = false) {
     const identity = lineIdentity(line, index)
     const lineComments = comments.filter(
-      (comment): comment is PendingLineComment => comment.scope === 'line' && comment.lineKey === identity.key,
+      (comment): comment is DisplayedLineComment => comment.scope === 'line' && comment.lineKey === identity.key,
     )
     if (lineComments.length === 0 && activeLine !== index) return null
 
@@ -963,7 +986,7 @@ function FileDiffReview({
               <PendingCommentCard
                 comment={comment}
                 key={comment.id}
-                onRemove={() => onRemoveComment(comment.id)}
+                onRemove={comment.state === 'pending' ? () => onRemoveComment(comment.id) : undefined}
               />
             ))}
           </div>
@@ -977,7 +1000,18 @@ function FileDiffReview({
               ariaLabel={`Comment on ${file.path} line ${identity.label}`}
               heading={`Add a comment on line ${identity.label}`}
               onAdd={(body) => {
-                onAddComment({scope: 'line', body, filePath: file.path, lineKey: identity.key, lineLabel: identity.label})
+                onAddComment({
+                  scope: 'line',
+                  body,
+                  filePath: file.path,
+                  lineIndex: index,
+                  lineKey: identity.key,
+                  lineLabel: identity.label,
+                  side: identity.side,
+                  oldLine: line.oldLine,
+                  newLine: line.newLine,
+                  lineKind: line.kind,
+                })
                 setActiveLine(null)
               }}
               onCancel={() => setActiveLine(null)}
@@ -1062,7 +1096,7 @@ function FileDiffReview({
               <PendingCommentCard
                 comment={comment}
                 key={comment.id}
-                onRemove={() => onRemoveComment(comment.id)}
+                onRemove={comment.state === 'pending' ? () => onRemoveComment(comment.id) : undefined}
               />
             ))}
           </div>
@@ -1171,32 +1205,35 @@ function FileDiffReview({
   )
 }
 
-function CommitReviewDialog({
+export function CommitReviewDialog({
   commit,
   comment,
   decision,
-  pendingCommentCount,
+  pendingComments,
   reviewState,
   submitReview,
   onClose,
   onCommentChange,
   onDecisionChange,
-  onReviewStateChange,
+  onRemoveComment,
+  onSubmitted,
 }: {
   commit: ReframedCommit
   comment: string
   decision: ReviewDecision
-  pendingCommentCount: number
+  pendingComments: PendingComment[]
   reviewState: HumanReviewViewState
   submitReview?: SubmitReview
   onClose: () => void
   onCommentChange: (value: string) => void
   onDecisionChange: (value: ReviewDecision) => void
-  onReviewStateChange: (state: HumanReviewViewState) => void
+  onRemoveComment: (commentId: string) => void
+  onSubmitted: (state: HumanReviewViewState, comments: SubmittedReviewComment[]) => void
 }) {
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const canSeniorApprove = Boolean(submitReview) && commit.level !== 'low' && reviewState.status !== 'approved'
+  const canSubmitComment = Boolean(submitReview) && (pendingComments.length > 0 || comment.trim().length > 0)
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
@@ -1214,26 +1251,28 @@ function CommitReviewDialog({
   async function submitDecision(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
-    if (decision === 'comment') {
-      setError('Comment persistence is not connected yet. Your inline, file, and overall comments remain pending in this browser session.')
+    if (!submitReview) {
+      setError('Authenticated review submission is unavailable for this Review Stack.')
       return
     }
-    if (!submitReview) {
-      setError('Authenticated approval submission is unavailable for this Review Stack.')
+    if (decision === 'comment' && !canSubmitComment) {
+      setError('Add an inline, file, or overall comment before submitting a comment review.')
       return
     }
     setIsSubmitting(true)
     try {
-      const state = await submitReview({
+      const result = await submitReview({
         reframedCommitId: commit.id,
         expectedVersion: reviewState.version,
         idempotencyKey: crypto.randomUUID(),
-        decision: 'approve',
+        decision,
+        overallComment: comment,
+        comments: pendingComments.map(pendingCommentPayload),
       })
-      onReviewStateChange(state)
+      onSubmitted(result, result.submittedComments)
       onClose()
     } catch (submissionError) {
-      setError(submissionError instanceof Error ? submissionError.message : 'The approval could not be recorded.')
+      setError(submissionError instanceof Error ? submissionError.message : 'The review could not be recorded.')
     } finally {
       setIsSubmitting(false)
     }
@@ -1258,12 +1297,40 @@ function CommitReviewDialog({
             <CodeReviewIcon size={20} />
             <div>
               <h2 id="commit-review-heading">Submit review for this Rephrased Commit</h2>
-              <span>{pendingCommentCount} pending {pendingCommentCount === 1 ? 'comment' : 'comments'}</span>
+              <span>{pendingComments.length} pending {pendingComments.length === 1 ? 'comment' : 'comments'}</span>
             </div>
           </div>
           <IconButton aria-label="Close review dialog" disabled={isSubmitting} icon={XIcon} onClick={onClose} variant="invisible" />
         </header>
         <form onSubmit={submitDecision}>
+        {pendingComments.length > 0 ? (
+          <section className={styles.pendingReviewSummary} aria-label="Pending comments included in this review">
+            <header>
+              <strong>Comments included in this review</strong>
+              <span>{pendingComments.length}</span>
+            </header>
+            <div className={styles.pendingReviewCommentList}>
+              {pendingComments.map((pending) => (
+                <article className={styles.pendingReviewCommentItem} key={pending.id}>
+                  <div>
+                    <strong>{pending.filePath}</strong>
+                    <span>{pending.scope === 'line' ? `Line ${pending.lineLabel}` : 'File comment'}</span>
+                  </div>
+                  <p>{pending.body}</p>
+                  <Button
+                    aria-label={`Withdraw pending comment from ${pending.filePath}${pending.scope === 'line' ? ` ${pending.lineLabel}` : ''}`}
+                    onClick={() => onRemoveComment(pending.id)}
+                    size="small"
+                    type="button"
+                    variant="invisible"
+                  >
+                    Withdraw
+                  </Button>
+                </article>
+              ))}
+            </div>
+          </section>
+        ) : null}
         <div className={styles.commitCommentBox}>
           <div className={styles.composerTabs}><strong>Write</strong><span>Markdown text is supported</span></div>
           <Textarea
@@ -1305,8 +1372,12 @@ function CommitReviewDialog({
           </label>
         </fieldset>
         <div className={styles.submitReviewRow}>
-          <span>Approval is recorded in Review Stack only; it does not mutate the GitHub pull request.</span>
-          <Button disabled={isSubmitting || (decision === 'approve' && !canSeniorApprove)} type="submit" variant="primary">
+          <span>The review and its comments are recorded in Review Stack only; they do not mutate the GitHub pull request.</span>
+          <Button
+            disabled={isSubmitting || (decision === 'approve' ? !canSeniorApprove : !canSubmitComment)}
+            type="submit"
+            variant="primary"
+          >
             {isSubmitting ? 'Submitting…' : decision === 'approve' ? 'Approve commit' : 'Submit comment'}
           </Button>
         </div>
@@ -1321,6 +1392,7 @@ function CommitReview({
   allCommits,
   commit,
   expandContext,
+  initialSubmittedComments,
   reviewState,
   submitReview,
   onReviewStateChange,
@@ -1328,12 +1400,16 @@ function CommitReview({
   allCommits: ReframedCommit[]
   commit: ReframedCommit
   expandContext?: ExpandContext
+  initialSubmittedComments: SubmittedReviewComment[]
   reviewState: HumanReviewViewState
   submitReview?: SubmitReview
   onReviewStateChange: (state: HumanReviewViewState) => void
 }) {
   const [viewedFiles, setViewedFiles] = useState<Set<string>>(() => new Set())
   const [pendingComments, setPendingComments] = useState<PendingComment[]>([])
+  const [submittedComments, setSubmittedComments] = useState<DisplayedSubmittedComment[]>(
+    () => initialSubmittedComments.map((submitted) => ({...submitted, state: 'submitted'})),
+  )
   const [commitComment, setCommitComment] = useState('')
   const [decision, setDecision] = useState<ReviewDecision>('comment')
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false)
@@ -1351,7 +1427,7 @@ function CommitReview({
     pendingCommentSequence.current += 1
     setPendingComments((current) => [
       ...current,
-      {...comment, id: `pending-${pendingCommentSequence.current}`},
+      {...comment, id: `pending-${pendingCommentSequence.current}`, state: 'pending'},
     ])
   }
 
@@ -1428,7 +1504,7 @@ function CommitReview({
       <div className={styles.fileDiffStream}>
         {orderedFiles.map((file) => (
           <FileDiffReview
-            comments={pendingComments.filter((comment) => comment.filePath === file.path)}
+            comments={[...submittedComments, ...pendingComments].filter((comment) => comment.filePath === file.path)}
             commitId={commit.id}
             expandContext={expandContext}
             file={file}
@@ -1463,13 +1539,22 @@ function CommitReview({
           commit={commit}
           comment={commitComment}
           decision={decision}
-          pendingCommentCount={pendingComments.length}
+          pendingComments={pendingComments}
           reviewState={reviewState}
           submitReview={submitReview}
           onClose={() => setReviewDialogOpen(false)}
           onCommentChange={setCommitComment}
           onDecisionChange={setDecision}
-          onReviewStateChange={onReviewStateChange}
+          onRemoveComment={removePendingComment}
+          onSubmitted={(state, comments) => {
+            onReviewStateChange(state)
+            setSubmittedComments((current) => [
+              ...current,
+              ...comments.map((submitted) => ({...submitted, state: 'submitted' as const})),
+            ])
+            setPendingComments([])
+            setCommitComment('')
+          }}
         />
       ) : null}
     </>
@@ -1481,6 +1566,7 @@ export function ReviewWorkspace({
   workspace,
   initialCommitId,
   initialReviewStates = {},
+  initialSubmittedComments = {},
   submitReview,
 }: ReviewWorkspaceProps) {
   const [reviewStates, setReviewStates] = useState<Record<string, HumanReviewViewState>>(initialReviewStates)
@@ -1526,6 +1612,7 @@ export function ReviewWorkspace({
             allCommits={commits}
             commit={selectedCommit}
             expandContext={expandContext}
+            initialSubmittedComments={initialSubmittedComments[selectedCommit.id] ?? []}
             key={selectedCommit.id}
             reviewState={reviewStates[selectedCommit.id] ?? {
               status: selectedCommit.status === 'senior-approved' ? 'approved' : 'pending',

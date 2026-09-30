@@ -23,7 +23,11 @@ const mocks = vi.hoisted(() => {
 
 vi.mock('@/server/db/prisma', () => ({prisma: mocks.prisma}))
 
-import {approvePersistedRephrasedCommit} from './database-store'
+import {
+  approvePersistedRephrasedCommit,
+  readPersistedReviewSnapshot,
+  recordPersistedRephrasedCommitReview,
+} from './database-store'
 
 function target(level: 'HIGH' | 'LOW' | 'UNCERTAIN' = 'HIGH') {
   return {
@@ -107,5 +111,93 @@ describe('database human-review persistence', () => {
       idempotencyKey: 'approval-key-0002',
     })).rejects.toMatchObject({code: 'INVALID_REQUEST'})
     expect(mocks.prisma.$transaction).not.toHaveBeenCalled()
+  })
+
+  it('atomically records comment review content without copying private text into audit or outbox', async () => {
+    vi.stubEnv('NODE_ENV', 'development')
+    vi.stubEnv('DATABASE_URL', 'postgresql://local/test')
+    vi.stubEnv('REVIEW_STACK_GITHUB_MODE', 'database')
+    mocks.prisma.stackRevision.findUnique.mockResolvedValue(target())
+    mocks.transaction.humanReviewState.findUnique.mockResolvedValue(null)
+    mocks.transaction.humanReviewState.create.mockResolvedValue({
+      id: 'human-review:1001:database-commit-1',
+      status: 'PENDING',
+      version: 0,
+      routingVersion: 0,
+    })
+    mocks.transaction.humanReviewEvent.create.mockResolvedValue({
+      id: 'event-comment-1',
+      toStatus: 'IN_REVIEW',
+      resultingVersion: 1,
+      occurredAt: new Date('2026-09-30T02:00:00.000Z'),
+    })
+    mocks.transaction.humanReviewState.updateMany.mockResolvedValue({count: 1})
+    mocks.transaction.auditEvent.create.mockResolvedValue({id: 'audit-1'})
+    mocks.transaction.outboxEvent.create.mockResolvedValue({id: 'outbox-1'})
+
+    const result = await recordPersistedRephrasedCommitReview({
+      stackRevisionId: 'stack-revision-1',
+      stableKey: 'commit-1',
+      actorId: '1001',
+      expectedVersion: 0,
+      idempotencyKey: 'comment-review-key-0001',
+      decision: 'comment',
+      overallComment: 'Please confirm the fallback behavior.',
+      comments: [{
+        scope: 'file',
+        filePath: 'src/provider.cc',
+        body: 'This helper should explain why the fallback is safe.',
+      }],
+    })
+
+    expect(result).toMatchObject({status: 'in_review', version: 1})
+    expect(result.submittedComments).toEqual([expect.objectContaining({
+      id: 'event-comment-1:0',
+      filePath: 'src/provider.cc',
+    })])
+    expect(mocks.transaction.humanReviewEvent.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        action: 'BEGIN_REVIEW',
+        toStatus: 'IN_REVIEW',
+        overallComment: 'Please confirm the fallback behavior.',
+        comments: [expect.objectContaining({body: 'This helper should explain why the fallback is safe.'})],
+      }),
+    }))
+    expect(JSON.stringify(mocks.transaction.auditEvent.create.mock.calls)).not.toContain('fallback behavior')
+    expect(JSON.stringify(mocks.transaction.outboxEvent.create.mock.calls)).not.toContain('fallback behavior')
+  })
+
+  it('reloads submitted comments with the reviewer state in one database read', async () => {
+    vi.stubEnv('NODE_ENV', 'development')
+    vi.stubEnv('DATABASE_URL', 'postgresql://local/test')
+    vi.stubEnv('REVIEW_STACK_GITHUB_MODE', 'database')
+    mocks.prisma.humanReviewState.findMany.mockResolvedValue([{
+      status: 'IN_REVIEW',
+      version: 1,
+      updatedAt: new Date('2026-09-30T02:00:00.000Z'),
+      reframedCommit: {stableKey: 'commit-1'},
+      events: [{
+        id: 'event-comment-1',
+        occurredAt: new Date('2026-09-30T02:00:00.000Z'),
+        comments: [{scope: 'file', filePath: 'src/provider.cc', body: 'Review this fallback.'}],
+      }],
+    }])
+
+    const snapshot = await readPersistedReviewSnapshot('stack-revision-1', ['commit-1'], '1001')
+
+    expect(snapshot.states).toEqual({
+      'commit-1': {
+        status: 'in_review',
+        version: 1,
+        updatedAt: '2026-09-30T02:00:00.000Z',
+      },
+    })
+    expect(snapshot.submittedComments).toEqual({
+      'commit-1': [expect.objectContaining({
+        id: 'event-comment-1:0',
+        body: 'Review this fallback.',
+      })],
+    })
+    expect(mocks.prisma.humanReviewState.findMany).toHaveBeenCalledOnce()
   })
 })

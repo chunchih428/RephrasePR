@@ -1,25 +1,44 @@
 'use server'
 
+import {
+  normalizeOverallComment,
+  normalizeReviewComments,
+  validateReviewCommentTargets,
+  type ReviewSubmissionInput,
+} from '@/domain/review-comments'
 import {FIXTURE_SESSION_TOKEN} from '@/server/github/fixture/fixture-data'
 import {
   ensurePersistedVerifiedArtifactStack,
+  readPersistedReviewStackWorkspace,
 } from '@/server/reviewstack/database-persistence'
+import {readVerifiedWorkspace} from '@/server/reviewstack/attempt-store'
 import {ReviewRoutingError} from './errors'
 import {
-  approvePersistedRephrasedCommit,
+  recordPersistedRephrasedCommitReview,
   readPersistedReviewTarget,
 } from './database-store'
 import {getFixtureReviewRoutingRuntime} from './fixture-runtime'
 import {requireReviewRuntime} from './http'
 
-interface SubmitRephrasedCommitReviewInput {
-  readonly reframedCommitId: string
-  readonly expectedVersion: number
-  readonly idempotencyKey: string
-  readonly decision: 'approve'
+function normalizeSubmission(input: ReviewSubmissionInput) {
+  try {
+    return {
+      comments: normalizeReviewComments(input.comments),
+      overallComment: normalizeOverallComment(input.overallComment),
+    }
+  } catch (error) {
+    throw new ReviewRoutingError(
+      'INVALID_REQUEST',
+      error instanceof Error ? error.message : 'The review comments are invalid.',
+    )
+  }
 }
 
-export async function submitRephrasedCommitReview(input: SubmitRephrasedCommitReviewInput) {
+export async function submitRephrasedCommitReview(input: ReviewSubmissionInput) {
+  const submission = normalizeSubmission(input)
+  if (input.decision === 'comment' && submission.comments.length === 0 && !submission.overallComment) {
+    throw new ReviewRoutingError('INVALID_REQUEST', 'Add a comment before submitting a comment review.')
+  }
   const runtime = requireReviewRuntime(getFixtureReviewRoutingRuntime())
   const target = await runtime.targets.findCommit(input.reframedCommitId)
   if (!target) {
@@ -37,7 +56,9 @@ export async function submitRephrasedCommitReview(input: SubmitRephrasedCommitRe
       stackRevisionId: target.stackRevisionId,
       reframedCommitId: target.reframedCommitId,
     },
-    action: input.decision,
+    action: input.decision === 'approve' ? 'approve' : 'start',
+    comments: submission.comments,
+    overallComment: submission.overallComment,
     expectedVersion: input.expectedVersion,
     idempotencyKey: input.idempotencyKey,
   })
@@ -45,10 +66,19 @@ export async function submitRephrasedCommitReview(input: SubmitRephrasedCommitRe
     status: outcome.record.state,
     version: outcome.record.version,
     updatedAt: outcome.record.updatedAt,
+    submittedComments: submission.comments.map((comment, index) => ({
+      ...comment,
+      id: `${outcome.event.id}:${index}`,
+      submittedAt: outcome.event.createdAt,
+    })),
   }
 }
 
-async function authorizePersistedTarget(stackRevisionId: string, stableKey?: string) {
+async function authorizePersistedTarget(
+  stackRevisionId: string,
+  decision: ReviewSubmissionInput['decision'],
+  stableKey?: string,
+) {
   const target = await readPersistedReviewTarget(stackRevisionId, stableKey)
   if (!target) {
     throw new ReviewRoutingError('REVIEW_TARGET_NOT_FOUND', 'Review unit not found.')
@@ -63,34 +93,52 @@ async function authorizePersistedTarget(stackRevisionId: string, stableKey?: str
     {owner: repository.owner, name: repository.name},
     'review:decide',
   )
-  if (access.identity.providerUserId !== '1001') {
+  if (decision === 'approve' && access.identity.providerUserId !== '1001') {
     throw new ReviewRoutingError('SENIOR_REVIEW_REQUIRED', 'The current user is not assigned as an approver.')
   }
   return {target, actorId: access.identity.providerUserId}
 }
 
-export async function submitPersistedRephrasedCommitReview(stackRevisionId: string, input: {
-  reframedCommitId: string
-  expectedVersion: number
-  idempotencyKey: string
-  decision: 'approve'
-}) {
+export async function submitPersistedRephrasedCommitReview(
+  stackRevisionId: string,
+  input: ReviewSubmissionInput,
+) {
+  const submission = normalizeSubmission(input)
+  if (input.decision === 'comment' && submission.comments.length === 0 && !submission.overallComment) {
+    throw new ReviewRoutingError('INVALID_REQUEST', 'Add a comment before submitting a comment review.')
+  }
   let authorization: Awaited<ReturnType<typeof authorizePersistedTarget>>
   try {
-    authorization = await authorizePersistedTarget(stackRevisionId, input.reframedCommitId)
+    authorization = await authorizePersistedTarget(stackRevisionId, input.decision, input.reframedCommitId)
   } catch (error) {
     if (!(error instanceof ReviewRoutingError) || error.code !== 'REVIEW_TARGET_NOT_FOUND') throw error
     const persisted = await ensurePersistedVerifiedArtifactStack(stackRevisionId)
     if (!persisted) {
       throw new ReviewRoutingError('STACK_NOT_VERIFIED', 'The verified Stack Revision is not available for approval.')
     }
-    authorization = await authorizePersistedTarget(stackRevisionId, input.reframedCommitId)
+    authorization = await authorizePersistedTarget(stackRevisionId, input.decision, input.reframedCommitId)
   }
-  return approvePersistedRephrasedCommit({
+  const workspace = await readVerifiedWorkspace(stackRevisionId) ?? await readPersistedReviewStackWorkspace(stackRevisionId)
+  const commit = workspace?.activeStack.commits.find((candidate) => candidate.id === input.reframedCommitId)
+  if (!commit) {
+    throw new ReviewRoutingError('REVIEW_TARGET_NOT_FOUND', 'The immutable review comment target is unavailable.')
+  }
+  try {
+    validateReviewCommentTargets(submission.comments, commit.files)
+  } catch (error) {
+    throw new ReviewRoutingError(
+      'INVALID_REQUEST',
+      error instanceof Error ? error.message : 'A review comment target is invalid.',
+    )
+  }
+  return recordPersistedRephrasedCommitReview({
     stackRevisionId,
     stableKey: input.reframedCommitId,
     actorId: authorization.actorId,
     expectedVersion: input.expectedVersion,
     idempotencyKey: input.idempotencyKey,
+    decision: input.decision,
+    overallComment: submission.overallComment,
+    comments: submission.comments,
   }, authorization.target)
 }

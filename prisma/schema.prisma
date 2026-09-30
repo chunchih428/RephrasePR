@@ -300,9 +300,9 @@ model ReframedCommit {
   /// The protocol permits at most three focused review questions. PostgreSQL array length is validated before publication.
   reviewQuestions             String[]
   /// English, beginner-friendly explanation generated with the immutable stack result.
-  readerGuide                Json?
+  readerGuide                 Json?
   /// Ordered file guides. Array order is the review display order.
-  fileGuides                 Json?
+  fileGuides                  Json?
   assumptions                 String[]
   confidence                  Float
   patchArtifactId             String?
@@ -511,6 +511,10 @@ model HumanReviewEvent {
   fromStatus         HumanReviewStatus
   toStatus           HumanReviewStatus
   reason             String?
+  /// Optional overall review text. Private discussion content must never be copied into audit or outbox payloads.
+  overallComment     String?
+  /// Validated, exact-target inline and file comments submitted with this review event.
+  comments           Json?
   expectedVersion    Int
   resultingVersion   Int
   idempotencyKey     String

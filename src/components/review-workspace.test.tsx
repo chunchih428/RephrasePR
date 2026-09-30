@@ -28,7 +28,7 @@ vi.mock('@primer/react', async () => {
 
 import type {PullRequestWorkspace} from '@/domain/review-stack'
 import {fixtureWorkspace} from '@/fixtures/workspace'
-import {ReviewWorkspace} from './review-workspace'
+import {CommitReviewDialog, ReviewWorkspace} from './review-workspace'
 
 function withCommits(
   commits: PullRequestWorkspace['activeStack']['commits'],
@@ -40,6 +40,45 @@ function withCommits(
 }
 
 describe('ReviewWorkspace', () => {
+  it('collects pending inline comments in the review dialog and enables comment submission', () => {
+    const commit = fixtureWorkspace.activeStack.commits[0]
+    const html = renderToString(
+      <CommitReviewDialog
+        commit={commit}
+        comment=""
+        decision="comment"
+        pendingComments={[{
+          id: 'pending-1',
+          state: 'pending',
+          scope: 'line',
+          body: 'Please verify this edge case.',
+          filePath: commit.files[0].path,
+          lineIndex: 0,
+          lineKey: '0::1:addition',
+          lineLabel: 'R1',
+          side: 'right',
+          oldLine: null,
+          newLine: 1,
+          lineKind: 'addition',
+        }]}
+        reviewState={{status: 'pending', version: 0}}
+        submitReview={vi.fn()}
+        onClose={vi.fn()}
+        onCommentChange={vi.fn()}
+        onDecisionChange={vi.fn()}
+        onRemoveComment={vi.fn()}
+        onSubmitted={vi.fn()}
+      />,
+    ).replaceAll('<!-- -->', '')
+
+    expect(html).toContain('Comments included in this review')
+    expect(html).toContain(commit.files[0].path)
+    expect(html).toContain('Line R1')
+    expect(html).toContain('Please verify this edge case.')
+    expect(html).toContain('Submit comment')
+    expect(html).not.toContain('Comment persistence is not connected yet')
+  })
+
   it('uses a compact Rephrased Commit selector above the full-width review', () => {
     const html = renderToString(<ReviewWorkspace workspace={fixtureWorkspace} />)
       .replaceAll('<!-- -->', '')

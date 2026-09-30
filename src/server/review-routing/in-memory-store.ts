@@ -1,4 +1,5 @@
 import {ReviewRoutingError} from './errors'
+import type {ReviewCommentInput} from '@/domain/review-comments'
 import type {
   HumanReviewAction,
   HumanReviewEvent,
@@ -14,6 +15,8 @@ interface ApplyHumanReviewInput {
   readonly actorId: string
   readonly action: HumanReviewAction
   readonly reason?: string
+  readonly overallComment?: string
+  readonly comments?: readonly ReviewCommentInput[]
   readonly expectedVersion: number
   readonly idempotencyKey: string
   readonly requestFingerprint: string
@@ -27,10 +30,7 @@ interface StoredOutcome {
 
 function nextState(current: HumanReviewState, action: HumanReviewAction): HumanReviewState {
   if (action === 'start') {
-    if (current !== 'pending' && current !== 'changes_requested') {
-      throw new ReviewRoutingError('REVIEW_CONFLICT', 'This review cannot be started from its current state.')
-    }
-    return 'in_review'
+    return current === 'pending' ? 'in_review' : current
   }
   if (action === 'approve') {
     if (current === 'approved') {
@@ -95,6 +95,8 @@ export class InMemoryReviewRoutingStore {
       resultingState,
       version,
       ...(input.reason ? {reason: input.reason} : {}),
+      ...(input.overallComment ? {overallComment: input.overallComment} : {}),
+      ...(input.comments?.length ? {comments: input.comments} : {}),
       createdAt,
     })
     const record: HumanReviewRecord = Object.freeze({

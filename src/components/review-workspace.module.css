@@ -1495,6 +1495,83 @@
   border-radius: 6px;
 }
 
+.pendingReviewSummary {
+  overflow: hidden;
+  margin-bottom: 16px;
+  border: 1px solid var(--borderColor-default, #d0d7de);
+  border-radius: 6px;
+}
+
+.pendingReviewSummary > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--borderColor-default, #d0d7de);
+  background: var(--bgColor-muted, #f6f8fa);
+  font-size: 13px;
+}
+
+.pendingReviewSummary > header span {
+  min-width: 20px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--counter-default-bgColor-rest, #818b9833);
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pendingReviewCommentList {
+  display: grid;
+}
+
+.pendingReviewCommentItem {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 11px 82px 11px 12px;
+}
+
+.pendingReviewCommentItem + .pendingReviewCommentItem {
+  border-top: 1px solid var(--borderColor-muted, #d8dee4);
+}
+
+.pendingReviewCommentItem > div {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.pendingReviewCommentItem > div strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, SF Mono, Menlo, Consolas, Liberation Mono, monospace;
+  font-size: 12px;
+}
+
+.pendingReviewCommentItem > div span {
+  flex: none;
+  color: var(--fgColor-muted, #59636e);
+  font-size: 12px;
+}
+
+.pendingReviewCommentItem p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.pendingReviewCommentItem > button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+
 .commitCommentBox .composerTabs {
   justify-content: space-between;
   padding: 0 12px;

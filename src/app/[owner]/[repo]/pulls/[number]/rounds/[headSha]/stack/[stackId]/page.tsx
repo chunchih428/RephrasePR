@@ -12,7 +12,9 @@ import {
   submitPersistedRephrasedCommitReview,
   submitRephrasedCommitReview,
 } from '@/server/review-routing/actions'
-import {readPersistedHumanReviewStates} from '@/server/review-routing/database-store'
+import {
+  readPersistedReviewSnapshot,
+} from '@/server/review-routing/database-store'
 import {getFixtureReviewRoutingRuntime} from '@/server/review-routing/fixture-runtime'
 import {fixtureIdentityEntries} from '@/server/github/fixture/fixture-data'
 import {notFound} from 'next/navigation'
@@ -90,13 +92,10 @@ export default async function StackPage({
   }
   const persisted = await ensurePersistedVerifiedArtifactStack(stackId).catch(() => null)
   const actorId = fixtureIdentityEntries[0]?.identity.providerUserId
-  const initialReviewStates = actorId && persisted
-    ? await readPersistedHumanReviewStates(
-      stackId,
-      workspace.activeStack.commits.map((item) => item.id),
-      actorId,
-    )
-    : {}
+  const stableKeys = workspace.activeStack.commits.map((item) => item.id)
+  const reviewSnapshot = actorId && persisted
+    ? await readPersistedReviewSnapshot(stackId, stableKeys, actorId)
+    : {states: {}, submittedComments: {}}
   const persistedWorkspace: PullRequestWorkspace = {
     ...workspace,
     activeStack: {
@@ -108,7 +107,8 @@ export default async function StackPage({
     <ReviewWorkspace
       expandContext={expandVerifiedDiffContext.bind(null, stackId)}
       initialCommitId={commit}
-      initialReviewStates={initialReviewStates}
+      initialReviewStates={reviewSnapshot.states}
+      initialSubmittedComments={reviewSnapshot.submittedComments}
       submitReview={submitPersistedRephrasedCommitReview.bind(null, stackId)}
       workspace={persistedWorkspace}
     />

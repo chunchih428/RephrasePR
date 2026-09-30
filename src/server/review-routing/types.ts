@@ -1,4 +1,5 @@
 import type {GitHubIdentity} from '@/server/auth/contracts'
+import type {ReviewCommentInput} from '@/domain/review-comments'
 
 export type HumanReviewState = 'pending' | 'in_review' | 'approved' | 'changes_requested'
 export type HumanReviewAction = 'start' | 'approve' | 'changes_requested' | 'reopen'
@@ -36,6 +37,8 @@ export interface HumanReviewEvent {
   readonly resultingState: HumanReviewState
   readonly version: number
   readonly reason?: string
+  readonly overallComment?: string
+  readonly comments?: readonly ReviewCommentInput[]
   readonly createdAt: string
 }
 

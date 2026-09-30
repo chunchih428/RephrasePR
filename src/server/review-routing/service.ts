@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto'
 
+import {normalizeOverallComment, normalizeReviewComments, type ReviewCommentInput} from '@/domain/review-comments'
 import {RepositoryAuthorizationService} from '@/server/auth/repository-authorization'
 import {ReviewRoutingError} from './errors'
 import {InMemoryReviewRoutingStore} from './in-memory-store'
@@ -80,6 +81,8 @@ export class ReviewRoutingService {
     readonly target: ReviewRoutingTargetClaim
     readonly action: HumanReviewAction
     readonly reason?: string
+    readonly overallComment?: string
+    readonly comments?: readonly ReviewCommentInput[]
     readonly expectedVersion: number
     readonly acknowledgedHeadSha?: string
     readonly idempotencyKey: string | null
@@ -95,6 +98,8 @@ export class ReviewRoutingService {
     }
     const idempotencyKey = requireIdempotencyKey(input.idempotencyKey)
     const reason = normalizeReason(input.action, input.reason)
+    const overallComment = normalizeOverallComment(input.overallComment)
+    const comments = normalizeReviewComments(input.comments ?? [])
     if (input.acknowledgedHeadSha !== undefined && !shaPattern.test(input.acknowledgedHeadSha)) {
       throw new ReviewRoutingError('INVALID_REQUEST', 'The acknowledged Head SHA is invalid.')
     }
@@ -119,13 +124,13 @@ export class ReviewRoutingService {
     if (!target.stackIsVerified) {
       throw new ReviewRoutingError('STACK_NOT_VERIFIED', 'Human review requires a verified Stack Revision.')
     }
-    if (target.originalLevel === 'low') {
+    if (target.originalLevel === 'low' && input.action !== 'start') {
       throw new ReviewRoutingError(
         'INVALID_REQUEST',
         'Low-level review units require an Agent Check unless an audited override changes routing.',
       )
     }
-    if (!(await this.roleAuthorization.canSeniorReview(access.identity, target))) {
+    if (input.action !== 'start' && !(await this.roleAuthorization.canSeniorReview(access.identity, target))) {
       throw new ReviewRoutingError(
         'SENIOR_REVIEW_REQUIRED',
         'The current user is not assigned or configured as an approver for this unit.',
@@ -146,6 +151,8 @@ export class ReviewRoutingService {
       acknowledgedHeadSha: input.acknowledgedHeadSha ?? null,
       expectedVersion: input.expectedVersion,
       reason: reason ?? null,
+      overallComment: overallComment || null,
+      comments,
       target: {
         reviewRoundId: target.reviewRoundId,
         stackRevisionId: target.stackRevisionId,
@@ -160,6 +167,8 @@ export class ReviewRoutingService {
       actorId: access.identity.providerUserId,
       action: input.action,
       ...(reason ? {reason} : {}),
+      ...(overallComment ? {overallComment} : {}),
+      ...(comments.length ? {comments} : {}),
       expectedVersion: input.expectedVersion,
       idempotencyKey,
       requestFingerprint,
