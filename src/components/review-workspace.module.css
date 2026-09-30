@@ -615,6 +615,12 @@
   color: var(--fgColor-muted, #59636e);
 }
 
+.filesToolbarActions > .viewedSaveError {
+  max-width: 220px;
+  color: var(--fgColor-danger, #cf222e);
+  font-size: 12px;
+}
+
 .fileDiffStream {
   display: grid;
   gap: 24px;

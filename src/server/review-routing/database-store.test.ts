@@ -15,7 +15,8 @@ const mocks = vi.hoisted(() => {
     transaction,
     prisma: {
       stackRevision: {findUnique: vi.fn()},
-      humanReviewState: {findMany: vi.fn()},
+      reframedCommit: {findMany: vi.fn()},
+      reviewerFileReadingState: {upsert: vi.fn(), deleteMany: vi.fn()},
       $transaction: vi.fn(async (operation: (client: typeof transaction) => unknown) => operation(transaction)),
     },
   }
@@ -27,6 +28,7 @@ import {
   approvePersistedRephrasedCommit,
   readPersistedReviewSnapshot,
   recordPersistedRephrasedCommitReview,
+  setPersistedFileViewed,
 } from './database-store'
 
 function target(level: 'HIGH' | 'LOW' | 'UNCERTAIN' = 'HIGH') {
@@ -171,16 +173,19 @@ describe('database human-review persistence', () => {
     vi.stubEnv('NODE_ENV', 'development')
     vi.stubEnv('DATABASE_URL', 'postgresql://local/test')
     vi.stubEnv('REVIEW_STACK_GITHUB_MODE', 'database')
-    mocks.prisma.humanReviewState.findMany.mockResolvedValue([{
-      status: 'IN_REVIEW',
-      version: 1,
-      updatedAt: new Date('2026-09-30T02:00:00.000Z'),
-      reframedCommit: {stableKey: 'commit-1'},
-      events: [{
-        id: 'event-comment-1',
-        occurredAt: new Date('2026-09-30T02:00:00.000Z'),
-        comments: [{scope: 'file', filePath: 'src/provider.cc', body: 'Review this fallback.'}],
+    mocks.prisma.reframedCommit.findMany.mockResolvedValue([{
+      stableKey: 'commit-1',
+      humanReviewStates: [{
+        status: 'IN_REVIEW',
+        version: 1,
+        updatedAt: new Date('2026-09-30T02:00:00.000Z'),
+        events: [{
+          id: 'event-comment-1',
+          occurredAt: new Date('2026-09-30T02:00:00.000Z'),
+          comments: [{scope: 'file', filePath: 'src/provider.cc', body: 'Review this fallback.'}],
+        }],
       }],
+      reviewerFileReadingStates: [{filePath: 'src/provider.cc'}],
     }])
 
     const snapshot = await readPersistedReviewSnapshot('stack-revision-1', ['commit-1'], '1001')
@@ -198,6 +203,42 @@ describe('database human-review persistence', () => {
         body: 'Review this fallback.',
       })],
     })
-    expect(mocks.prisma.humanReviewState.findMany).toHaveBeenCalledOnce()
+    expect(snapshot.viewedFiles).toEqual({'commit-1': ['src/provider.cc']})
+    expect(mocks.prisma.reframedCommit.findMany).toHaveBeenCalledOnce()
+  })
+
+  it('stores Viewed as an indexed personal row and removes it when unchecked', async () => {
+    vi.stubEnv('NODE_ENV', 'development')
+    vi.stubEnv('DATABASE_URL', 'postgresql://local/test')
+    vi.stubEnv('REVIEW_STACK_GITHUB_MODE', 'database')
+    mocks.prisma.stackRevision.findUnique.mockResolvedValue(target())
+    mocks.prisma.reviewerFileReadingState.upsert.mockResolvedValue({
+      filePath: 'src/provider.cc',
+      updatedAt: new Date('2026-09-30T03:00:00.000Z'),
+    })
+
+    await expect(setPersistedFileViewed({
+      stackRevisionId: 'stack-revision-1',
+      stableKey: 'commit-1',
+      actorId: '1001',
+      filePath: 'src/provider.cc',
+      isViewed: true,
+    })).resolves.toMatchObject({filePath: 'src/provider.cc', isViewed: true})
+    expect(mocks.prisma.reviewerFileReadingState.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      where: {actorId_reframedCommitId_filePath: {
+        actorId: '1001',
+        reframedCommitId: 'database-commit-1',
+        filePath: 'src/provider.cc',
+      }},
+    }))
+
+    await expect(setPersistedFileViewed({
+      stackRevisionId: 'stack-revision-1',
+      stableKey: 'commit-1',
+      actorId: '1001',
+      filePath: 'src/provider.cc',
+      isViewed: false,
+    })).resolves.toMatchObject({filePath: 'src/provider.cc', isViewed: false})
+    expect(mocks.prisma.reviewerFileReadingState.deleteMany).toHaveBeenCalledOnce()
   })
 })

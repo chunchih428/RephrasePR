@@ -6,6 +6,7 @@ import {
   validateReviewCommentTargets,
   type ReviewSubmissionInput,
 } from '@/domain/review-comments'
+import type {RepositoryOperation} from '@/server/auth/contracts'
 import {FIXTURE_SESSION_TOKEN} from '@/server/github/fixture/fixture-data'
 import {
   ensurePersistedVerifiedArtifactStack,
@@ -16,6 +17,7 @@ import {ReviewRoutingError} from './errors'
 import {
   recordPersistedRephrasedCommitReview,
   readPersistedReviewTarget,
+  setPersistedFileViewed,
 } from './database-store'
 import {getFixtureReviewRoutingRuntime} from './fixture-runtime'
 import {requireReviewRuntime} from './http'
@@ -76,8 +78,9 @@ export async function submitRephrasedCommitReview(input: ReviewSubmissionInput) 
 
 async function authorizePersistedTarget(
   stackRevisionId: string,
-  decision: ReviewSubmissionInput['decision'],
+  operation: RepositoryOperation,
   stableKey?: string,
+  requiresApprover = false,
 ) {
   const target = await readPersistedReviewTarget(stackRevisionId, stableKey)
   if (!target) {
@@ -91,9 +94,9 @@ async function authorizePersistedTarget(
   const access = await authorization.requireRepositoryAccess(
     `Bearer ${FIXTURE_SESSION_TOKEN}`,
     {owner: repository.owner, name: repository.name},
-    'review:decide',
+    operation,
   )
-  if (decision === 'approve' && access.identity.providerUserId !== '1001') {
+  if (requiresApprover && access.identity.providerUserId !== '1001') {
     throw new ReviewRoutingError('SENIOR_REVIEW_REQUIRED', 'The current user is not assigned as an approver.')
   }
   return {target, actorId: access.identity.providerUserId}
@@ -109,14 +112,24 @@ export async function submitPersistedRephrasedCommitReview(
   }
   let authorization: Awaited<ReturnType<typeof authorizePersistedTarget>>
   try {
-    authorization = await authorizePersistedTarget(stackRevisionId, input.decision, input.reframedCommitId)
+    authorization = await authorizePersistedTarget(
+      stackRevisionId,
+      'review:decide',
+      input.reframedCommitId,
+      input.decision === 'approve',
+    )
   } catch (error) {
     if (!(error instanceof ReviewRoutingError) || error.code !== 'REVIEW_TARGET_NOT_FOUND') throw error
     const persisted = await ensurePersistedVerifiedArtifactStack(stackRevisionId)
     if (!persisted) {
       throw new ReviewRoutingError('STACK_NOT_VERIFIED', 'The verified Stack Revision is not available for approval.')
     }
-    authorization = await authorizePersistedTarget(stackRevisionId, input.decision, input.reframedCommitId)
+    authorization = await authorizePersistedTarget(
+      stackRevisionId,
+      'review:decide',
+      input.reframedCommitId,
+      input.decision === 'approve',
+    )
   }
   const workspace = await readVerifiedWorkspace(stackRevisionId) ?? await readPersistedReviewStackWorkspace(stackRevisionId)
   const commit = workspace?.activeStack.commits.find((candidate) => candidate.id === input.reframedCommitId)
@@ -140,5 +153,50 @@ export async function submitPersistedRephrasedCommitReview(
     decision: input.decision,
     overallComment: submission.overallComment,
     comments: submission.comments,
+  }, authorization.target)
+}
+
+export async function setPersistedRephrasedCommitFileViewed(
+  stackRevisionId: string,
+  input: {reframedCommitId: string; filePath: string; isViewed: boolean},
+) {
+  if (
+    typeof input.filePath !== 'string' ||
+    !input.filePath ||
+    input.filePath.length > 4_096 ||
+    typeof input.isViewed !== 'boolean'
+  ) {
+    throw new ReviewRoutingError('INVALID_REQUEST', 'The Viewed file state is invalid.')
+  }
+  let authorization: Awaited<ReturnType<typeof authorizePersistedTarget>>
+  try {
+    authorization = await authorizePersistedTarget(
+      stackRevisionId,
+      'review:read',
+      input.reframedCommitId,
+    )
+  } catch (error) {
+    if (!(error instanceof ReviewRoutingError) || error.code !== 'REVIEW_TARGET_NOT_FOUND') throw error
+    const persisted = await ensurePersistedVerifiedArtifactStack(stackRevisionId)
+    if (!persisted) {
+      throw new ReviewRoutingError('STACK_NOT_VERIFIED', 'The verified Stack Revision is unavailable.')
+    }
+    authorization = await authorizePersistedTarget(
+      stackRevisionId,
+      'review:read',
+      input.reframedCommitId,
+    )
+  }
+  const workspace = await readVerifiedWorkspace(stackRevisionId) ?? await readPersistedReviewStackWorkspace(stackRevisionId)
+  const commit = workspace?.activeStack.commits.find((candidate) => candidate.id === input.reframedCommitId)
+  if (!commit?.files.some((file) => file.path === input.filePath)) {
+    throw new ReviewRoutingError('REVIEW_TARGET_NOT_FOUND', 'The Viewed file is outside this Rephrased Commit.')
+  }
+  return setPersistedFileViewed({
+    stackRevisionId,
+    stableKey: input.reframedCommitId,
+    actorId: authorization.actorId,
+    filePath: input.filePath,
+    isViewed: input.isViewed,
   }, authorization.target)
 }

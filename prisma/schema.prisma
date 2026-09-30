@@ -312,6 +312,7 @@ model ReframedCommit {
   agentTasks                  AgentTask[]                  @relation("AgentTaskTargetCommit")
   humanReviewStates           HumanReviewState[]
   humanReviewEvents           HumanReviewEvent[]
+  reviewerFileReadingStates   ReviewerFileReadingState[]
   classificationOverrideState ClassificationOverrideState?
   classificationOverrides     ClassificationOverride[]
   agentCheckState             AgentCheckState?
@@ -530,6 +531,20 @@ model HumanReviewEvent {
   @@unique([humanReviewStateId, idempotencyKey])
   @@index([reviewRoundId, occurredAt])
   @@index([reframedCommitId, actorId, occurredAt])
+}
+
+/// Mutable, personal reading progress. Row presence means the reviewer marked this exact file as Viewed.
+/// It is intentionally independent from approval and Agent Check state.
+model ReviewerFileReadingState {
+  actorId          String
+  reframedCommitId String
+  filePath         String
+  viewedAt         DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  reframedCommit   ReframedCommit @relation(fields: [reframedCommitId], references: [id], onDelete: Cascade)
+
+  @@id([actorId, reframedCommitId, filePath])
+  @@index([reframedCommitId, actorId])
 }
 
 model ClassificationOverrideState {

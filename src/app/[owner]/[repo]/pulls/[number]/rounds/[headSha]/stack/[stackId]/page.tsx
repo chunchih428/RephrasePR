@@ -9,6 +9,7 @@ import {
   readPersistedReviewStackWorkspace,
 } from '@/server/reviewstack/database-persistence'
 import {
+  setPersistedRephrasedCommitFileViewed,
   submitPersistedRephrasedCommitReview,
   submitRephrasedCommitReview,
 } from '@/server/review-routing/actions'
@@ -95,7 +96,7 @@ export default async function StackPage({
   const stableKeys = workspace.activeStack.commits.map((item) => item.id)
   const reviewSnapshot = actorId && persisted
     ? await readPersistedReviewSnapshot(stackId, stableKeys, actorId)
-    : {states: {}, submittedComments: {}}
+    : {states: {}, submittedComments: {}, viewedFiles: {}}
   const persistedWorkspace: PullRequestWorkspace = {
     ...workspace,
     activeStack: {
@@ -109,6 +110,8 @@ export default async function StackPage({
       initialCommitId={commit}
       initialReviewStates={reviewSnapshot.states}
       initialSubmittedComments={reviewSnapshot.submittedComments}
+      initialViewedFiles={reviewSnapshot.viewedFiles}
+      setFileViewed={setPersistedRephrasedCommitFileViewed.bind(null, stackId)}
       submitReview={submitPersistedRephrasedCommitReview.bind(null, stackId)}
       workspace={persistedWorkspace}
     />

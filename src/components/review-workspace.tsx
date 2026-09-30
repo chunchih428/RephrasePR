@@ -48,6 +48,7 @@ import {
   type ContextExpansionTarget,
   type ContextReveal,
 } from './diff-context-expansion'
+import {alignSplitDiffLines, type IndexedDiffLine} from './split-diff-alignment'
 
 import styles from './review-workspace.module.css'
 
@@ -56,7 +57,9 @@ interface ReviewWorkspaceProps {
   initialCommitId?: string
   initialReviewStates?: Record<string, HumanReviewViewState>
   initialSubmittedComments?: Record<string, SubmittedReviewComment[]>
+  initialViewedFiles?: Record<string, string[]>
   submitReview?: SubmitReview
+  setFileViewed?: SetFileViewed
   expandContext?: ExpandContext
 }
 
@@ -133,6 +136,12 @@ type SubmitReview = (input: {
   overallComment: string
   comments: readonly ReviewCommentInput[]
 }) => Promise<HumanReviewViewState & {submittedComments: SubmittedReviewComment[]}>
+
+type SetFileViewed = (input: {
+  reframedCommitId: string
+  filePath: string
+  isViewed: boolean
+}) => Promise<{filePath: string; isViewed: boolean; updatedAt: string}>
 
 function applyHumanReviewState(
   commit: ReframedCommit,
@@ -863,22 +872,20 @@ function FileDiffReview({
 
   function relatedChangeRows(change: RelatedFileChange, split: boolean) {
     if (split) {
-      return change.lines.map((line, index) => {
-        const oldVisible = line.kind !== 'addition'
-        const newVisible = line.kind !== 'deletion'
+      return alignSplitDiffLines(change.lines).map((row, index) => {
         return (
           <div className={styles.splitCodeLine} key={`${change.commitId}-${index}`} role="row">
-            <div className={`${styles.splitPane} ${line.kind === 'deletion' ? styles.relatedDeletion : ''} ${!oldVisible ? styles.splitPaneEmpty : ''}`}>
-              <span className={styles.splitLineNumber} role="cell">{line.oldLine ?? ''}</span>
+            <div className={`${styles.splitPane} ${row.left?.line.kind === 'deletion' ? styles.relatedDeletion : ''} ${!row.left ? styles.splitPaneEmpty : ''}`}>
+              <span className={styles.splitLineNumber} role="cell">{row.left?.line.oldLine ?? ''}</span>
               <span className={styles.splitCommentSpacer} />
-              <span className={styles.lineSign}>{line.kind === 'deletion' ? '−' : ' '}</span>
-              <HighlightedCode content={oldVisible ? line.content : ' '} path={file.path} />
+              <span className={styles.lineSign}>{row.left?.line.kind === 'deletion' ? '−' : ' '}</span>
+              <HighlightedCode content={row.left?.line.content ?? ' '} path={file.path} />
             </div>
-            <div className={`${styles.splitPane} ${line.kind === 'addition' ? styles.relatedAddition : ''} ${!newVisible ? styles.splitPaneEmpty : ''}`}>
-              <span className={styles.splitLineNumber} role="cell">{line.newLine ?? ''}</span>
+            <div className={`${styles.splitPane} ${row.right?.line.kind === 'addition' ? styles.relatedAddition : ''} ${!row.right ? styles.splitPaneEmpty : ''}`}>
+              <span className={styles.splitLineNumber} role="cell">{row.right?.line.newLine ?? ''}</span>
               <span className={styles.splitCommentSpacer} />
-              <span className={styles.lineSign}>{line.kind === 'addition' ? '+' : ' '}</span>
-              <HighlightedCode content={newVisible ? line.content : ' '} path={file.path} />
+              <span className={styles.lineSign}>{row.right?.line.kind === 'addition' ? '+' : ' '}</span>
+              <HighlightedCode content={row.right?.line.content ?? ' '} path={file.path} />
             </div>
           </div>
         )
@@ -1147,28 +1154,41 @@ function FileDiffReview({
               <span>Base</span>
               <span>Rephrased Commit</span>
             </div>
-            {file.lines.map((line, index) => {
-              const identity = lineIdentity(line, index)
-              const oldVisible = line.kind !== 'addition'
-              const newVisible = line.kind !== 'deletion'
-              return (
-                <Fragment key={`split-${index}-${line.content}`}>
-                  <div className={styles.splitCodeLine} role="row">
-                    <div className={`${styles.splitPane} ${line.kind === 'deletion' ? styles.splitPaneDeletion : ''} ${!oldVisible ? styles.splitPaneEmpty : ''}`}>
-                      <span className={styles.splitLineNumber} role="cell">{line.oldLine ?? ''}</span>
-                      {identity.side === 'left' ? lineCommentTrigger(identity.label, index) : <span className={styles.splitCommentSpacer} />}
-                      <span className={styles.lineSign}>{line.kind === 'deletion' ? '−' : ' '}</span>
-                      <HighlightedCode content={oldVisible ? line.content : ' '} path={file.path} />
-                    </div>
-                    <div className={`${styles.splitPane} ${line.kind === 'addition' ? styles.splitPaneAddition : ''} ${!newVisible ? styles.splitPaneEmpty : ''}`}>
-                      <span className={styles.splitLineNumber} role="cell">{line.newLine ?? ''}</span>
-                      {identity.side === 'right' ? lineCommentTrigger(identity.label, index) : <span className={styles.splitCommentSpacer} />}
-                      <span className={styles.lineSign}>{line.kind === 'addition' ? '+' : ' '}</span>
-                      <HighlightedCode content={newVisible ? line.content : ' '} path={file.path} />
-                    </div>
+            {alignSplitDiffLines(file.lines).map((row, rowIndex) => {
+              const leftIdentity = row.left ? lineIdentity(row.left.line, row.left.index) : null
+              const rightIdentity = row.right ? lineIdentity(row.right.line, row.right.index) : null
+              const sameContext = row.left?.index === row.right?.index && row.left?.line.kind === 'context'
+              const splitPane = (item: IndexedDiffLine | null, side: 'left' | 'right') => {
+                const identity = item ? lineIdentity(item.line, item.index) : null
+                const expectedSide = side === 'left' ? 'left' : 'right'
+                return (
+                  <div className={`${styles.splitPane} ${item?.line.kind === 'deletion' ? styles.splitPaneDeletion : ''} ${item?.line.kind === 'addition' ? styles.splitPaneAddition : ''} ${!item ? styles.splitPaneEmpty : ''}`}>
+                    <span className={styles.splitLineNumber} role="cell">
+                      {item ? (side === 'left' ? item.line.oldLine : item.line.newLine) ?? '' : ''}
+                    </span>
+                    {identity?.side === expectedSide
+                      ? lineCommentTrigger(identity.label, item!.index)
+                      : <span className={styles.splitCommentSpacer} />}
+                    <span className={styles.lineSign}>
+                      {item?.line.kind === 'deletion' ? '−' : item?.line.kind === 'addition' ? '+' : ' '}
+                    </span>
+                    <HighlightedCode content={item?.line.content ?? ' '} path={file.path} />
                   </div>
-                  {lineFeedback(line, index, true)}
-                  {contextGap(index, true)}
+                )
+              }
+              return (
+                <Fragment key={`split-${rowIndex}-${row.left?.index ?? 'empty'}-${row.right?.index ?? 'empty'}`}>
+                  <div className={styles.splitCodeLine} role="row">
+                    {splitPane(row.left, 'left')}
+                    {splitPane(row.right, 'right')}
+                  </div>
+                  {row.left && leftIdentity?.side === 'left'
+                    ? lineFeedback(row.left.line, row.left.index, true)
+                    : null}
+                  {row.right && rightIdentity?.side === 'right'
+                    ? lineFeedback(row.right.line, row.right.index, true)
+                    : null}
+                  {sameContext && row.left ? contextGap(row.left.index, true) : null}
                 </Fragment>
               )
             })}
@@ -1393,7 +1413,9 @@ function CommitReview({
   commit,
   expandContext,
   initialSubmittedComments,
+  initialViewedFiles,
   reviewState,
+  setFileViewed,
   submitReview,
   onReviewStateChange,
 }: {
@@ -1401,11 +1423,14 @@ function CommitReview({
   commit: ReframedCommit
   expandContext?: ExpandContext
   initialSubmittedComments: SubmittedReviewComment[]
+  initialViewedFiles: string[]
   reviewState: HumanReviewViewState
+  setFileViewed?: SetFileViewed
   submitReview?: SubmitReview
   onReviewStateChange: (state: HumanReviewViewState) => void
 }) {
-  const [viewedFiles, setViewedFiles] = useState<Set<string>>(() => new Set())
+  const [viewedFiles, setViewedFiles] = useState<Set<string>>(() => new Set(initialViewedFiles))
+  const [viewedSaveError, setViewedSaveError] = useState('')
   const [pendingComments, setPendingComments] = useState<PendingComment[]>([])
   const [submittedComments, setSubmittedComments] = useState<DisplayedSubmittedComment[]>(
     () => initialSubmittedComments.map((submitted) => ({...submitted, state: 'submitted'})),
@@ -1416,6 +1441,7 @@ function CommitReview({
   const [layout, setLayout] = useState<DiffLayout>('split')
   const changedLines = getChangedLineStats(commit)
   const pendingCommentSequence = useRef(0)
+  const viewedMutationSequence = useRef(new Map<string, number>())
   const fileGuideByPath = new Map(commit.fileGuides?.map((guide) => [guide.path, guide]))
   const fileOrder = new Map(commit.fileGuides?.map((guide, index) => [guide.path, index]))
   const orderedFiles = [...commit.files].sort((left, right) =>
@@ -1433,6 +1459,29 @@ function CommitReview({
 
   function removePendingComment(commentId: string) {
     setPendingComments((current) => current.filter((comment) => comment.id !== commentId))
+  }
+
+  function changeViewed(filePath: string, isViewed: boolean) {
+    setViewedFiles((current) => {
+      const next = new Set(current)
+      if (isViewed) next.add(filePath)
+      else next.delete(filePath)
+      return next
+    })
+    setViewedSaveError('')
+    if (!setFileViewed) return
+    const sequence = (viewedMutationSequence.current.get(filePath) ?? 0) + 1
+    viewedMutationSequence.current.set(filePath, sequence)
+    void setFileViewed({reframedCommitId: commit.id, filePath, isViewed}).catch(() => {
+      if (viewedMutationSequence.current.get(filePath) !== sequence) return
+      setViewedFiles((current) => {
+        const next = new Set(current)
+        if (isViewed) next.delete(filePath)
+        else next.add(filePath)
+        return next
+      })
+      setViewedSaveError('Viewed state could not be saved. Please try again.')
+    })
   }
 
   return (
@@ -1467,6 +1516,7 @@ function CommitReview({
           </div>
           <div className={styles.filesToolbarActions}>
             <span><EyeIcon size={16} /> {viewedFiles.size}/{commit.files.length} viewed</span>
+            {viewedSaveError ? <span className={styles.viewedSaveError} role="alert">{viewedSaveError}</span> : null}
             <Button
               variant="primary"
               onClick={() => setReviewDialogOpen(true)}
@@ -1524,12 +1574,7 @@ function CommitReview({
                 })))}
             onAddComment={addPendingComment}
             onRemoveComment={removePendingComment}
-            onViewedChange={(viewed) => setViewedFiles((current) => {
-              const next = new Set(current)
-              if (viewed) next.add(file.path)
-              else next.delete(file.path)
-              return next
-            })}
+            onViewedChange={(viewed) => changeViewed(file.path, viewed)}
           />
         ))}
       </div>
@@ -1567,7 +1612,9 @@ export function ReviewWorkspace({
   initialCommitId,
   initialReviewStates = {},
   initialSubmittedComments = {},
+  initialViewedFiles = {},
   submitReview,
+  setFileViewed,
 }: ReviewWorkspaceProps) {
   const [reviewStates, setReviewStates] = useState<Record<string, HumanReviewViewState>>(initialReviewStates)
   const commits = workspace.activeStack.commits.map((commit) => applyHumanReviewState(commit, reviewStates[commit.id]))
@@ -1613,12 +1660,14 @@ export function ReviewWorkspace({
             commit={selectedCommit}
             expandContext={expandContext}
             initialSubmittedComments={initialSubmittedComments[selectedCommit.id] ?? []}
+            initialViewedFiles={initialViewedFiles[selectedCommit.id] ?? []}
             key={selectedCommit.id}
             reviewState={reviewStates[selectedCommit.id] ?? {
               status: selectedCommit.status === 'senior-approved' ? 'approved' : 'pending',
               version: 0,
             }}
             submitReview={submitReview}
+            setFileViewed={setFileViewed}
             onReviewStateChange={(state) => setReviewStates((current) => ({
               ...current,
               [selectedCommit.id]: state,

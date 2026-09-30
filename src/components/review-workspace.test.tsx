@@ -186,6 +186,21 @@ describe('ReviewWorkspace', () => {
     }
   })
 
+  it('hydrates personal Viewed progress for the selected Rephrased Commit', () => {
+    const commit = fixtureWorkspace.activeStack.commits[0]
+    const viewedPath = commit.files[0].path
+    const html = renderToString(
+      <ReviewWorkspace
+        initialCommitId={commit.id}
+        initialViewedFiles={{[commit.id]: [viewedPath]}}
+        workspace={fixtureWorkspace}
+      />,
+    ).replaceAll('<!-- -->', '')
+
+    expect(html).toContain(`1/${commit.files.length} viewed`)
+    expect(html).toMatch(new RegExp(`checked=""[^>]*\/>Viewed`))
+  })
+
   it('offers verified context expansion between non-contiguous diff hunks', () => {
     const baseCommit = fixtureWorkspace.activeStack.commits[0]
     const workspace = withCommits([{

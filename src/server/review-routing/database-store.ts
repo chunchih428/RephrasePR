@@ -22,19 +22,31 @@ export async function readPersistedReviewSnapshot(
   actorId: string,
 ) {
   if (!durableReviewStackPersistenceEnabled() || stableKeys.length === 0) {
-    return {states: {}, submittedComments: {}}
+    return {states: {}, submittedComments: {}, viewedFiles: {}}
   }
-  const records = await prisma.humanReviewState.findMany({
+  const records = await prisma.reframedCommit.findMany({
     where: {
-      actorId,
       stackRevisionId,
-      reframedCommit: {stableKey: {in: [...stableKeys]}},
+      stableKey: {in: [...stableKeys]},
     },
-    include: {
-      reframedCommit: {select: {stableKey: true}},
-      events: {
-        select: {id: true, occurredAt: true, comments: true},
-        orderBy: {occurredAt: 'asc'},
+    select: {
+      stableKey: true,
+      humanReviewStates: {
+        where: {actorId},
+        take: 1,
+        select: {
+          status: true,
+          version: true,
+          updatedAt: true,
+          events: {
+            select: {id: true, occurredAt: true, comments: true},
+            orderBy: {occurredAt: 'asc'},
+          },
+        },
+      },
+      reviewerFileReadingStates: {
+        where: {actorId},
+        select: {filePath: true},
       },
     },
   })
@@ -44,14 +56,19 @@ export async function readPersistedReviewSnapshot(
     updatedAt: string
   }> = {}
   const submittedComments: Record<string, SubmittedReviewComment[]> = {}
+  const viewedFiles: Record<string, string[]> = {}
   for (const record of records) {
-    const stableKey = record.reframedCommit.stableKey
-    states[stableKey] = {
-      status: viewStatus(record.status),
-      version: record.version,
-      updatedAt: record.updatedAt.toISOString(),
+    const stableKey = record.stableKey
+    const reviewState = record.humanReviewStates[0]
+    if (reviewState) {
+      states[stableKey] = {
+        status: viewStatus(reviewState.status),
+        version: reviewState.version,
+        updatedAt: reviewState.updatedAt.toISOString(),
+      }
     }
-    for (const event of record.events) {
+    viewedFiles[stableKey] = record.reviewerFileReadingStates.map((readingState) => readingState.filePath)
+    for (const event of reviewState?.events ?? []) {
       let comments: ReviewCommentInput[]
       try {
         comments = normalizeReviewComments(event.comments ?? [])
@@ -69,7 +86,7 @@ export async function readPersistedReviewSnapshot(
       ]
     }
   }
-  return {states, submittedComments}
+  return {states, submittedComments, viewedFiles}
 }
 
 export async function readPersistedReviewTarget(stackRevisionId: string, stableKey?: string) {
@@ -95,6 +112,49 @@ export async function readPersistedReviewTarget(stackRevisionId: string, stableK
 }
 
 export type PersistedReviewTarget = NonNullable<Awaited<ReturnType<typeof readPersistedReviewTarget>>>
+
+export async function setPersistedFileViewed(input: {
+  stackRevisionId: string
+  stableKey: string
+  actorId: string
+  filePath: string
+  isViewed: boolean
+}, preloadedTarget?: PersistedReviewTarget) {
+  const target = preloadedTarget ?? await readPersistedReviewTarget(input.stackRevisionId, input.stableKey)
+  const commit = target?.commit
+  if (!target || !commit) {
+    throw new ReviewRoutingError('REVIEW_TARGET_NOT_FOUND', 'Review unit not found.')
+  }
+  if (target.revision.state !== 'VERIFIED') {
+    throw new ReviewRoutingError('STACK_NOT_VERIFIED', 'Reading progress requires a verified Stack Revision.')
+  }
+  if (input.isViewed) {
+    const state = await prisma.reviewerFileReadingState.upsert({
+      where: {
+        actorId_reframedCommitId_filePath: {
+          actorId: input.actorId,
+          reframedCommitId: commit.id,
+          filePath: input.filePath,
+        },
+      },
+      update: {viewedAt: new Date()},
+      create: {
+        actorId: input.actorId,
+        reframedCommitId: commit.id,
+        filePath: input.filePath,
+      },
+    })
+    return {filePath: state.filePath, isViewed: true as const, updatedAt: state.updatedAt.toISOString()}
+  }
+  await prisma.reviewerFileReadingState.deleteMany({
+    where: {
+      actorId: input.actorId,
+      reframedCommitId: commit.id,
+      filePath: input.filePath,
+    },
+  })
+  return {filePath: input.filePath, isViewed: false as const, updatedAt: new Date().toISOString()}
+}
 
 export async function recordPersistedRephrasedCommitReview(input: {
   stackRevisionId: string
