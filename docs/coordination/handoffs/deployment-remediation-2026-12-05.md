@@ -91,3 +91,35 @@ APK updates, and removal of unused runtime npm/Corepack/Yarn. The workflow now
 also migrates a fresh isolated PostgreSQL instance and runs an actual native
 Prisma client query from the musl image. The workflow for the final descendant
 commit remains the authoritative image/browser/native-runtime result.
+
+## Follow-up: native Linux and lightweight runtime
+
+Implementation checkpoint: `88cb30246818e88acde39f823e674e26fd39ecb8`.
+
+Native Node.js 22 + Git is now the primary personal Linux installation. The
+setup script preserves existing configuration, creates private defaults only
+when absent, installs the lockfile, and builds without migrations or seeds.
+The optimized loopback launcher explicitly enables local fixture task/review
+adapters without changing raw production starts or non-local release gates.
+ADR-009 records this scope. Native Linux CI exercises setup, real upload/worker,
+scoped task issue/pull, and browser UI without an application image.
+
+The `2c5500dc8635e11fbb4ea0a0929a4a6a7726b199` remote run passed Linux
+verification/secrets and the Alpine Critical/High image scan (zero findings),
+but rejected runtime connectivity before worker/browser tests. Docker's current
+internal-only container publishing behavior required a separate fixed-backend
+TCP ingress relay, leaving web/workers on the isolated network. Real streaming
+and failed-upstream tests cover the relay; no payload is logged.
+
+That image was also about 1.09 GB uncompressed. The new packaging reuses Next's
+standalone files, adds only missing worker dependencies/assets, moves Prisma CLI
+to separate migration tooling, and enforces measured 384/320 MiB image budgets.
+Its actual Linux/native/container results must come from the new exact-commit CI;
+these changes alone are not a passing image or production release assertion.
+
+Local `release:check` passed on Windows Node.js 22.16.0: lint/types/build,
+454 tests passed with only the three explicit database opt-in skips, coverage
+lines 77.48%, statements 75.29%, branches 66.30%, functions 84.30%; security
+baseline 283 tests passed across 48 files, npm audit zero vulnerabilities.
+The earlier isolated-database run remains recorded above; fresh Linux CI enables
+all database tests. Staged source Gitleaks scan and whitespace checks passed.
