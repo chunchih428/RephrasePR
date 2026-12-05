@@ -14,6 +14,15 @@ if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('A full Git commit SHA is requi
 if (action === 'up' && git(['status', '--porcelain'])) {
   throw new Error('Commit local changes first so the preview image identifies its exact source.')
 }
+if (action === 'up') {
+  const engine = spawnSync('docker', ['version', '--format', '{{.Server.Version}}'], {
+    cwd: root, encoding: 'utf8', windowsHide: true,
+  })
+  const major = Number.parseInt(engine.stdout, 10)
+  if (engine.status !== 0 || !Number.isInteger(major) || major < 28) {
+    throw new Error('A running Docker Engine 28 or newer is required for safe loopback port publishing.')
+  }
+}
 const result = spawnSync('docker', ['compose', '--project-name', 'review-stack-preview',
   '--file', 'ops/single-host/compose.preview.yaml', ...(
     action === 'up' ? ['up', '--build', '--detach', '--wait'] : ['down']

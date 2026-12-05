@@ -1,4 +1,5 @@
 import {fixtureWorkspace} from '@/fixtures/workspace'
+import {allowsLocalFixtureRuntime} from '@/config/local-fixture-runtime'
 import {qnnWorkspace} from '@/fixtures/qnn-workspace'
 import {
   fixtureQnnRound,
@@ -57,7 +58,7 @@ let runtime: ReturnType<typeof createFixtureReviewRoutingRuntime> | undefined
 export function getFixtureReviewRoutingRuntime(environment = process.env) {
   const tier = environment.REVIEW_STACK_DEPLOYMENT_TIER ?? 'local'
   const mode = environment.REVIEW_STACK_REVIEW_MODE ?? (tier === 'local' ? 'fixture' : 'disabled')
-  if (environment.NODE_ENV === 'production' || tier !== 'local' || mode !== 'fixture') return null
+  if (!allowsLocalFixtureRuntime(environment) || mode !== 'fixture') return null
   runtime ??= createFixtureReviewRoutingRuntime()
   return runtime
 }

@@ -36,6 +36,9 @@ async function withVerifiedFixtureRound(fixture: PullRequestOverviewData): Promi
         : commit.agentReview?.verdict === 'passed' || commit.status === 'agent-checked' ? 'agent-checked' : 'pending'})),
     directions: [],
   }
+  registerDynamicReviewRound({repository: {owner: target.repository.owner, name: target.repository.name},
+    pullRequestNumber: target.pullRequestNumber, reviewRoundId: round.id,
+    baseSha: target.baseSha, originalHeadSha: target.originalHeadSha})
   return {
     ...fixture, currentHeadSha: target.originalHeadSha, baseSha: target.baseSha,
     pullRequest: {...fixture.pullRequest, headSha: target.originalHeadSha, baseSha: target.baseSha,

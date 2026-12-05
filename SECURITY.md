@@ -4,11 +4,23 @@
 
 Review Stack is under active development and is not yet approved for public production use. Slices 0 through 3 passed their local fixture/integration gates; Slice 4 is in progress. The application includes synthetic fixtures, local public-GitHub reads, optional database adapters, and an opt-in local hosted-agent experiment. Publishing this source repository does not approve external deployment, which remains blocked until every mandatory gate in `docs/security/pre-production-security-test.md` passes for an exact release commit. See `docs/deployment/verification.md` for automated coverage and remaining manual gates; the earlier publication-preparation record is historical.
 
-The opt-in Docker fixture preview binds only host loopback, denies container egress,
+The opt-in Docker fixture preview binds only host loopback, denies web/worker egress,
 and disables GitHub, fixture identity/task APIs, and hosted agents. Use localhost
 or an authenticated SSH tunnel. `REVIEW_STACK_APP_ORIGIN` defines the exact trusted
 browser origin behind a proxy; arbitrary Host and forwarded headers do not configure
 it. Invalid explicit origins fail closed. This origin check is not authentication.
+A small fixed-destination TCP relay is the only service attached to an ingress
+network. Request Host/URLs cannot change its backend. It logs no payloads and
+does not make the web/worker network routable. Docker Engine 28+ is required for
+the localhost publishing boundary. This fixture relay is not a production edge.
+
+The native `npm run local` path is trusted single-user local execution. Its explicit
+compiled-local opt-in requires tier `local` and a loopback HTTP origin; the launcher
+binds `127.0.0.1` and refuses non-local tiers. Raw `npm start` retains disabled
+fixture task/identity APIs. Fixture credentials are public test data. Native
+workers inherit the local user's OS permissions and are not container sandboxes;
+use synthetic or authorized local source. This opt-in cannot satisfy or bypass
+the production readiness proxy. See [ADR-009](Spec/adr/009-compiled-local-runtime.md).
 
 ## Reporting a vulnerability
 

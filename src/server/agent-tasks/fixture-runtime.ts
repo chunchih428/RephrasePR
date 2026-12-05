@@ -1,4 +1,5 @@
 import {fixtureQnnRound, fixtureReviewStackRound} from '@/server/github/fixture/fixture-data'
+import {allowsLocalFixtureRuntime} from '@/config/local-fixture-runtime'
 import {findDynamicReviewRound} from '@/server/github/fixture/dynamic-round-registry'
 import {
   createFixtureGitHubRuntime,
@@ -94,7 +95,7 @@ export function getFixtureAgentTaskRuntime(
 ) {
   const tier = environment.REVIEW_STACK_DEPLOYMENT_TIER ?? 'local'
   const mode = environment.REVIEW_STACK_AGENT_MODE ?? (tier === 'local' ? 'fixture' : 'disabled')
-  if (environment.NODE_ENV === 'production' || tier !== 'local' || mode !== 'fixture') return null
+  if (!allowsLocalFixtureRuntime(environment) || mode !== 'fixture') return null
   const root = globalThis as RuntimeGlobal
   root[runtimeKey] ??= createFixtureAgentTaskRuntime() ?? undefined
   return root[runtimeKey] ?? null

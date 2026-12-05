@@ -58,13 +58,19 @@ jobs:
           node-version: 22
           cache: npm
       - name: Install locked dependencies and generate Linux Prisma client
-        run: npm ci --legacy-peer-deps
+        run: npm run local:setup -- --install-only
       - name: Apply every migration to a fresh disposable database
         run: npm run db:migrate
       - name: Reject database schema drift
         run: npm run db:check
       - name: Functional, coverage, build, and dependency/security gates
         run: npm run release:check
+      - name: Install browser for native Linux verification
+        run: npx playwright install --with-deps chromium
+      - name: Verify image-free compiled local Linux setup
+        env:
+          REVIEW_STACK_BROWSER_SMOKE: "1"
+        run: npm run local:verify
       - name: Retain coverage evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -82,6 +88,7 @@ jobs:
     timeout-minutes: 30
     env:
       RELEASE_SHA: ${{ github.sha }}
+      REVIEW_STACK_WEB_IMAGE: review-stack-production:ci
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -92,39 +99,84 @@ jobs:
         run: |
           npm ci --legacy-peer-deps
           npx playwright install --with-deps chromium
-      - name: Build the Linux fixture preview and default blocked production image
+      - name: Set up cached Linux image builder
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Build the Linux fixture preview
+        id: preview_image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: ops/single-host/Dockerfile
+          target: fixture-preview
+          load: true
+          tags: review-stack-fixture:ci
+          build-args: RELEASE_SHA=${{ github.sha }}
+          cache-from: type=gha,scope=fixture-preview
+          cache-to: type=gha,mode=max,scope=fixture-preview
+      - name: Build the default blocked production image
         id: images
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: ops/single-host/Dockerfile
+          target: production
+          load: true
+          tags: review-stack-production:ci
+          build-args: RELEASE_SHA=${{ github.sha }}
+          cache-from: type=gha,scope=fixture-preview
+          cache-to: type=gha,mode=max,scope=production
+      - name: Build separate migration tooling (not shipped with the application)
+        id: database_tools
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: ops/single-host/Dockerfile
+          target: database-tools
+          load: true
+          tags: review-stack-database-tools:ci
+          cache-from: type=gha,scope=fixture-preview
+      - name: Enforce lightweight image budgets
         run: |
-          docker build --file ops/single-host/Dockerfile --target fixture-preview --build-arg RELEASE_SHA="$RELEASE_SHA" --tag review-stack-fixture:ci .
-          docker build --file ops/single-host/Dockerfile --target production --build-arg RELEASE_SHA="$RELEASE_SHA" --tag review-stack-production:ci .
+          fixture_bytes=$(docker image inspect --format '{{.Size}}' review-stack-fixture:ci)
+          production_bytes=$(docker image inspect --format '{{.Size}}' review-stack-production:ci)
+          printf 'Fixture image: %s bytes; production image: %s bytes\n' "$fixture_bytes" "$production_bytes"
+          test "$fixture_bytes" -le 402653184
+          test "$production_bytes" -le 335544320
+          printf '{"fixtureBytes":%s,"productionBytes":%s}\n' "$fixture_bytes" "$production_bytes" > image-sizes.json
       - name: Verify the production release boundary on the actual container
         run: |
-          docker network create --internal review-stack-ci
-          docker run --detach --name blocked-release --network review-stack-ci --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 768m --publish 127.0.0.1:3001:3000 review-stack-production:ci
+          docker compose --project-name review-stack-blocked --file ops/single-host/compose.packaging.yaml up --detach --wait
           node scripts/wait-for-runtime.mjs http://localhost:3001/api/health 503
           REVIEW_STACK_SMOKE_ORIGIN=http://localhost:3001 npm run smoke:release-boundary
-          docker rm --force blocked-release
+          docker compose --project-name review-stack-blocked --file ops/single-host/compose.packaging.yaml down
       - name: Verify musl Prisma migration and native query against a disposable database
+        if: always() && steps.preview_image.outcome == 'success'
         run: |
+          docker network create --internal review-stack-ci
           docker run --detach --name native-db --network review-stack-ci --tmpfs /var/lib/postgresql/data:rw,size=128m --env POSTGRES_USER=review_stack_test --env POSTGRES_PASSWORD=fixture_test_only --env POSTGRES_DB=review_stack_test postgres:16-alpine
           for attempt in $(seq 1 30); do
             if docker exec native-db pg_isready -U review_stack_test -d review_stack_test; then break; fi
             sleep 1
           done
-          docker run --rm --read-only --tmpfs /tmp:rw,size=64m --network review-stack-ci --entrypoint node --env DATABASE_URL=postgresql://review_stack_test:fixture_test_only@native-db:5432/review_stack_test --env DIRECT_URL=postgresql://review_stack_test:fixture_test_only@native-db:5432/review_stack_test review-stack-fixture:ci node_modules/prisma/build/index.js migrate deploy
+          docker run --rm --read-only --tmpfs /tmp:rw,size=64m --network review-stack-ci --entrypoint node --env DATABASE_URL=postgresql://review_stack_test:fixture_test_only@native-db:5432/review_stack_test --env DIRECT_URL=postgresql://review_stack_test:fixture_test_only@native-db:5432/review_stack_test review-stack-database-tools:ci node_modules/prisma/build/index.js migrate deploy
           docker run --rm --read-only --tmpfs /tmp:rw,size=64m --network review-stack-ci --entrypoint node --env DATABASE_URL=postgresql://review_stack_test:fixture_test_only@native-db:5432/review_stack_test --env DIRECT_URL=postgresql://review_stack_test:fixture_test_only@native-db:5432/review_stack_test review-stack-fixture:ci --import tsx scripts/check-prisma-runtime.ts
       - name: Verify preview resources, network isolation, and fixture worker
+        if: always() && steps.preview_image.outcome == 'success'
         run: |
           docker tag review-stack-fixture:ci "review-stack-fixture:$RELEASE_SHA"
           docker compose --project-name review-stack-ci --file ops/single-host/compose.preview.yaml config --quiet
           docker compose --project-name review-stack-ci --file ops/single-host/compose.preview.yaml up --detach --no-build --wait
+          web_id=$(docker compose --project-name review-stack-ci --file ops/single-host/compose.preview.yaml ps --quiet web)
+          test "$(docker inspect --format '{{len .NetworkSettings.Networks}}' "$web_id")" -eq 1
+          network_id=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.NetworkID}}{{end}}' "$web_id")
+          test "$(docker network inspect --format '{{.Internal}}' "$network_id")" = true
           npm run smoke:fixture
           npm run test:e2e
           docker compose --project-name review-stack-ci --file ops/single-host/compose.preview.yaml restart web
           node scripts/wait-for-runtime.mjs http://localhost:3000/api/health 200
           npm run smoke:fixture
       - name: Scan container OS and application dependencies
-        if: always() && steps.images.outcome == 'success'
+        if: always() && steps.preview_image.outcome == 'success'
         uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78
         with:
           image-ref: review-stack-fixture:ci
@@ -133,12 +185,25 @@ jobs:
           severity: CRITICAL,HIGH
           exit-code: "1"
           scanners: vuln
+      - name: Generate exact-image software bill of materials
+        if: always() && steps.preview_image.outcome == 'success'
+        run: trivy image --format cyclonedx --output image-sbom.json review-stack-fixture:ci
+      - name: Capture synthetic container startup diagnostics
+        if: failure()
+        run: |
+          docker compose --project-name review-stack-blocked --file ops/single-host/compose.packaging.yaml ps --all
+          docker compose --project-name review-stack-blocked --file ops/single-host/compose.packaging.yaml logs --tail 40
+          docker compose --project-name review-stack-ci --file ops/single-host/compose.preview.yaml ps --all
+          docker compose --project-name review-stack-ci --file ops/single-host/compose.preview.yaml logs --tail 40
       - name: Retain image scan evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: container-scan-${{ github.sha }}
-          path: container-scan.json
+          path: |
+            container-scan.json
+            image-sbom.json
+            image-sizes.json
           if-no-files-found: error
           retention-days: 14
       - name: Retain browser failure evidence
@@ -153,4 +218,6 @@ jobs:
         if: always()
         run: |
           docker compose --project-name review-stack-ci --file ops/single-host/compose.preview.yaml down --volumes
-          docker rm --force blocked-release native-db 2>/dev/null || true
+          docker compose --project-name review-stack-blocked --file ops/single-host/compose.packaging.yaml down
+          docker rm --force native-db 2>/dev/null || true
+          docker network rm review-stack-ci 2>/dev/null || true

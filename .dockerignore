@@ -22,6 +22,8 @@
 !scripts/
 !scripts/validate-reviewstack-worker.ts
 !scripts/check-prisma-runtime.ts
+!scripts/fixture-preview-relay.mjs
+!scripts/prepare-fixture-runtime.mjs
 
 # Regenerate platform-specific code inside the Linux build.
 src/generated/**

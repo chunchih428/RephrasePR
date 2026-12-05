@@ -1,4 +1,8 @@
-# Run a fixture preview
+# Optional Docker fixture preview
+
+For personal Linux use, start with [native Linux setup](linux-local.md). It needs
+only Node.js 22 and Git and avoids container services. Use this optional image path
+when reproducibility and restricted worker networking justify Docker's overhead.
 
 This path runs only the synthetic fixture demonstration behind localhost/SSH
 access. It needs no database, GitHub App, or model credential. It is an explicit
@@ -7,7 +11,7 @@ access. It needs no database, GitHub App, or model credential. It is an explicit
 
 ## Requirements and commands
 
-Use Node.js 22 and Docker Engine/Desktop with the Compose plugin supporting
+Use Node.js 22 and Docker Engine/Desktop 28+ with the Compose plugin supporting
 `up --wait`. Docker builds generate the Prisma client inside Linux, so Windows
 generated clients and local environment files never enter the image. Use a build
 machine with sufficient memory; do not compile on the previously discussed 1 GB
@@ -54,9 +58,15 @@ on the host. Keep this exact browser origin: the preview config explicitly allow
 port 3000 to the internet or replace the loopback binding. SSH authentication is
 the access control for this fixture-only preview.
 
-The container runs as UID/GID 1000, drops all capabilities, has a read-only root,
+The web container runs as UID/GID 1000, drops all capabilities, has a read-only root,
 bounded temporary storage, CPU/memory/PID limits, a persistent named data volume,
-and an internal Docker network with no external egress. Hosted agents, fixture
+and an internal Docker network with no external egress. A separate, resource-limited
+TCP relay publishes only host loopback and forwards exclusively to `web:3000`.
+It connects to an ingress network as well as the internal network; web/workers
+never join that ingress network. This avoids the unsupported direct port mapping
+on an internal-only container without granting web/worker egress. The relay does
+not parse requests, select destinations from Host/URLs, or log payloads. It is not
+a production TLS/authentication edge. Hosted agents, fixture
 identity/task APIs, and GitHub modes are disabled. The fixture upload worker is
 included explicitly; it does not receive secrets or network access.
 

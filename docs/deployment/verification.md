@@ -6,6 +6,7 @@ not accepted test failures or disabled assertions in the new suite.
 
 | Boundary | Automated verification |
 | --- | --- |
+| Native Linux | Setup preserves existing environment files, creates new config with mode 0600, runs no migrations; compiled loopback launcher rejects non-local tiers, upload invokes the real Git worker, scoped task issue/pull and hydrated Chromium flow run without an app image. |
 | Review policy | Independent Senior subset, human approval on every unit, agent-only pass cannot complete work, adverse evidence does not prevent authorized approval, routing-version invalidation, empty stack not ready. |
 | Comments | Bounds and control characters, unsafe file paths, immutable file/line/side anchors, submitted comment persistence through existing service tests. |
 | Credentials | Explicit absolute credential path, signed-out/malformed/directory cases, atomic replacement, POSIX file permissions, safe storage failure messages. |
@@ -13,9 +14,10 @@ not accepted test failures or disabled assertions in the new suite.
 | Database | Initial migration on fresh PostgreSQL 16, schema drift rejection, real deletion of an approved active stack with cyclic event/state references, neighboring-PR and shared-artifact isolation; actual musl Prisma schema engine migration and native client query from the preview image. |
 | Origin | Exact configured application origin, loopback development support, hostile Host/forwarded-header rejection, invalid configuration fails closed, required upload Origin. |
 | Release boundary | Actual Linux production container returns non-cacheable 503 on pages/APIs/images, GET/POST/DELETE/OPTIONS, normal and prefetch requests. |
-| Preview runtime | Non-root/read-only/resource-limited/internal-network Compose instance; packaged static assets and local Git worker; upload to final-tree verification and actual workspace content (not just a streamed HTTP 200); exact fixture Head available in the layout; persisted artifacts after restart. |
+| Preview runtime | Non-root/read-only/resource-limited web/worker on a single internal network, fixed-destination localhost relay, packaged static assets and Git worker; upload to final-tree verification and actual workspace content (not just a streamed HTTP 200); exact fixture Head in layout; persistence after restart. |
 | Browser | Chromium clicks the hydrated upload UI, uploads the deterministic bundle, opens the verified workspace, checks Original Diff navigation and absence of uncaught page errors. |
-| Dependencies and history | Locked install, npm audit, pinned base image, Trivy Critical/High image gate, checksum-verified Gitleaks scan of Git history. |
+| Dependencies and history | Locked install, npm audit, pinned base image, Trivy Critical/High image gate, exact-image CycloneDX SBOM, checksum-verified Gitleaks scan of Git history. |
+| Runtime size | Prisma CLI separated from the application, worker adds only missing dependencies/assets; image budgets 384 MiB preview / 320 MiB production, measured by CI rather than assumed from source. |
 
 `npm run check` runs lint, strict types, V8 coverage, and production build.
 `npm run security:check` audits dependencies and runs security regression tests.

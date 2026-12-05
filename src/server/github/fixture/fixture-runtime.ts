@@ -1,4 +1,5 @@
 import {FixtureGitHubIdentityAdapter, FixtureRepositoryAuthorizationAdapter} from '@/server/auth/fixture-auth'
+import {allowsLocalFixtureRuntime} from '@/config/local-fixture-runtime'
 import {RepositoryAuthorizationService} from '@/server/auth/repository-authorization'
 import {GitHubImportService} from '../import-service'
 import {GitHubWebhookIngestionService} from '../webhook-ingestion-service'
@@ -42,7 +43,7 @@ let runtime: ReturnType<typeof createFixtureGitHubRuntime> | undefined
 export function getFixtureGitHubRuntime(environment = process.env) {
   const tier = environment.REVIEW_STACK_DEPLOYMENT_TIER ?? 'local'
   const mode = environment.REVIEW_STACK_GITHUB_MODE ?? (tier === 'local' ? 'fixture' : 'disabled')
-  if (environment.NODE_ENV === 'production' || tier !== 'local' || mode !== 'fixture') return null
+  if (!allowsLocalFixtureRuntime(environment) || mode !== 'fixture') return null
   runtime ??= createFixtureGitHubRuntime()
   return runtime
 }

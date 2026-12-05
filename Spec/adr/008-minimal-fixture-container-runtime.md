@@ -34,3 +34,18 @@ verification on each supported architecture. CI currently proves Linux amd64;
 ARM64 is not claimed. APK updates are time-dependent even with a pinned base:
 retain the exact image digest and scan report, then promote that built artifact
 rather than rebuilding an already approved release on the production host.
+
+## Internal networking and localhost ingress
+
+Actual Docker 29 CI exposed an invalid earlier assumption: a service connected
+only to internal networks cannot publish ports. See the
+[Docker networking discussion](https://github.com/moby/moby/discussions/53256) and
+[network isolation documentation](https://docs.docker.com/reference/cli/docker/network/create/#network-internal-mode---internal).
+Keep web/workers exclusively internal and use a separate non-root, read-only,
+resource-limited TCP relay with a fixed `web:3000` destination. Only the relay
+joins an ingress network and publishes `127.0.0.1`; request headers and URLs cannot
+select another destination. Its standard Node streams preserve backpressure,
+timeouts bound idle connections, and no payload is logged. Byte-stream and failed
+upstream tests cover this boundary. Docker Engine 28+ is required to avoid older
+localhost port-publishing behavior. This remains a fixture/packaging ingress,
+not the production TLS/authentication/rate-limiting edge.

@@ -21,13 +21,13 @@ COPY next.config.ts tsconfig.json ./
 COPY src/ ./src/
 COPY schemas/ ./schemas/
 COPY fixtures/repository.json ./fixtures/repository.json
-RUN npm run build
+COPY scripts/prepare-fixture-runtime.mjs scripts/validate-reviewstack-worker.ts scripts/check-prisma-runtime.ts ./scripts/
+RUN npm run build && node scripts/prepare-fixture-runtime.mjs
 
-FROM base AS preview-dependencies
-COPY package.json package-lock.json ./
-COPY prisma/schema.prisma ./prisma/schema.prisma
-COPY ops/next-lint-glob/ ./ops/next-lint-glob/
-RUN npm ci --omit=dev --legacy-peer-deps
+# Explicit migration tooling is a CI/operator image, never part of the web runtime.
+FROM dependencies AS database-tools
+COPY prisma/migrations/ ./prisma/migrations/
+USER node
 
 FROM base AS runtime
 # Runtime entrypoints invoke Node directly. Do not ship unused package-manager trees.
@@ -47,6 +47,7 @@ RUN test -n "$RELEASE_SHA" && test ${#RELEASE_SHA} -eq 40 \
 COPY --from=builder --chown=node:node /app/.next/standalone/ ./
 COPY --from=builder --chown=node:node /app/.next/static/ ./.next/static/
 COPY --chown=node:node LICENSE ./LICENSE
+COPY --chown=node:node scripts/fixture-preview-relay.mjs ./scripts/fixture-preview-relay.mjs
 USER node
 EXPOSE 3000
 CMD ["node", "server.js"]
@@ -56,14 +57,8 @@ FROM runtime AS fixture-preview
 USER root
 RUN apk add --no-cache git \
     && mkdir -p /app/.data && chown node:node /app/.data
-COPY --from=preview-dependencies --chown=node:node /app/node_modules/ ./node_modules/
-COPY --from=builder --chown=node:node /app/src/ ./src/
-COPY --chown=node:node tsconfig.json ./tsconfig.json
-COPY --chown=node:node schemas/ ./schemas/
+COPY --from=builder --chown=node:node /app/.fixture-runtime/ ./
 COPY --chown=node:node fixtures/repository.json fixtures/checkout-platform.bundle fixtures/valid.reviewstack ./fixtures/
-COPY --chown=node:node scripts/validate-reviewstack-worker.ts ./scripts/validate-reviewstack-worker.ts
-COPY --chown=node:node scripts/check-prisma-runtime.ts ./scripts/check-prisma-runtime.ts
-COPY --chown=node:node prisma/ ./prisma/
 ENV REVIEW_STACK_DEPLOYMENT_TIER=preview \
     REVIEW_STACK_AGENT_MODE=disabled \
     REVIEW_STACK_DATA_ROOT=/app/.data

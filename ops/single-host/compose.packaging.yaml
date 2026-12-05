@@ -1,4 +1,4 @@
-# Private packaging verification only. No edge, DB, worker, secrets, or real data.
+# Private packaging verification only. No TLS edge, DB, worker, secrets, or real data.
 # This is NOT the approved production topology; the release guard returns 503.
 services:
   web:
@@ -17,7 +17,6 @@ services:
       REVIEW_STACK_DEPLOYMENT_TIER: production
       REVIEW_STACK_GITHUB_MODE: disabled
       REVIEW_STACK_HOSTED_AGENT_MODE: disabled
-    ports: ["127.0.0.1:3000:3000"]
     tmpfs:
       - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
       - /app/.next/cache:size=16m,uid=1000,gid=1000,noexec,nosuid,nodev
@@ -28,7 +27,33 @@ services:
         max-size: "10m"
         max-file: "3"
     stop_grace_period: 30s
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.status===503?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+
+  relay:
+    image: ${REVIEW_STACK_WEB_IMAGE:?Set a locally built or registry digest-pinned image}
+    command: [node, scripts/fixture-preview-relay.mjs]
+    depends_on:
+      web:
+        condition: service_healthy
+    init: true
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 128m
+    memswap_limit: 128m
+    cpus: 0.25
+    ports: ["127.0.0.1:3001:3000"]
+    networks: [isolated, ingress]
+    stop_grace_period: 5s
 
 networks:
   isolated:
     internal: true
+  ingress:

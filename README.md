@@ -40,12 +40,19 @@ is the CI version. The current dependency graph requires `--legacy-peer-deps`.
 ```sh
 git clone https://github.com/chunchih428/RephrasePR.git
 cd RephrasePR
-npm ci --legacy-peer-deps
-npm run dev -- --hostname 127.0.0.1
+npm run local:setup
+npm run local
 ```
 
+`npm run local:setup` combines locked installation, private
+fixture configuration, and the build. Then run `npm run local`. This is the primary
+Linux path: one optimized Node process and on-demand validation workers, with no
+Docker, Redis, or background queue service. Use `npm run local:dev` when editing code.
+See [native Linux setup](docs/deployment/linux-local.md) for OS/Node installation,
+configuration, updating, and optional database setup.
+
 Open <http://localhost:3000>. Use `localhost` consistently for the browser and CLI:
-the current upload boundary compares the exact Origin with the server URL.
+the upload boundary compares the exact Origin with the configured application origin.
 No GitHub account, API key, PostgreSQL server, or object
 storage service is required for the fixture demo. Installation generates the
 Prisma client automatically; generation does not create or connect to a database.
@@ -78,12 +85,13 @@ in memory and is lost when the development server restarts.
 ## Local configuration
 
 For an isolated Docker fixture preview, run `npm run preview:up` from a clean
-checkout on a machine with Node.js 22 and Docker with Compose. Open
+checkout on a machine with Node.js 22 and Docker Engine 28+ with Compose. Open
 <http://localhost:3000>; stop with `npm run preview:down`. No local `npm ci`,
 database, GitHub credentials, or Gemini key is needed for this container path.
-The image is tied to the checkout SHA. It is non-root, read-only except bounded
-temporary/data storage, has no external network access, and listens on host
-loopback only. See the [deployment quick start](docs/deployment/quick-start.md)
+The image is tied to the checkout SHA. Web/worker containers are non-root,
+read-only except bounded temporary/data storage, and have no external network
+access. A separate fixed-destination relay publishes host loopback only. See the
+[deployment quick start](docs/deployment/quick-start.md)
 for remote SSH access, persistence, build requirements, and verification.
 
 Defaults suffice for the fixture upload flow. For explicit configuration, copy
@@ -108,10 +116,11 @@ process environment variables. Never commit real credentials.
 | `REVIEW_STACK_API_BASE` | CLI API origin; defaults to `http://127.0.0.1:3000`. Remote origins must use HTTPS. |
 | `REVIEW_STACK_CREDENTIAL_FILE` | Explicit absolute path to a private CLI token file outside the repository. |
 
-Fixture GitHub and Agent Task boundaries require development mode and the `local`
-tier. `npm start` sets `NODE_ENV=production` and disables them. A production build
-therefore does not imply that the local task demo works under `npm start`.
-Access-controlled synthetic previews also require their own setup.
+Fixture GitHub and Agent Task boundaries require the `local` tier. The dedicated
+`npm run local` launcher enables them in the optimized build, binds `127.0.0.1`,
+and validates the loopback origin. Raw `npm start` leaves compiled fixture APIs
+disabled. The launcher refuses staging/production configuration. See
+[ADR-009](Spec/adr/009-compiled-local-runtime.md).
 
 ### Optional local PostgreSQL
 
@@ -132,7 +141,8 @@ Local adapters do not satisfy production authorization, backup, or storage gates
 ### Optional local Gemini experiment
 
 Set `REVIEW_STACK_HOSTED_AGENT_MODE=gemini` and a private server-side
-`GEMINI_API_KEY`, keep the deployment tier `local`, and restart the dev server.
+`GEMINI_API_KEY`, configure the optional PostgreSQL persistence path above, keep
+the deployment tier `local`, and restart the local server.
 This sends the exact public PR diff and task metadata to Gemini and may incur
 provider charges. Use only public source you are authorized to send. Private-source
 hosted execution is not supported; the experiment is disabled outside the local tier.
@@ -198,6 +208,10 @@ and [bundle schemas](schemas/reviewstack/v1/) for the interoperability contract.
 
 | Command | Purpose |
 | --- | --- |
+| `npm run local:setup` | Install locked dependencies, preserve/create private local config, and build; no database mutations. |
+| `npm run local` | Run the optimized local app on loopback. |
+| `npm run local:dev` | Run the same local boundary with the development compiler. |
+| `npm run local:verify` | Linux-only upload/worker and scoped task smoke; browser enabled in CI. |
 | `npm run dev` | Start the local Next.js development server with webpack. |
 | `npm run lint` | Run ESLint. |
 | `npm run typecheck` | Run strict TypeScript checks. |

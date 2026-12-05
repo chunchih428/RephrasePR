@@ -43,7 +43,7 @@ raw request bytes
 | Round overwrite or out-of-order event | Unique PR/Base/Head tuple; round records are frozen; latest PR tuple is mutable and timestamp-guarded; historical status is derived. | Transaction/concurrency tests against PostgreSQL. |
 | GitHub source mutation | Public GitHub port contains read methods only and advertises only metadata/contents/pull-request read capabilities. | Review the real HTTP adapter and GitHub App manifest before enabling credentials. |
 | Source leakage through UI error state | Lost-access fixtures contain no rounds, commit summaries, discussions, or attention items; DTO/problem mapping separates denied/rate/auth states. | Authenticated browser testing and cache/CDN review in staging. |
-| Fixture boundary exposed as production | Fixture runtime requires local deployment tier and non-production `NODE_ENV`; staging/production readiness guard returns 503. | Durable adapters and every pre-production security gate. |
+| Fixture boundary exposed as production | Fixture runtime requires local deployment tier. Optimized builds additionally require the explicit loopback-only local launcher opt-in defined in ADR-009; raw starts remain disabled, and staging/production readiness returns 503. | Durable adapters and every pre-production security gate. |
 
 ## Contract mapping
 
