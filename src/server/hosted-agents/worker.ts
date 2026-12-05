@@ -5,11 +5,14 @@ import {
   readHostedGenerationJob,
   updateHostedGenerationJob,
   writeHostedGenerationOutput,
+  writeHostedAgentReview,
 } from './job-store'
 import {generateGeminiStackPlan} from './gemini-provider'
 import {loadHostedSourceContext} from './source-context'
+import {reviewHostedCommits} from './commit-reviewer'
 
 export async function runHostedGeneration(taskId: string) {
+  const startedAt = Date.now()
   const job = await readHostedGenerationJob(taskId)
   if (!job) throw new Error('Hosted generation job not found.')
   const configuration = getHostedAgentConfiguration()
@@ -40,6 +43,11 @@ export async function runHostedGeneration(taskId: string) {
       source,
     })
     await writeHostedGenerationOutput(taskId, bundle)
+    await updateHostedGenerationJob(taskId, 'reviewing')
+    const evidence = await reviewHostedCommits({task: job.task, bundle, configuration,
+      plan: generated.plan, source,
+      timeoutMs: Math.min(90_000, Math.max(1, 5 * 60_000 - (Date.now() - startedAt) - 5_000))})
+    await writeHostedAgentReview(taskId, evidence)
     await updateHostedGenerationJob(taskId, 'ready')
   } catch (error) {
     const diagnostic = safeHostedGenerationDiagnostic(error)

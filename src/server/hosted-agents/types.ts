@@ -5,6 +5,7 @@ export type HostedGenerationStage =
   | 'preparing-source'
   | 'planning'
   | 'packaging'
+  | 'reviewing'
   | 'ready'
   | 'submitted'
   | 'failed'

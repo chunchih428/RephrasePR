@@ -341,7 +341,9 @@ Examples include:
 - Test additions following an established pattern.
 - Additional use cases with no meaningful deviation.
 
-Low-level commits are assigned to a user-selected review agent by default.
+Low-level commits may be assigned to a user-selected review agent. Its result is reference evidence only: it never records approval, completes a Reframed Commit, or blocks an authorized human approval.
+
+In the opt-in local hosted-generation experiment, Generate in background (including Regenerate Review Stack) also performs a separate AI review request for every low- or medium-risk Rephrased Commit. Only a valid passing result checks its Agent review indicator. High-risk commits are not automatically checked; failures, uncertainty, invalid responses, and provider unavailability remain unchecked. Medium-risk high-level or uncertain commits still require explicit human approval. Evidence is immutable and bound to the generation task, verified bundle, exact Base/Head pair, and each patch checksum. Existing revisions are retained; regeneration publishes a new verified draft rather than silently replacing the active revision.
 
 ### 11.4 Uncertain classification and escalation
 

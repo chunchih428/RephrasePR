@@ -53,6 +53,12 @@ export interface ReframedCommit {
   classificationReason: string
   risk: 'low' | 'medium' | 'high'
   status: ReviewStatus
+  agentReview?: {
+    verdict: 'passed' | 'failed' | 'unavailable'
+    model: string
+    summary: string
+    reviewedAt: string
+  }
   crossRoundState: 'added' | 'changed' | 'dependency-affected' | 'unchanged'
   dependencies: string[]
   reviewQuestions: string[]
@@ -117,29 +123,26 @@ export interface ReviewProgress {
 }
 
 export function getReviewProgress(commits: ReframedCommit[]): ReviewProgress {
-  const senior = commits.filter((commit) => commit.level !== 'low')
-  const agent = commits.filter((commit) => commit.level === 'low')
-  const seniorApproved = senior.filter((commit) => commit.status === 'senior-approved').length
-  const agentChecked = agent.filter((commit) => commit.status === 'agent-checked').length
-  const humanEscalations = agent.filter((commit) => commit.status === 'agent-warning').length
-  const seniorComplete = seniorApproved === senior.length
+  const approval = commits
+  const agent = commits.filter((commit) => commit.level === 'low' || commit.agentReview)
+  const seniorApproved = approval.filter((commit) => commit.status === 'senior-approved').length
+  const agentChecked = agent.filter((commit) => commit.agentReview
+    ? commit.agentReview.verdict === 'passed' : commit.status === 'agent-checked').length
+  const humanEscalations = agent.filter((commit) => commit.agentReview
+    ? commit.agentReview.verdict === 'failed' : commit.status === 'agent-warning').length
+  const seniorComplete = seniorApproved === approval.length
   const agentComplete = agentChecked === agent.length
 
   return {
     seniorApproved,
-    seniorTotal: senior.length,
+    seniorTotal: approval.length,
     seniorComplete,
     agentChecked,
     agentTotal: agent.length,
     agentComplete,
     humanEscalations,
-    attention: commits.filter(
-      (commit) =>
-        commit.status === 'needs-senior-review' ||
-        commit.status === 'needs-agent-check' ||
-        commit.status === 'agent-warning',
-    ).length,
-    overallReady: seniorComplete && agentComplete && humanEscalations === 0,
+    attention: commits.filter((commit) => commit.status !== 'senior-approved').length,
+    overallReady: seniorComplete,
   }
 }
 

@@ -1,0 +1,34 @@
+# Private packaging verification only. No edge, DB, worker, secrets, or real data.
+# This is NOT the approved production topology; the release guard returns 503.
+services:
+  web:
+    image: ${REVIEW_STACK_WEB_IMAGE:?Set a locally built or registry digest-pinned image}
+    init: true
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 64
+    mem_limit: 384m
+    memswap_limit: 384m
+    cpus: 0.75
+    environment:
+      NODE_ENV: production
+      REVIEW_STACK_DEPLOYMENT_TIER: production
+      REVIEW_STACK_GITHUB_MODE: disabled
+      REVIEW_STACK_HOSTED_AGENT_MODE: disabled
+    ports: ["127.0.0.1:3000:3000"]
+    tmpfs:
+      - /tmp:size=16m,mode=1777,noexec,nosuid,nodev
+      - /app/.next/cache:size=16m,uid=1000,gid=1000,noexec,nosuid,nodev
+    networks: [isolated]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    stop_grace_period: 30s
+
+networks:
+  isolated:
+    internal: true

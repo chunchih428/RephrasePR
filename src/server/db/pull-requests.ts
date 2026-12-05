@@ -1,7 +1,8 @@
-import {Prisma} from '@/generated/prisma'
+import {Prisma} from '@/generated/prisma/client'
 import {createSvgAvatar} from '@/fixtures/github/avatar'
 import type {GitHubPullRequestSummary, PullRequestState} from '@/fixtures/github/types'
 import {prisma} from './prisma'
+import {readVerifiedAgentReviewEvidence} from '@/server/reviewstack/attempt-store'
 
 export async function getPullRequestsFromDb(
   owner: string,
@@ -30,6 +31,7 @@ export async function getPullRequestsFromDb(
                       commits: {
                         select: {
                           level: true,
+                          stableKey: true,
                           humanReviewStates: {
                             where: {status: 'APPROVED'},
                             select: {status: true},
@@ -53,7 +55,7 @@ export async function getPullRequestsFromDb(
 
   if (!repository) return null
 
-  return repository.pullRequests.map((pullRequest) => {
+  return Promise.all(repository.pullRequests.map(async (pullRequest) => {
     const state = pullRequest.state.toLowerCase() as PullRequestState
     const activeRound = pullRequest.reviewRounds.find((round) =>
       round.baseSha === pullRequest.latestBaseSha &&
@@ -61,8 +63,11 @@ export async function getPullRequestsFromDb(
     )
     const activeRevision = activeRound?.activeStack?.stackRevision
     const commits = activeRevision?.commits ?? []
-    const approvalCommits = commits.filter((commit) => commit.level !== 'LOW')
-    const agentCommits = commits.filter((commit) => commit.level === 'LOW')
+    const evidence = activeRevision && /^[a-f0-9]{32}$/.test(activeRevision.id)
+      ? await readVerifiedAgentReviewEvidence(activeRevision.id) : null
+    const approvalCommits = commits
+    const agentCommits = commits.filter((commit) => commit.level === 'LOW' ||
+      evidence?.commits.some((entry) => entry.id === commit.stableKey))
 
     return {
       number: pullRequest.githubNumber,
@@ -89,6 +94,7 @@ export async function getPullRequestsFromDb(
       ).length,
       seniorTotal: approvalCommits.length,
       agentChecked: agentCommits.filter((commit) =>
+        evidence?.commits.some((entry) => entry.id === commit.stableKey && entry.verdict === 'passed') ||
         commit.agentCheckState?.currentAgentCheck?.verdict === 'PASSED',
       ).length,
       agentTotal: agentCommits.length,
@@ -97,7 +103,7 @@ export async function getPullRequestsFromDb(
       createdAt: pullRequest.githubCreatedAt.toISOString(),
       assignedToUser: false,
     }
-  })
+  }))
 }
 
 export async function upsertPullRequestInDb(

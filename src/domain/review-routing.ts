@@ -390,25 +390,25 @@ export function getReviewRoutingProgress(input: {
   agentChecks: readonly AgentCheck[]
   assignedSeniorId: string
 }): ReviewRoutingProgress {
-  let seniorRequired = 0
-  let seniorApproved = 0
+  let approvalRequired = 0
+  let approvalRecorded = 0
   let agentRequired = 0
   let agentPassed = 0
   let outstandingEscalations = 0
 
   for (const unit of input.units) {
     const requirement = getRoutingRequirement(unit, input.overrides)
+    approvalRequired += 1
+    const state = getHumanReviewState(input.humanReviewEvents, {
+      unitId: unit.id,
+      actorId: input.assignedSeniorId,
+      routingVersion: requirement.routingVersion,
+    })
+    if (state.status === 'approved') {
+      approvalRecorded += 1
+    }
 
     if (requirement.route === 'senior') {
-      seniorRequired += 1
-      const state = getHumanReviewState(input.humanReviewEvents, {
-        unitId: unit.id,
-        actorId: input.assignedSeniorId,
-        routingVersion: requirement.routingVersion,
-      })
-      if (state.status === 'approved') {
-        seniorApproved += 1
-      }
       continue
     }
 
@@ -425,14 +425,14 @@ export function getReviewRoutingProgress(input: {
     }
   }
 
-  const seniorComplete = seniorApproved === seniorRequired
+  const approvalComplete = approvalRecorded === approvalRequired
   const agentComplete = agentPassed === agentRequired
 
   return {
     senior: {
-      approved: seniorApproved,
-      required: seniorRequired,
-      complete: seniorComplete,
+      approved: approvalRecorded,
+      required: approvalRequired,
+      complete: approvalComplete,
     },
     agent: {
       passed: agentPassed,
@@ -440,8 +440,7 @@ export function getReviewRoutingProgress(input: {
       complete: agentComplete,
     },
     humanEscalation: {outstanding: outstandingEscalations},
-    overallReady:
-      seniorComplete && agentComplete && outstandingEscalations === 0,
+    overallReady: approvalComplete,
   }
 }
 

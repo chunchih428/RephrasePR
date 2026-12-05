@@ -1,5 +1,10 @@
 'use client'
 
+import {
+  GitMergeIcon as PrimerGitMergeIcon,
+  GitPullRequestClosedIcon as PrimerGitPullRequestClosedIcon,
+  GitPullRequestIcon as PrimerGitPullRequestIcon,
+} from '@primer/octicons-react'
 import Link from 'next/link'
 import {useCallback, useEffect, useMemo, useState, useSyncExternalStore} from 'react'
 
@@ -26,7 +31,6 @@ import {ConnectionStatusBanner} from './connection-status-banner'
 import {LostAccessView} from './lost-access-view'
 import {
   AlertFillIcon,
-  AlertIcon,
   Button,
   CheckCircleFillIcon,
   CommentDiscussionIcon,
@@ -104,6 +108,10 @@ export function PullRequestsView({
   )
   const [discoveredPrs, setDiscoveredPrs] = useState<GitHubPullRequestSummary[]>([])
   const [livePullRequests, setLivePullRequests] = useState<GitHubPullRequestSummary[] | null>(pullRequests ?? null)
+  const [upstreamStates, setUpstreamStates] = useState<Record<number, {
+    state: GitHubPullRequestSummary['state']
+    updatedAt: string
+  }>>({})
 
   const refreshDbPrs = useCallback(async () => {
     try {
@@ -291,7 +299,7 @@ export function PullRequestsView({
   }, [repositories, customRepoMeta, repositoryFullName])
 
   const activePrSource = livePullRequests ?? pullRequests
-  const rawPullRequests = useMemo(() => {
+  const locallyStoredPullRequests = useMemo(() => {
     const clearedSet = new Set([...clearedPrNumbers, ...optimisticallyClearedPrNumbers])
     if (activePrSource) {
       const suppliedNumbers = new Set(activePrSource.map((p) => p.number))
@@ -318,6 +326,72 @@ export function PullRequestsView({
     optimisticallyClearedPrNumbers,
     discoveredPrs,
   ])
+
+  const mirrorPullRequestNumbers = useMemo(
+    () => locallyStoredPullRequests.map((pullRequest) => pullRequest.number).sort((a, b) => a - b).join(','),
+    [locallyStoredPullRequests],
+  )
+  const hasMirrorTarget = Boolean(
+    repoMeta?.isMirror || repoMeta?.mirrorTargetUrl || repoMeta?.fixtureSourceUrl,
+  )
+
+  useEffect(() => {
+    if (!hasMirrorTarget || !mirrorPullRequestNumbers) return
+
+    let stopped = false
+    const syncStates = async () => {
+      try {
+        const response = await fetch(
+          `/api/github/repositories/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/pull-request-states?numbers=${encodeURIComponent(mirrorPullRequestNumbers)}`,
+          {headers: {Accept: 'application/json'}},
+        )
+        if (!response.ok) return
+        const payload = await response.json() as {pullRequests?: Array<{
+          number: number
+          state: GitHubPullRequestSummary['state']
+          updatedAt: string
+        }>}
+        if (stopped || !Array.isArray(payload.pullRequests)) return
+
+        const nextStates: Record<number, {
+          state: GitHubPullRequestSummary['state']
+          updatedAt: string
+        }> = {}
+        for (const pullRequest of payload.pullRequests) {
+          if (
+            Number.isSafeInteger(pullRequest.number) &&
+            ['open', 'closed', 'merged'].includes(pullRequest.state) &&
+            Number.isFinite(Date.parse(pullRequest.updatedAt))
+          ) {
+            nextStates[pullRequest.number] = {
+              state: pullRequest.state,
+              updatedAt: pullRequest.updatedAt,
+            }
+          }
+        }
+        setUpstreamStates(nextStates)
+      } catch {
+        // Keep the last locally known state when the read-only upstream check is unavailable.
+      }
+    }
+
+    void syncStates()
+    window.addEventListener('focus', syncStates)
+    return () => {
+      stopped = true
+      window.removeEventListener('focus', syncStates)
+    }
+  }, [hasMirrorTarget, mirrorPullRequestNumbers, owner, repo])
+
+  const rawPullRequests = useMemo(
+    () => locallyStoredPullRequests.map((pullRequest) => {
+      const upstream = upstreamStates[pullRequest.number]
+      return upstream
+        ? {...pullRequest, state: upstream.state, updatedAt: upstream.updatedAt}
+        : pullRequest
+    }),
+    [locallyStoredPullRequests, upstreamStates],
+  )
 
   const handleCheckNewPrs = async () => {
     setIsChecking(true)
@@ -573,14 +647,14 @@ export function PullRequestsView({
                         href={overviewHref}
                         prefetch
                         className={styles.prIconLink}
-                        aria-label={`Open pull request #${pr.number}`}
+                        aria-label={`${pr.state === 'merged' ? 'Merged' : pr.state === 'closed' ? 'Closed' : 'Open'} pull request #${pr.number}`}
                       >
                         {pr.state === 'merged' ? (
-                          <CheckCircleFillIcon className={styles.mergedIcon} size={18} />
+                          <PrimerGitMergeIcon className={styles.mergedIcon} size={18} data-pr-state-icon="merged" />
                         ) : pr.state === 'closed' ? (
-                          <AlertIcon className={styles.closedIcon} size={18} />
+                          <PrimerGitPullRequestClosedIcon className={styles.closedIcon} size={18} data-pr-state-icon="closed" />
                         ) : (
-                          <GitPullRequestIcon className={styles.openIcon} size={18} />
+                          <PrimerGitPullRequestIcon className={styles.openIcon} size={18} data-pr-state-icon="open" />
                         )}
                       </Link>
                       <div className={styles.prBody}>

@@ -5,7 +5,8 @@ import {
   hydratePersistedAgentTask,
   persistAgentTaskProgress,
 } from '@/server/reviewstack/database-persistence'
-import {readHostedGenerationJob, readHostedGenerationOutput, updateHostedGenerationJob} from './job-store'
+import {readHostedAgentReview, readHostedGenerationJob, readHostedGenerationOutput, updateHostedGenerationJob} from './job-store'
+import {publishVerifiedAgentReviewEvidence} from '@/server/reviewstack/attempt-store'
 
 export async function reconcileHostedGeneration(taskId: string) {
   const runtime = requireAgentFixtureRuntime(getFixtureAgentTaskRuntime())
@@ -41,6 +42,11 @@ export async function reconcileHostedGeneration(taskId: string) {
     await runtime.service.getTaskStatus(`Bearer ${FIXTURE_SESSION_TOKEN}`, taskId)
   }
   const current = runtime.store.getTask(taskId)
+  const verified = current?.attempts.find((attempt) => attempt.state === 'verified')
+  if (verified) {
+    const evidence = await readHostedAgentReview(taskId)
+    if (evidence) await publishVerifiedAgentReviewEvidence(verified.attemptId, evidence)
+  }
   if (current) await persistAgentTaskProgress(current)
   return readHostedGenerationJob(taskId)
 }

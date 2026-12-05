@@ -1,0 +1,35 @@
+# Default-deny build context: never send local secrets, Git history, or review data.
+**
+!package.json
+!package-lock.json
+!next.config.ts
+!tsconfig.json
+!prisma/
+!prisma/schema.prisma
+!ops/
+!ops/next-lint-glob/
+!ops/next-lint-glob/package.json
+!ops/next-lint-glob/index.cjs
+!src/
+!src/**
+!schemas/
+!schemas/**
+!fixtures/
+!fixtures/repository.json
+
+# Regenerate platform-specific code inside the Linux build.
+src/generated/**
+**/*.test.ts
+**/*.test.tsx
+**/__tests__/**
+**/.env*
+**/*.pem
+**/*.key
+**/*.tsbuildinfo
+**/.data/**
+**/shared-data/**
+**/*.reviewstack
+**/*.bundle
+**/*.zip
+**/*.sqlite
+**/*.db

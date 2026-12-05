@@ -131,6 +131,86 @@ function segmentAssignmentInteraction(plan: typeof validPlan) {
 }
 
 describe('Gemini hosted stack provider', () => {
+  it('repairs invalid fields without accepting unrelated rewrites or changed segment assignments', async () => {
+    const badPlan = structuredClone(validPlan)
+    badPlan.commits[0].reviewQuestions = ['one', 'two', 'three', 'four']
+    badPlan.commits[1].confidence = 5
+    const repaired = structuredClone(validPlan)
+    repaired.title = 'Unrequested rewrite'
+    repaired.commits[0].purpose = 'Unrequested new purpose'
+    repaired.commits[0].risk = 'low'
+    repaired.commits[0].segments = ['invented-segment']
+    const fetchImpl = vi.fn().mockResolvedValueOnce(interaction(badPlan)).mockResolvedValueOnce(interaction(repaired))
+    const result = await generateGeminiStackPlan({
+      configuration: {provider: 'gemini', model: 'gemini-3.5-flash-lite', apiKey: 'secret-key', maxDiffBytes: 1_000_000},
+      task, changedFiles: ['src/runtime.cc', 'test/runtime_test.cc'], segments: sourceSegments,
+      unifiedDiff: 'diff --git', fetchImpl, sleepImpl: async () => {},
+    })
+    expect(result.plan.title).toBe(validPlan.title)
+    expect(result.plan.commits[0]).toMatchObject({purpose: validPlan.commits[0].purpose,
+      risk: 'medium', segments: ['segment-runtime'], reviewQuestions: validPlan.commits[0].reviewQuestions})
+    expect(result.plan.commits[1].confidence).toBe(validPlan.commits[1].confidence)
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    const repairBody = JSON.parse(fetchImpl.mock.calls[1][1].body)
+    expect(repairBody.input).toContain('$.commits[0].reviewQuestions')
+    expect(repairBody.input).toContain('$.commits[1].confidence')
+    expect(repairBody.input).not.toContain('secret-key')
+    expect(repairBody.store).toBe(false)
+    expect(repairBody.response_format.schema.properties.commits.items.properties.reviewQuestions.description)
+      .toContain('Between 0 and 3 items')
+  })
+
+  it('stops after two unsuccessful schema repairs and exposes a safe field diagnostic', async () => {
+    const badPlan = structuredClone(validPlan)
+    badPlan.commits[0].title = 'DO_NOT_LOG_SOURCE_OR_SECRETS'.repeat(20)
+    const fetchImpl = vi.fn().mockImplementation(async () => interaction(badPlan))
+    const error = await generateGeminiStackPlan({
+      configuration: {provider: 'gemini', model: 'gemini-3.5-flash-lite', apiKey: 'secret-key', maxDiffBytes: 1_000_000},
+      task, changedFiles: ['src/runtime.cc', 'test/runtime_test.cc'], segments: sourceSegments,
+      unifiedDiff: 'diff --git', fetchImpl, sleepImpl: async () => {},
+    }).catch((error: unknown) => error)
+    expect(error).toMatchObject({diagnostic: {code: 'PROVIDER_OUTPUT_INVALID',
+      message: expect.stringContaining('$.commits[0].title')}})
+    expect(JSON.stringify(error)).toContain('Schema repair limit reached: 2 attempts')
+    expect(JSON.stringify(error)).not.toContain('DO_NOT_LOG_SOURCE_OR_SECRETS')
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
+  })
+
+  it('repairs malformed JSON without bypassing later segment validation', async () => {
+    const malformed = new Response(JSON.stringify({status: 'completed',
+      steps: [{type: 'model_output', content: [{type: 'text', text: '{broken json'}]}]}))
+    const badPlan = structuredClone(validPlan)
+    badPlan.commits[1].segments = ['invented-segment']
+    const fetchImpl = vi.fn().mockResolvedValueOnce(malformed)
+      .mockResolvedValueOnce(interaction(badPlan))
+      .mockResolvedValueOnce(segmentAssignmentInteraction(validPlan))
+    const result = await generateGeminiStackPlan({
+      configuration: {provider: 'gemini', model: 'gemini-3.5-flash-lite', apiKey: 'secret-key', maxDiffBytes: 1_000_000},
+      task, changedFiles: ['src/runtime.cc', 'test/runtime_test.cc'], segments: sourceSegments,
+      unifiedDiff: 'diff --git', fetchImpl, sleepImpl: async () => {},
+    })
+    expect(result.plan.commits[1].segments).toEqual(['segment-tests'])
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
+  })
+
+  it('keeps the repair scope when the first repair itself is malformed JSON', async () => {
+    const badPlan = structuredClone(validPlan)
+    badPlan.commits[0].reviewQuestions = ['one', 'two', 'three', 'four']
+    const repaired = structuredClone(validPlan)
+    repaired.commits[0].segments = ['invented-segment']
+    const malformed = new Response(JSON.stringify({status: 'completed',
+      steps: [{type: 'model_output', content: [{type: 'text', text: '{broken json'}]}]}))
+    const fetchImpl = vi.fn().mockResolvedValueOnce(interaction(badPlan))
+      .mockResolvedValueOnce(malformed).mockResolvedValueOnce(interaction(repaired))
+    const result = await generateGeminiStackPlan({
+      configuration: {provider: 'gemini', model: 'gemini-3.5-flash-lite', apiKey: 'secret-key', maxDiffBytes: 1_000_000},
+      task, changedFiles: ['src/runtime.cc', 'test/runtime_test.cc'], segments: sourceSegments,
+      unifiedDiff: 'diff --git', fetchImpl, sleepImpl: async () => {},
+    })
+    expect(result.plan.commits[0].segments).toEqual(['segment-runtime'])
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
+  })
+
   it('uses a server-only header, stateless structured output, and accepts an exact segment partition', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(interaction(validPlan))
     const result = await generateGeminiStackPlan({
@@ -172,7 +252,8 @@ describe('Gemini hosted stack provider', () => {
       changedFiles: ['src/runtime.cc', 'test/runtime_test.cc'],
       segments: sourceSegments,
       unifiedDiff: 'diff --git',
-      fetchImpl: vi.fn().mockResolvedValue(interaction(badPlan)),
+      fetchImpl: vi.fn().mockImplementation(async () => interaction(badPlan)),
+      sleepImpl: async () => {},
     })).rejects.toMatchObject({diagnostic: {code: 'PROVIDER_OUTPUT_INVALID'}})
   })
 
@@ -248,7 +329,8 @@ describe('Gemini hosted stack provider', () => {
       changedFiles: ['src/runtime.cc', 'test/runtime_test.cc'],
       segments: sourceSegments,
       unifiedDiff: 'diff --git',
-      fetchImpl: vi.fn().mockResolvedValue(interaction(badPlan)),
+      fetchImpl: vi.fn().mockImplementation(async () => interaction(badPlan)),
+      sleepImpl: async () => {},
     })).rejects.toMatchObject({diagnostic: {code: 'PROVIDER_OUTPUT_INVALID'}})
   })
 

@@ -3,6 +3,9 @@ import {getPullRequestOverviewData} from '@/fixtures/github'
 import {getFixtureGitHubRuntime} from './fixture/fixture-runtime'
 import {registerDynamicReviewRound} from './fixture/dynamic-round-registry'
 import type {GitHubPullRequestSnapshot, GitHubRepositoryRef} from './types'
+import {getPersistedPullRequestOverview} from '@/server/db/pull-request-overview'
+import {findLatestVerifiedAttemptForTarget, readVerifiedWorkspace} from '@/server/reviewstack/attempt-store'
+import {getReviewProgress} from '@/domain/review-stack'
 
 interface PublicGitHubPullRequest {
   id?: number
@@ -77,6 +80,7 @@ export async function loadPullRequestOverviewData(
     if (!response.ok) return null
     const github = await response.json() as PublicGitHubPullRequest
     if (!validPublicSnapshot(github, pullRequestNumber)) return null
+    if (github.base?.repo?.private !== false) return null
 
     const baseSha = github.base!.sha!
     const headSha = github.head!.sha!
@@ -113,7 +117,15 @@ export async function loadPullRequestOverviewData(
     })
     const shortHead = headSha.slice(0, 7)
 
-    return {
+    // Re-check public access before exposing persisted source-derived stack metadata.
+    const persisted = await getPersistedPullRequestOverview(owner, repository, pullRequestNumber, {
+      roundId, pullRequest: {headSha, baseSha, title: snapshot.title, state: snapshot.state,
+        isDraft: snapshot.draft, baseBranch: snapshot.base.ref, headBranch: snapshot.head.ref,
+        updatedAt: snapshot.updatedAt},
+    }).catch(() => null)
+    if (persisted) return persisted
+
+    const data: PullRequestOverviewData = {
       repository: {
         owner,
         name: repository,
@@ -174,6 +186,22 @@ export async function loadPullRequestOverviewData(
       attentionItems: [],
       accessState: 'granted',
     }
+    const attempt = await findLatestVerifiedAttemptForTarget({repository: `${owner}/${repository}`,
+      pullRequestNumber, baseSha, originalHeadSha: headSha})
+    const workspace = attempt ? await readVerifiedWorkspace(attempt.id) : null
+    if (workspace) {
+      const stack = workspace.activeStack
+      const progress = getReviewProgress(stack.commits)
+      Object.assign(data.rounds[0], {activeStackId: stack.id, activeStackTitle: stack.title,
+        activeStackGenerator: stack.generator, activeStackStatus: attempt?.activatedAt ? 'verified' : 'draft',
+        changedUnits: stack.commits.length, seniorApproved: progress.seniorApproved,
+        seniorTotal: progress.seniorTotal, agentChecked: progress.agentChecked, agentTotal: progress.agentTotal,
+        rephrasedCommits: stack.commits.map((commit) => ({id: commit.id, sequence: commit.sequence,
+          title: commit.title, level: commit.level === 'low' ? 'low' : 'high',
+          status: commit.status === 'senior-approved' ? 'senior-approved'
+            : commit.agentReview?.verdict === 'passed' || commit.status === 'agent-checked' ? 'agent-checked' : 'pending'}))})
+    }
+    return data
   } catch {
     return null
   }

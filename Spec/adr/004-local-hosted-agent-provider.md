@@ -18,6 +18,7 @@ This introduces a new source-egress and credential boundary. It must not silentl
 - Gemini produces a structured semantic partition plan; ADR-005 replaces the original file-only partition with verified change segments. An isolated local worker deterministically creates patches. Gemini receives no shell, GitHub write, filesystem, or network tool.
 - Every result enters the same quarantine, bundle-contract, patch-application, and final-tree verification path as an external upload.
 - Hosted generation creates a verified Draft Stack Revision only. It cannot activate a Stack or mutate GitHub.
+- Local background generation additionally issues a separate, stateless AI review of low- and medium-risk deterministic commit patches. This review has no execution tools, is bounded by the existing worker deadline, and remains reference-only. Store immutable task/bundle/SHA/patch-bound evidence beside the verified artifact, not in the uploaded result or human approval records. Unavailable or invalid reviews remain unchecked and do not prevent publishing an otherwise valid stack. This does not enable production hosted execution or cross-round review carryover.
 - Preserve the external task/download/upload path as the vendor-neutral and private-source fallback.
 
 ## Initial limitations

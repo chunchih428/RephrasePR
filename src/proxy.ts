@@ -25,17 +25,13 @@ export function proxy(request: NextRequest) {
   for (const {key, value} of staticSecurityHeaders) {
     response.headers.set(key, value)
   }
+  if (!readiness.ready) response.headers.set('Cache-Control', 'no-store')
   return response
 }
 
 export const config = {
-  matcher: [
-    {
-      source: '/((?!api|_next/static|_next/image|favicon.ico).*)',
-      missing: [
-        {type: 'header', key: 'next-router-prefetch'},
-        {type: 'header', key: 'purpose', value: 'prefetch'},
-      ],
-    },
-  ],
+  // APIs, Server Actions, images, and prefetches must not bypass release readiness.
+  // Only build-time public static assets are exempt. Per-operation authorization
+  // remains mandatory when production adapters are implemented.
+  matcher: ['/((?!_next/static/|favicon\\.ico$).*)'],
 }

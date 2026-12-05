@@ -90,15 +90,15 @@ flowchart TD
 ## 6. Review an Active Stack
 
 1. User opens the current Review Round.
-2. Product opens the Active Stack with a compact Reframed Commit selector above the first relevant commit's full-width Files-changed workspace. Each option shows Agent review and Senior review as separate states; it does not imply that reading or viewing is approval.
+2. Product opens the Active Stack with a compact Reframed Commit selector above the first relevant commit's full-width Files-changed workspace. Each option shows Agent review reference evidence and Approval as separate states; it does not imply that reading, viewing, or an Agent Check is approval.
 3. User selects Reframed Commits from the dropdown without leaving the review workspace. The selected commit is URL-addressable, and navigation lands at its `Rephrased Commit N` heading instead of the Stack-page top.
-4. User sees recorded Agent review, Senior review, approval, risk, and evidence-derived changed-line status before reading purpose, classification reason, dependencies, focused questions, and the files owned by that commit. File Viewed state is personal reading progress only and never changes these recorded review states.
-5. For a high-level or uncertain unit, authorized senior chooses:
+4. User sees recorded Agent review reference evidence, approval, risk, and evidence-derived changed-line status before reading purpose, classification reason, dependencies, focused questions, and the files owned by that commit. File Viewed state is personal reading progress only and never changes these recorded review states.
+5. For every Rephrased Commit, an authorized reviewer chooses:
    - Approve unit.
    - Request direction change.
    - Leave evidence/comment without deciding.
-6. For a low-level unit, product shows the selected agent check and evidence.
-7. Agent warnings, failures, or escalations enter the human review queue.
+6. For a low-level unit, product may show the selected agent check and evidence as reference material only.
+7. Agent warnings, failures, or escalations draw attention but do not block or replace human approval.
 8. Product returns to the ordered commit index or offers the next incomplete unit after an explicit action.
 
 ### Personal Reading State (Viewed Checkbox)

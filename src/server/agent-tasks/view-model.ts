@@ -7,6 +7,7 @@ const hostedStageCopy: Record<HostedGenerationJob['stage'], {label: string; desc
   'preparing-source': {label: 'Preparing exact source', description: 'The worker is loading the immutable Base and Head Git objects.'},
   planning: {label: 'Gemini planning', description: 'Gemini is classifying verified change segments into ordered Rephrased Commits.'},
   packaging: {label: 'Building patches', description: 'The worker is producing deterministic sequential patches from the approved segment plan.'},
+  reviewing: {label: 'AI reviewing commits', description: 'A separate AI review checks low- and medium-risk patches. Passing evidence is not human approval.'},
   ready: {label: 'Result prepared', description: 'The generated bundle is ready to enter independent quarantine validation.'},
   submitted: {label: 'Result submitted', description: 'The generated bundle entered the same independent validation path as an upload.'},
   failed: {label: 'Hosted generation failed', description: 'No Review Stack was published. The local-agent workflow remains available.'},

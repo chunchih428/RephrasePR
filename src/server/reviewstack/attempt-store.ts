@@ -5,6 +5,7 @@ import path from 'node:path'
 import type {ChangedFile, PullRequestWorkspace} from '@/domain/review-stack'
 import type {ReviewStackAgentResult} from './contract'
 import type {SafeDiagnostic} from './errors'
+import {isBoundAgentReviewEvidence, type AgentReviewEvidence} from './agent-review-evidence'
 
 export type ValidationAttemptState = 'quarantined' | 'validating' | 'verified' | 'invalid'
 
@@ -224,7 +225,48 @@ export async function readVerifiedWorkspace(attemptId: string) {
   const attempt = await readValidationAttempt(attemptId)
   if (!attempt || attempt.state !== 'verified') return null
   const body = await readFile(path.join(attemptDirectory(attemptId), 'workspace.json'), 'utf8')
-  return JSON.parse(body) as PullRequestWorkspace
+  const workspace = JSON.parse(body) as PullRequestWorkspace
+  for (const commit of workspace.activeStack.commits) delete commit.agentReview
+  const evidence = await readVerifiedAgentReviewEvidence(attemptId)
+  if (evidence) {
+    for (const commit of workspace.activeStack.commits) {
+      const review = evidence.commits.find((entry) => entry.id === commit.id)
+      if (review && commit.risk !== 'high') {
+        commit.agentReview = {verdict: review.verdict, summary: review.summary,
+          model: evidence.model, reviewedAt: evidence.reviewedAt}
+      }
+    }
+  }
+  return workspace
+}
+
+export async function readVerifiedAgentReviewEvidence(attemptId: string) {
+  const attempt = await readValidationAttempt(attemptId)
+  if (!attempt || attempt.state !== 'verified') return null
+  try {
+    const value: unknown = JSON.parse(await readFile(path.join(attemptDirectory(attemptId), 'agent-review.json'), 'utf8'))
+    const result = await readVerifiedAgentResult(attemptId)
+    return result && isBoundAgentReviewEvidence(value, attempt, result) ? value : null
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT' || error instanceof SyntaxError) return null
+    throw error
+  }
+}
+
+export async function publishVerifiedAgentReviewEvidence(attemptId: string, evidence: AgentReviewEvidence) {
+  const attempt = await readValidationAttempt(attemptId)
+  const result = await readVerifiedAgentResult(attemptId)
+  if (!attempt || !result || !isBoundAgentReviewEvidence(evidence, attempt, result)) {
+    throw new Error('Agent review evidence does not match the verified artifact.')
+  }
+  try {
+    await writeFile(path.join(attemptDirectory(attemptId), 'agent-review.json'), JSON.stringify(evidence),
+      {flag: 'wx', mode: 0o600})
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
+    const existing = await readVerifiedAgentReviewEvidence(attemptId)
+    if (JSON.stringify(existing) !== JSON.stringify(evidence)) throw new Error('Agent review evidence is immutable.')
+  }
 }
 
 export async function readVerifiedOriginalDiff(attemptId: string) {
@@ -274,8 +316,7 @@ export async function findLatestVerifiedAttemptForTarget(target: {
 export async function activateVerifiedAttempt(attemptId: string) {
   const attempt = await readValidationAttempt(attemptId)
   if (!attempt || attempt.state !== 'verified') return null
-  const workspace = await readVerifiedWorkspace(attemptId)
-  if (!workspace) return null
+  const workspace = JSON.parse(await readFile(path.join(attemptDirectory(attemptId), 'workspace.json'), 'utf8')) as PullRequestWorkspace
   if (workspace.activeStack.lifecycle !== 'active') {
     workspace.activeStack.lifecycle = 'active'
     await writeJsonAtomic(path.join(attemptDirectory(attemptId), 'workspace.json'), workspace)

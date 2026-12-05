@@ -1,66 +1,8 @@
 import {HostedGenerationError} from './errors'
 import type {HostedSourceSegment, HostedStackPlan, HostedStackPlanCommit} from './types'
+import {assertHostedPlanSchema} from './plan-schema'
 
-const idPattern = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/
 type HostedStackPlanCommitInput = Omit<HostedStackPlanCommit, 'files'>
-
-function boundedText(value: unknown, maximum: number): value is string {
-  return typeof value === 'string' && value.length > 0 && value.length <= maximum
-}
-
-function stringList(value: unknown, maximum: number, itemMaximum: number): value is string[] {
-  return Array.isArray(value) && value.length <= maximum && value.every(
-    (item) => boundedText(item, itemMaximum),
-  )
-}
-
-const nonEnglishScriptPattern = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
-
-function englishGuideText(value: unknown, maximum: number): value is string {
-  return boundedText(value, maximum) && !nonEnglishScriptPattern.test(value)
-}
-
-function validReaderGuide(value: unknown) {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
-  const guide = value as Record<string, unknown>
-  return (
-    Object.keys(guide).every((key) => ['summary', 'whyItMatters', 'concepts'].includes(key)) &&
-    englishGuideText(guide.summary, 6000) &&
-    (guide.whyItMatters === undefined || englishGuideText(guide.whyItMatters, 4000)) &&
-    Array.isArray(guide.concepts) && guide.concepts.length <= 12 &&
-    guide.concepts.every((value) => {
-      if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
-      const concept = value as Record<string, unknown>
-      return Object.keys(concept).every((key) => ['term', 'explanation'].includes(key)) &&
-        englishGuideText(concept.term, 120) && englishGuideText(concept.explanation, 1000)
-    })
-  )
-}
-
-const genericGuideLabel = /^(?:core patch file|implementation file|test file|supporting change|start here)$/i
-
-function validFileGuide(value: unknown) {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
-  const guide = value as Record<string, unknown>
-  return (
-    Object.keys(guide).every((key) => [
-      'path', 'summary', 'implementationDetails', 'reviewFocus',
-    ].includes(key)) &&
-    boundedText(guide.path, 4096) &&
-    englishGuideText(guide.summary, 8000) && !genericGuideLabel.test(guide.summary.trim()) &&
-    Array.isArray(guide.implementationDetails) &&
-    guide.implementationDetails.length > 0 && guide.implementationDetails.length <= 64 &&
-    guide.implementationDetails.every((value) => {
-      if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
-      const detail = value as Record<string, unknown>
-      return Object.keys(detail).every((key) => ['subject', 'explanation'].includes(key)) &&
-        englishGuideText(detail.subject, 300) && !genericGuideLabel.test(detail.subject.trim()) &&
-        englishGuideText(detail.explanation, 4000)
-    }) &&
-    Array.isArray(guide.reviewFocus) && guide.reviewFocus.length <= 8 &&
-    guide.reviewFocus.every((item) => englishGuideText(item, 1000))
-  )
-}
 
 function fileGuideInformationLength(guide: HostedStackPlanCommitInput['fileGuides'][number]) {
   return guide.summary.length + guide.implementationDetails.reduce(
@@ -128,52 +70,14 @@ export class HostedFileGuideCoverageError extends HostedGenerationError {
   }
 }
 
-function validCommit(value: unknown): value is HostedStackPlanCommitInput {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
-  const commit = value as Record<string, unknown>
-  return (
-    Object.keys(commit).every((key) => [
-      'id', 'title', 'purpose', 'orderingReason', 'reviewLevel', 'classificationReason',
-      'risk', 'dependencies', 'reviewQuestions', 'readerGuide', 'fileGuides',
-      'confidence', 'assumptions', 'segments',
-    ].includes(key)) &&
-    typeof commit.id === 'string' && idPattern.test(commit.id) &&
-    boundedText(commit.title, 200) &&
-    boundedText(commit.purpose, 2000) &&
-    boundedText(commit.orderingReason, 2000) &&
-    ['high', 'low', 'uncertain'].includes(String(commit.reviewLevel)) &&
-    boundedText(commit.classificationReason, 2000) &&
-    ['low', 'medium', 'high'].includes(String(commit.risk)) &&
-    stringList(commit.dependencies, 32, 128) &&
-    stringList(commit.reviewQuestions, 3, 500) &&
-    validReaderGuide(commit.readerGuide) &&
-    Array.isArray(commit.fileGuides) && commit.fileGuides.length <= 10_000 &&
-    commit.fileGuides.every(validFileGuide) &&
-    typeof commit.confidence === 'number' && Number.isFinite(commit.confidence) &&
-    commit.confidence >= 0 && commit.confidence <= 1 &&
-    stringList(commit.assumptions, 20, 500) &&
-    stringList(commit.segments, 10_000, 128) && commit.segments.length > 0
-  )
-}
 
 export function validateHostedStackPlan(
   value: unknown,
   sourceSegments: readonly HostedSourceSegment[],
   options: {readonly enforceGuideDepth?: boolean} = {},
 ): HostedStackPlan {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throwInvalid()
-  }
-  const plan = value as Record<string, unknown>
-  if (
-    !Object.keys(plan).every((key) => ['title', 'summary', 'commits'].includes(key)) ||
-    !boundedText(plan.title, 200) ||
-    !boundedText(plan.summary, 4000) ||
-    !Array.isArray(plan.commits) ||
-    plan.commits.length < 1 ||
-    plan.commits.length > 32 ||
-    !plan.commits.every(validCommit)
-  ) throwInvalid()
+  assertHostedPlanSchema(value)
+  const plan = value as {title: string; summary: string; commits: HostedStackPlanCommitInput[]}
 
   const segmentById = new Map(sourceSegments.map((segment) => [segment.id, segment]))
   const seenIds = new Set<string>()

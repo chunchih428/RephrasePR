@@ -199,6 +199,11 @@ function RiskLabel({risk}: {risk: ReframedCommit['risk']}) {
 }
 
 function getAgentReviewState(commit: ReframedCommit): ReviewLaneState {
+  if (commit.agentReview) {
+    if (commit.agentReview.verdict === 'passed') return {label: 'Checked', tone: 'complete'}
+    if (commit.agentReview.verdict === 'failed') return {label: 'Needs attention', tone: 'attention'}
+    return {label: 'Unavailable', tone: 'pending'}
+  }
   if (commit.level !== 'low') return {label: 'Not required', tone: 'muted'}
   if (commit.status === 'agent-checked') return {label: 'Checked', tone: 'complete'}
   if (commit.status === 'agent-warning') return {label: 'Needs attention', tone: 'attention'}
@@ -213,11 +218,12 @@ function getApprovalState(commit: ReframedCommit): ReviewLaneState {
 
 function ReviewLane({kind, state}: {kind: 'agent' | 'approval'; state: ReviewLaneState}) {
   const label = kind === 'agent' ? 'Agent review' : 'Approval'
+  const accessibleLabel = kind === 'agent' ? `${label} (reference only)` : label
   return (
     <span
       className={`${styles.reviewLane} ${styles[`lane_${state.tone}`]}`}
-      aria-label={`${label}: ${state.label}`}
-      title={`${label}: ${state.label}`}
+      aria-label={`${accessibleLabel}: ${state.label}`}
+      title={`${accessibleLabel}: ${state.label}`}
     >
       <span className={styles.reviewLaneMark} aria-hidden="true">
         {state.tone === 'complete' ? <CheckIcon size={12} /> : null}
@@ -229,7 +235,9 @@ function ReviewLane({kind, state}: {kind: 'agent' | 'approval'; state: ReviewLan
   )
 }
 
-function RecordedReviewCard({kind, state}: {kind: 'agent' | 'approval'; state: ReviewLaneState}) {
+function RecordedReviewCard({kind, state, evidence}: {
+  kind: 'agent' | 'approval'; state: ReviewLaneState; evidence?: ReframedCommit['agentReview']
+}) {
   const label = kind === 'agent' ? 'Agent review' : 'Approval'
   const checked = state.tone === 'complete'
   const supportingCopy = kind === 'approval'
@@ -241,12 +249,12 @@ function RecordedReviewCard({kind, state}: {kind: 'agent' | 'approval'; state: R
           ? 'Approval is recorded'
           : 'No approval is recorded'
     : state.tone === 'muted'
-      ? 'Not required for this review level'
+      ? 'No agent reference is required'
       : state.tone === 'attention'
-        ? 'Recorded evidence needs attention'
+        ? 'Reference evidence needs attention'
         : checked
-          ? 'Completion is recorded'
-          : 'No completion is recorded'
+          ? 'Reference evidence is available'
+          : 'No reference evidence is recorded'
 
   return (
     <article className={`${styles.commitFactCard} ${styles[`fact_${state.tone}`]}`}>
@@ -262,6 +270,7 @@ function RecordedReviewCard({kind, state}: {kind: 'agent' | 'approval'; state: R
         <span className={styles.commitFactLabel}>{label}</span>
         <strong>{state.label}</strong>
         <small>{supportingCopy}</small>
+        {evidence ? <small>{`${evidence.model}: ${evidence.summary}`}</small> : null}
       </div>
     </article>
   )
@@ -270,7 +279,7 @@ function RecordedReviewCard({kind, state}: {kind: 'agent' | 'approval'; state: R
 function CommitFacts({commit}: {commit: ReframedCommit}) {
   return (
     <section className={styles.commitFactsGrid} aria-label="Recorded Rephrased Commit status">
-      <RecordedReviewCard kind="agent" state={getAgentReviewState(commit)} />
+      <RecordedReviewCard kind="agent" state={getAgentReviewState(commit)} evidence={commit.agentReview} />
       <RecordedReviewCard kind="approval" state={getApprovalState(commit)} />
     </section>
   )
@@ -278,9 +287,7 @@ function CommitFacts({commit}: {commit: ReframedCommit}) {
 
 function StackSummary({workspace}: {workspace: PullRequestWorkspace}) {
   const commits = workspace.activeStack.commits
-  const reviewedCount = commits.filter(
-    (commit) => commit.status === 'senior-approved' || commit.status === 'agent-checked',
-  ).length
+  const reviewedCount = commits.filter((commit) => commit.status === 'senior-approved').length
   const reviewProgress = commits.length === 0 ? 100 : (reviewedCount / commits.length) * 100
   return (
     <section className={styles.stackSummary} aria-labelledby="review-stack-heading">

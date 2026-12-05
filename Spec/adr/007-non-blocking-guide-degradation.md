@@ -15,6 +15,7 @@ Guide quality and source identity do not have the same correctness role. Segment
 - If a local coverage repair remains unavailable, generation deterministically removes unrelated guides and creates a factual fallback from the commit purpose and authoritative segment metadata.
 - If a guide remains shorter than the proportional target after bounded repair, the Stack may publish with that concise guide. This exception applies only to guide depth; schema validity, English-only content, exact file coverage, segment identity, patch validation, and final-tree identity remain enforced.
 - A local guide failure must not trigger regeneration of unaffected commits or block an otherwise valid Review Stack.
+- Local hosted plan schema/JSON errors may receive at most two additional format-repair requests within the existing worker deadline. Provider-facing field descriptions derive from the same strict local schema. For parsed plans, merge only the diagnosed fields and remove unexpected fields locally; ignore unrelated model edits. Diagnostics contain only schema-owned field paths and rules, never response bodies, source values, unknown property names, or credentials. Invalid repairs still fail closed, and all segment, patch, target-binding, and final-tree gates remain mandatory.
 
 ## Consequences
 

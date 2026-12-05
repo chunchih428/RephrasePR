@@ -2,6 +2,7 @@ import React from 'react'
 import {renderToString} from 'react-dom/server'
 import {describe, expect, it} from 'vitest'
 
+import {defaultPullRequests} from '@/fixtures/github/fixtures'
 import {PullRequestsView} from '../pull-requests-view'
 
 describe('PullRequestsView component', () => {
@@ -122,5 +123,27 @@ describe('PullRequestsView component', () => {
 
     // No assigned to you card/badge
     expect(html).not.toContain('Assigned to you')
+  })
+
+  it('uses the matching leading icon and accessible label for each target PR state', () => {
+    const source = defaultPullRequests['onnxruntime/onnxruntime-qnn'][0]!
+    const html = renderToString(
+      <PullRequestsView
+        owner="onnxruntime"
+        repo="onnxruntime-qnn"
+        pullRequests={[
+          {...source, number: 860, state: 'merged'},
+          {...source, number: 608, state: 'closed'},
+          {...source, number: 745, state: 'open'},
+        ]}
+      />,
+    )
+
+    expect(html).toContain('aria-label="Merged pull request #860"')
+    expect(html).toContain('data-pr-state-icon="merged"')
+    expect(html).toContain('aria-label="Closed pull request #608"')
+    expect(html).toContain('data-pr-state-icon="closed"')
+    expect(html).toContain('aria-label="Open pull request #745"')
+    expect(html).toContain('data-pr-state-icon="open"')
   })
 })

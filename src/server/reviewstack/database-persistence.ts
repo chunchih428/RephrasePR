@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto'
 
-import {Prisma, type AgentTask as DatabaseAgentTask} from '@/generated/prisma'
+import {Prisma, type AgentTask as DatabaseAgentTask} from '@/generated/prisma/client'
 import {prisma} from '@/server/db/prisma'
 import type {
   ActiveStackSelection,

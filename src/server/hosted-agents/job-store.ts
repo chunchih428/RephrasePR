@@ -3,6 +3,7 @@ import path from 'node:path'
 
 import {HostedGenerationError} from './errors'
 import type {HostedGenerationJob, HostedGenerationStage} from './types'
+import type {AgentReviewEvidence} from '@/server/reviewstack/agent-review-evidence'
 
 const taskIdPattern = /^[A-Za-z0-9_.:-]{1,128}$/
 
@@ -89,4 +90,18 @@ export async function writeHostedGenerationOutput(taskId: string, bundle: Buffer
 
 export async function readHostedGenerationOutput(taskId: string) {
   return readFile(outputPath(taskId))
+}
+
+export async function writeHostedAgentReview(taskId: string, evidence: AgentReviewEvidence) {
+  await writeFile(path.join(jobDirectory(taskId), 'agent-review.json'), JSON.stringify(evidence),
+    {flag: 'wx', mode: 0o600})
+}
+
+export async function readHostedAgentReview(taskId: string): Promise<AgentReviewEvidence | null> {
+  try {
+    return JSON.parse(await readFile(path.join(jobDirectory(taskId), 'agent-review.json'), 'utf8')) as AgentReviewEvidence
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+    throw error
+  }
 }

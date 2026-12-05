@@ -4,6 +4,17 @@
 
 Build vertical slices. Each slice must end with a runnable user-visible workflow, meaningful verification, and a short demo. Add detailed schema/API/component design only when beginning that slice.
 
+### Deployment-first priority (2026-10-11)
+
+The product owner requested that public deployment preparation take priority over
+finishing the current Slice 4 feature work. Production adapters, dependency fixes,
+reproducible Linux packaging, and operational/security release evidence may proceed
+before additional review-routing features. This changes delivery priority, not the
+security invariants or the release gates in Section 14. It does not authorize GitHub
+write operations, later feature slices, hosted source egress, or publishing a local
+development server. Unresolved review-policy/spec conflicts remain blocked at that
+feature and must not be hidden by rewriting tests simply to obtain a green release.
+
 Do not start GitHub write operations or staged PR creation while implementing the initial plan. A local-only hosted-agent experiment is allowed under ADR-004, but it remains disabled outside the local deployment tier and does not satisfy any production release gate.
 
 ## 2. Slice 0 — Repository and quality foundation

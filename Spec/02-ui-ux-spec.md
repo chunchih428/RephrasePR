@@ -340,14 +340,14 @@ Each dropdown option is one keyboard-accessible navigation target and includes:
 - Title.
 - `High`, `Low`, or `Uncertain` label.
 - Risk icon and textual tooltip.
-- Two separate status cells: `Agent review` and `Senior review`. Use `Not required` where a route does not apply.
+- Two separate status cells: reference-only `Agent review` and authoritative `Approval`. Use `Not required` where reference evidence does not apply.
 - High-, Medium-, or Low-level presentation. Domain `uncertain` remains explicit in accessible text and follows its Senior-review routing; it is not silently reclassified.
 - Cross-round state: new, changed, dependency-affected, unchanged.
 - Direction indicator.
 
 Group rows visually by hierarchy without hiding linear order.
 
-Do not put one aggregate completion checkbox at the left of a commit option. Agent review and Senior review use separate compact checkbox-style status marks. Reading, Agent review, and Senior review are distinct states. Commit options do not show file or changed-line counts and do not gain text underlines on hover.
+Do not put one aggregate completion checkbox at the left of a commit option. Agent review reference evidence and Approval use separate compact status marks. Reading, Agent review, and Approval are distinct states. Only Approval contributes to reviewed progress. Commit options do not show file or changed-line counts and do not gain text underlines on hover.
 
 ### Filters
 
@@ -376,7 +376,7 @@ Do not put one aggregate completion checkbox at the left of a commit option. Age
 
 Commit context is shown in the main reading flow in this order: purpose, ordering reason, classification, risk/dependencies, focused questions, evidence, and Directions.
 
-Immediately below the selected commit purpose, show one changed-files toolbar containing the file count followed immediately by compact addition/deletion totals, then immutable risk and review-level labels, personal Viewed progress, and the review action. Place the prominent recorded-state cards for Agent review, Senior review, and approval immediately after this toolbar. Agent and Senior completion use separate checkbox-style marks derived from review evidence; they are not personal `Viewed` controls. Approval remains an explicit separate state, and an Agent Check never implies approval. Changed-line totals are computed from the selected commit's file evidence rather than presentation constants.
+Immediately below the selected commit purpose, show one changed-files toolbar containing the file count followed immediately by compact addition/deletion totals, then immutable risk and review-level labels, personal Viewed progress, and the review action. Place the prominent recorded-state cards for reference-only Agent review and authoritative Approval immediately after this toolbar. They are not personal `Viewed` controls. An Agent Check never implies approval, never contributes to reviewed progress, and never blocks an authorized approval. Changed-line totals are computed from the selected commit's file evidence rather than presentation constants.
 
 Pending inline, file, and commit comments are submitted together with the commit review. Drafts must not be presented as persisted until the server acknowledges them. Senior approval is likewise derived from the authorized, exact-target Review Record returned by the server; the client must not hardcode or optimistically invent an approved state.
 
@@ -384,11 +384,11 @@ Pending inline, file, and commit comments are submitted together with the commit
 
 | State | Primary action |
 | --- | --- |
-| High/uncertain pending | `Senior approve` |
+| Any commit pending | `Approve` |
 | High in review | `Approve` or `Request direction change` |
-| Low awaiting agent | `Run agent check` |
-| Low agent passed | `View evidence` |
-| Low warning/failed/escalated | `Review escalation` |
+| Low without agent evidence | Optional `Run agent check` |
+| Low with agent evidence | `View evidence` |
+| Low warning/failed/escalated | `Review reference evidence` |
 | Completed | `Reopen review` in overflow menu |
 
 `Request direction change` remains available alongside the primary action.

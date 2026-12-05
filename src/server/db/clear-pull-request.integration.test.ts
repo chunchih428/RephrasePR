@@ -16,7 +16,7 @@ describe.runIf(integrationEnabled)('clear pull request database block', () => {
     const [{prisma}, {CLEAR_PULL_REQUEST_GRAPH_SQL}, {Prisma}] = await Promise.all([
       import('./prisma'),
       import('./pull-requests'),
-      import('@/generated/prisma'),
+      import('@/generated/prisma/client'),
     ])
     database = prisma
     await expect(prisma.$transaction(async (transaction) => {

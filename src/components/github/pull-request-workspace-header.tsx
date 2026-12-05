@@ -3,6 +3,8 @@
 import Link from 'next/link'
 import {usePathname} from 'next/navigation'
 import {useEffect, useRef, useState} from 'react'
+import {SyncIcon as PrimerSyncIcon} from '@primer/octicons-react'
+import {Button as PrimerButton} from '@primer/react'
 
 import type {PullRequestOverviewData} from '@/fixtures/github/types'
 import {
@@ -90,6 +92,13 @@ export function PullRequestWorkspaceHeader({
           </div>
         </div>
         <div className={styles.contextActions}>
+          <PrimerButton
+            as="a"
+            href={`/tasks/start?reviewRoundId=${encodeURIComponent(selectedRound.id)}`}
+            leadingVisual={PrimerSyncIcon}
+          >
+            {selectedRound.activeStackId ? 'Regenerate Review Stack' : 'Generate Review Stack'}
+          </PrimerButton>
           <details ref={versionMenuRef} className={styles.versionMenu} open={isVersionMenuOpen}>
             <summary
               className={styles.versionMenuTrigger}

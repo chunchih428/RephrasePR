@@ -81,6 +81,8 @@ describe('PullRequestOverview component', () => {
     expect(html).toContain('Approval')
     expect(html).not.toContain('Senior review')
     expect(html).toContain('Agent checks')
+    expect(html).toContain('Regenerate Review Stack')
+    expect(html).toContain(`/tasks/start?reviewRoundId=${encodeURIComponent(pr184Overview.rounds[0].id)}`)
     expect(html).not.toContain('Selected Head SHA')
     expect(html).not.toContain('Review Rounds')
 

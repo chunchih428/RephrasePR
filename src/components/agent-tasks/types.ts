@@ -35,7 +35,7 @@ export interface AgentTaskViewModel {
   hostedExecution?: {
     provider: 'gemini'
     model: string
-    stage: 'queued' | 'preparing-source' | 'planning' | 'packaging' | 'ready' | 'submitted' | 'failed'
+    stage: 'queued' | 'preparing-source' | 'planning' | 'packaging' | 'reviewing' | 'ready' | 'submitted' | 'failed'
   }
   autoRefresh?: boolean
   milestones: AgentTaskMilestone[]

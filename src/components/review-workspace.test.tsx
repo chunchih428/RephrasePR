@@ -40,6 +40,26 @@ function withCommits(
 }
 
 describe('ReviewWorkspace', () => {
+  it('checks independent AI evidence for medium-risk high-level commits without recording human approval', () => {
+    const commit = {...fixtureWorkspace.activeStack.commits[0], risk: 'medium' as const,
+      level: 'high' as const, status: 'needs-senior-review' as const,
+      agentReview: {verdict: 'passed' as const, model: 'fixture-review-model',
+        summary: 'No material concerns found in this patch.', reviewedAt: '2026-10-10T00:00:00.000Z'}}
+    const html = renderToString(<ReviewWorkspace workspace={withCommits([commit])} />)
+    expect(html).toContain('aria-label="Agent review: Checked"')
+    expect(html).toContain('fixture-review-model: No material concerns found in this patch.')
+    expect(html).toContain('aria-label="Approval: Pending"')
+    expect(html).not.toContain('aria-label="Approval: Approved"')
+  })
+
+  it.each(['failed', 'unavailable'] as const)('does not check a %s AI review', (verdict) => {
+    const commit = {...fixtureWorkspace.activeStack.commits[0], status: 'needs-senior-review' as const,
+      agentReview: {verdict, model: 'fixture-review-model', summary: 'Manual review required.',
+        reviewedAt: '2026-10-10T00:00:00.000Z'}}
+    const html = renderToString(<ReviewWorkspace workspace={withCommits([commit])} />)
+    expect(html).not.toContain('aria-label="Agent review: Checked"')
+    expect(html).toContain('aria-label="Approval: Pending"')
+  })
   it('collects pending inline comments in the review dialog and enables comment submission', () => {
     const commit = fixtureWorkspace.activeStack.commits[0]
     const html = renderToString(

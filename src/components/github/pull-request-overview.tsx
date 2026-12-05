@@ -199,7 +199,9 @@ export function PullRequestOverview({
           ) : (
             <section id="active-stack" className={styles.reviewStackCard} aria-labelledby="review-stack-title">
               <div>
-                <span className={styles.metricLabel}>Review Stack ready</span>
+                <span className={styles.metricLabel}>
+                  {selectedRound.activeStackStatus === 'draft' ? 'Verified draft Review Stack' : 'Review Stack ready'}
+                </span>
                 <Heading as="h2" id="review-stack-title" className={styles.reviewStackTitle}>
                   {selectedRound.activeStackTitle}
                 </Heading>
