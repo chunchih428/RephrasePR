@@ -64,3 +64,30 @@ management, encrypted durable artifacts/jobs, isolated untrusted Git workers,
 operational recovery, full Codex Security standard/deep scans, manual DAST/penetration
 tests, and independent exact-release sign-off remain mandatory. They are neither
 implemented nor waived by the fixture preview or green automated unit tests.
+
+## Follow-up: verified fixture round and runtime image
+
+Implementation checkpoint: `b192431e44a84c47bb494b2b2b0132b921305aa9`.
+
+A new real-Git regression demonstrated that a verified bundle's true Head was
+absent from the shared layout's illustrative fixture history. The loader now
+adds only the independently verified exact-bound fixture round as a draft and
+leaves illustrative fixture objects unchanged. Missing/quarantined attempts do
+not add a viewable round. HTTP smoke additionally checks actual workspace content
+so a streamed 200 not-found page cannot pass by status alone.
+
+Follow-up local `release:check` passed: 440 tests across 76 files with database
+integration enabled, production build, 266 security baseline tests across 45 files,
+and npm audit 0. Coverage: lines 77.45%, statements 75.21%, branches 66.06%,
+functions 84.27%. Subsequent deployment-script changes passed lint/type checking;
+their actual Linux behavior is checked by CI.
+
+The first remote run for `0226ae974da668215a106b0a8d774f00cb82a56e` passed Linux
+verification/secrets and built both images, then correctly failed the image gate.
+Its retained report found Debian 12 OS findings and vulnerabilities under the
+base image's bundled npm tree, which project npm audit cannot cover. No findings
+were ignored. ADR-008 records the digest-pinned Alpine/musl replacement, available
+APK updates, and removal of unused runtime npm/Corepack/Yarn. The workflow now
+also migrates a fresh isolated PostgreSQL instance and runs an actual native
+Prisma client query from the musl image. The workflow for the final descendant
+commit remains the authoritative image/browser/native-runtime result.

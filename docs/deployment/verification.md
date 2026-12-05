@@ -36,7 +36,8 @@ GitHub Actions artifacts tied to the checked-out commit.
 
 Local remediation verification on 2026-12-05 used Windows Node.js 22.16.0,
 npm 10.9.2, and an isolated PostgreSQL 16 instance containing only test rows.
-The source checkpoint and final results are recorded in the remediation handoff.
+The source checkpoints and local results are recorded in the
+[remediation handoff](../coordination/handoffs/deployment-remediation-2026-12-05.md).
 The GitHub Actions run for the exact published commit is the Linux/container
 evidence; an unexecuted workflow is not a passing result.
 
