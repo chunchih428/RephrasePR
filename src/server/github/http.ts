@@ -1,3 +1,4 @@
+import {isSameOriginRequest} from '@/security/request-origin'
 import {GitHubBoundaryError, toSafeProblem} from './errors'
 
 export const GITHUB_API_MAX_JSON_BYTES = 8 * 1024
@@ -38,8 +39,7 @@ export function requireJsonContentType(request: Request) {
 }
 
 export function requireSafeOrigin(request: Request) {
-  const origin = request.headers.get('origin')
-  if (origin && origin !== new URL(request.url).origin) {
+  if (!isSameOriginRequest(request, {allowMissing: true})) {
     throw new GitHubBoundaryError('INVALID_REQUEST', 'The request origin is not allowed.')
   }
 }

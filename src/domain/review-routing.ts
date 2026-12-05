@@ -133,6 +133,11 @@ export interface AgentSelectionModel {
 }
 
 export interface ReviewRoutingProgress {
+  human: {
+    approved: number
+    required: number
+    complete: boolean
+  }
   senior: {
     approved: number
     required: number
@@ -392,6 +397,8 @@ export function getReviewRoutingProgress(input: {
 }): ReviewRoutingProgress {
   let approvalRequired = 0
   let approvalRecorded = 0
+  let seniorRequired = 0
+  let seniorApproved = 0
   let agentRequired = 0
   let agentPassed = 0
   let outstandingEscalations = 0
@@ -407,6 +414,10 @@ export function getReviewRoutingProgress(input: {
     if (state.status === 'approved') {
       approvalRecorded += 1
     }
+    if (isSeniorScopeMember(unit, input.overrides, input.agentChecks)) {
+      seniorRequired += 1
+      if (state.status === 'approved') seniorApproved += 1
+    }
 
     if (requirement.route === 'senior') {
       continue
@@ -420,19 +431,24 @@ export function getReviewRoutingProgress(input: {
 
     if (currentCheck.verdict === 'passed') {
       agentPassed += 1
-    } else {
+    } else if (state.status !== 'approved') {
       outstandingEscalations += 1
     }
   }
 
-  const approvalComplete = approvalRecorded === approvalRequired
+  const approvalComplete = approvalRequired > 0 && approvalRecorded === approvalRequired
   const agentComplete = agentPassed === agentRequired
 
   return {
-    senior: {
+    human: {
       approved: approvalRecorded,
       required: approvalRequired,
       complete: approvalComplete,
+    },
+    senior: {
+      approved: seniorApproved,
+      required: seniorRequired,
+      complete: seniorApproved === seniorRequired,
     },
     agent: {
       passed: agentPassed,

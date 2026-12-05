@@ -1,5 +1,20 @@
 # Slice 4 design — review routing
 
+## Review-policy reconciliation (2026-12-05)
+
+Product requirements Section 11.3 and UI specification Section 9 distinguish
+reference-only Agent review from authoritative Approval on every unit. They take
+precedence over the earlier slice-local rule that an agent pass could complete
+low-level work. Section 13.3 and AC-10 also retain an independent Senior scope.
+The implementation therefore tracks total human approval separately from the
+Senior subset and agent evidence. Overall readiness requires human approval on
+every unit of a non-empty stack. Existing actor authorization and routing-version
+checks still apply; this reconciliation grants no new permissions. An approved
+unit retains adverse immutable evidence but has no outstanding approval attention.
+The legacy PR-summary DTO fields named `seniorApproved`/`seniorTotal` back the UI's
+Approval label and remain total-human-approval counts for compatibility; domain
+Senior counts remain separate. No later-slice feature is enabled.
+
 ## Outcome and boundary
 
 Slice 4 makes review routing truthful and actionable for an exact, verified Active Stack. High and uncertain Reframed Commits require an attributable Senior decision. Low Reframed Commits accept an immutable check from an explicitly selected compatible agent. Human decisions, agent checks, and GitHub approval remain separate concepts.
@@ -36,15 +51,15 @@ Not yet implemented, and therefore not claimed as a Slice 4 gate pass:
 4. The latest classification override determines effective routing. A route change never deletes prior evidence. Newly required work must be completed under the new route; evidence from the previous route remains audit history but does not satisfy the new route.
 5. Fixture policy assigns one configured Senior per review scope. The service authorizes that actor explicitly; no quorum semantics are inferred. Multi-Senior quorum remains a future policy decision.
 6. No agent is silently selected. A configured repository default may be sorted first, but the user still initiates the check. `Use my own agent` is always available.
-7. Agent Check results are immutable. A newer valid result supersedes an earlier result without deleting it. `passed` contributes only to Agent progress and is labelled `Agent checked`, never `Approved`.
-8. `warning`, `failed`, and `escalated` create human attention and keep overall work incomplete. Slice 4 will not add a terminal “human handled” mutation until its actor permission, event type, and completion semantics are specified.
+7. Agent Check results are immutable. A newer valid result supersedes an earlier result without deleting it. `passed` contributes only to Agent progress and is labelled `Agent checked`, never `Approved`; every unit still requires authorized human approval.
+8. `warning`, `failed`, and `escalated` create human attention until an authorized human approval. Evidence remains immutable. Slice 4 will not add a separate terminal “human handled” mutation until its actor permission, event type, and completion semantics are specified.
 9. Notifications are represented by a durable domain/outbox event after a successful transaction. External delivery is not implemented in this slice.
 
 ## Recorded specification gaps
 
 The following features stop at their defined boundary rather than guessing behavior:
 
-- Human escalation resolution is unspecified: the product requires the item to remain incomplete until handled, while the security matrix does not define who may resolve it or which event completes it. Slice 4 exposes the attention item but does not resolve it.
+- The earlier escalation-completion ambiguity is resolved by the existing authorized exact-target human approval: it completes human work while retaining reference evidence. No new escalation-role or separate resolution event is introduced.
 - Review Direction creation belongs to Slice 6 even though Slice 4 UI names “Request direction change.” Slice 4 records only a `changes_requested` review event and reason.
 - Per-user review state is required, but quorum and conflicting decisions across multiple Seniors are unspecified. The fixture implementation uses one explicitly assigned Senior and the persistence model remains per actor so a later policy does not require rewriting history.
 - Classification override carryover is unspecified. The conservative policy is that newly required work must be completed after the override; previous evidence remains visible but does not complete the new route.
@@ -74,10 +89,11 @@ Only an assigned/configured Senior may approve high or uncertain units or overri
 
 Progress is derived independently:
 
-- Senior: approved / required high-or-uncertain units.
+- Human: approved / all units; an empty stack is not complete.
+- Senior: approved / units included by the Senior filter (high, uncertain, high-risk, and escalated).
 - Agent: passed / required low units.
 - Human escalation: outstanding attention count.
-- Overall ready: Senior complete, Agent complete, and no outstanding human escalation.
+- Overall ready: all units have current authorized human approval; Agent evidence is non-blocking.
 
 Senior completion text is exactly `Senior scope complete`; it never claims the PR is approved.
 
@@ -109,11 +125,11 @@ Large or raw agent artifacts remain encrypted object-store objects; relational r
 
 ## Gate tests
 
-- High/uncertain require Senior approval; low requires an Agent Check.
+- Every unit requires authorized human approval; high/uncertain retain Senior authorization, and low accepts optional Agent evidence.
 - Senior filter includes high, uncertain, high-risk, and escalated units without changing their underlying route.
 - Senior scope can complete while overall readiness remains false because of pending low-level or escalated work.
 - Agent `passed` renders `Agent checked` and never creates human approval.
-- All four Agent Check verdicts validate; warning/failed/escalated create attention and remain incomplete.
+- All four Agent Check verdicts validate; warning/failed/escalated create attention until human approval without preventing that approval.
 - Compatible profile filtering works; own-agent is always available; no default means no silent selection.
 - Authorized Senior succeeds; other reviewers cannot approve or override; override without reason fails.
 - Repository access loss and cross-repository identifiers fail closed without leaking cached source.

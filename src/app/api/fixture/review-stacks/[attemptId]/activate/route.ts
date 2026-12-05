@@ -1,3 +1,4 @@
+import {isSameOriginRequest} from '@/security/request-origin'
 import {NextResponse} from 'next/server'
 
 import {activateVerifiedAttempt} from '@/server/reviewstack/attempt-store'
@@ -8,8 +9,7 @@ export async function POST(
   request: Request,
   {params}: {params: Promise<{attemptId: string}>},
 ) {
-  const origin = request.headers.get('origin')
-  if (!origin || origin !== new URL(request.url).origin) {
+  if (!isSameOriginRequest(request)) {
     return NextResponse.json(
       {error: {code: 'ORIGIN_INVALID', message: 'Activation must come from this application.'}},
       {status: 403},

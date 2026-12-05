@@ -1,3 +1,4 @@
+import {isSameOriginRequest} from '@/security/request-origin'
 import {AgentTaskError} from './errors'
 import {GitHubBoundaryError, toSafeProblem} from '@/server/github/errors'
 
@@ -46,8 +47,7 @@ export function requireAgentFixtureRuntime<T>(runtime: T | null): T {
 }
 
 export function requireSameOrigin(request: Request) {
-  const origin = request.headers.get('origin')
-  if (origin && origin !== new URL(request.url).origin) {
+  if (!isSameOriginRequest(request, {allowMissing: true})) {
     throw new AgentTaskError('INVALID_REQUEST', 'The request origin is not allowed.')
   }
 }

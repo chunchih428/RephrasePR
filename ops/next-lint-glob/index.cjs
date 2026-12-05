@@ -1,7 +1,7 @@
 const {isAbsolute} = require('node:path')
 const {globSync: findDirectories} = require('tinyglobby')
 
-// Deliberately implements only the API used by the pinned Next 16.4 lint plugin.
+// Deliberately implements only the API used by the pinned Next 16.5 lint plugin.
 // tinyglobby defaults differ: a literal directory must not expand into descendants,
 // and absolute input must remain absolute. Never advertise general fast-glob parity.
 exports.globSync = function globSync(pattern, options = {}) {

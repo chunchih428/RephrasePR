@@ -9,5 +9,5 @@ export default defineConfig([
     files: ['ops/next-lint-glob/index.cjs'],
     rules: {'@typescript-eslint/no-require-imports': 'off'},
   },
-  globalIgnores(['.next/**', 'src/generated/**']),
+  globalIgnores(['.next/**', 'src/generated/**', 'coverage/**']),
 ])

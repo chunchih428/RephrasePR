@@ -282,6 +282,7 @@ describe('Senior filter and independent progress', () => {
         assignedSeniorId: 'senior-1',
       }),
     ).toEqual({
+      human: {approved: 1, required: 2, complete: false},
       senior: {approved: 1, required: 1, complete: true},
       agent: {passed: 0, required: 1, complete: false},
       humanEscalation: {outstanding: 0},
@@ -306,7 +307,7 @@ describe('Senior filter and independent progress', () => {
     },
   )
 
-  it('counts a pass only as agent progress and can make overall work ready', () => {
+  it('counts a pass only as agent progress and never completes human approval', () => {
     expect(
       getReviewRoutingProgress({
         units: [lowUnit],
@@ -316,10 +317,11 @@ describe('Senior filter and independent progress', () => {
         assignedSeniorId: 'senior-1',
       }),
     ).toEqual({
+      human: {approved: 0, required: 1, complete: false},
       senior: {approved: 0, required: 0, complete: true},
       agent: {passed: 1, required: 1, complete: true},
       humanEscalation: {outstanding: 0},
-      overallReady: true,
+      overallReady: false,
     })
   })
 
@@ -348,6 +350,33 @@ describe('Senior filter and independent progress', () => {
 
     expect(progress.agent).toEqual({passed: 0, required: 1, complete: false})
     expect(progress.overallReady).toBe(false)
+  })
+
+  it.each(['warning', 'failed', 'escalated'] as const)('keeps %s evidence but completes an authorized human approval', (verdict) => {
+    const progress = getReviewRoutingProgress({
+      units: [lowUnit], overrides: [], assignedSeniorId: 'senior-1',
+      humanReviewEvents: [{id: 'approval', unitId: lowUnit.id, actorId: 'senior-1',
+        routingVersion: 0, sequence: 1, recordedAt: '2026-12-05T00:00:00Z', action: 'approved'}],
+      agentChecks: [check({id: 'reference-check', unitId: lowUnit.id, verdict, sequence: 1})],
+    })
+    expect(progress).toMatchObject({human: {approved: 1, required: 1, complete: true},
+      agent: {passed: 0, required: 1, complete: false}, humanEscalation: {outstanding: 0}, overallReady: true})
+  })
+
+  it('invalidates a human approval after an effective classification override', () => {
+    const progress = getReviewRoutingProgress({
+      units: [highUnit], assignedSeniorId: 'senior-1', agentChecks: [],
+      overrides: [override({id: 'route-change', sequence: 1, fromClassification: 'high', toClassification: 'low'})],
+      humanReviewEvents: [{id: 'old-approval', unitId: highUnit.id, actorId: 'senior-1',
+        routingVersion: 0, sequence: 1, recordedAt: '2026-12-05T00:00:00Z', action: 'approved'}],
+    })
+    expect(progress.human).toEqual({approved: 0, required: 1, complete: false})
+    expect(progress.overallReady).toBe(false)
+  })
+
+  it('does not label a missing stack ready', () => {
+    expect(getReviewRoutingProgress({units: [], overrides: [], humanReviewEvents: [], agentChecks: [],
+      assignedSeniorId: 'senior-1'}).overallReady).toBe(false)
   })
 })
 

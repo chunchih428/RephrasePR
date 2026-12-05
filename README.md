@@ -10,7 +10,8 @@ tree to match the original PR Head exactly.
 
 **Status: active development.** Slices 0-3 passed their local fixture/integration
 gates; Slice 4 review routing is in progress. This is a development snapshot, not
-an approved production release. Current checks have known failures; see
+an approved production release. Automated verification and deployment status are
+recorded in
 [verification status](#verification-status).
 
 ## What it does
@@ -76,6 +77,15 @@ in memory and is lost when the development server restarts.
 
 ## Local configuration
 
+For an isolated Docker fixture preview, run `npm run preview:up` from a clean
+checkout on a machine with Node.js 22 and Docker with Compose. Open
+<http://localhost:3000>; stop with `npm run preview:down`. No local `npm ci`,
+database, GitHub credentials, or Gemini key is needed for this container path.
+The image is tied to the checkout SHA. It is non-root, read-only except bounded
+temporary/data storage, has no external network access, and listens on host
+loopback only. See the [deployment quick start](docs/deployment/quick-start.md)
+for remote SSH access, persistence, build requirements, and verification.
+
 Defaults suffice for the fixture upload flow. For explicit configuration, copy
 [`.env.example`](.env.example) to `.env` or `.env.local` and adjust it locally.
 Next.js reads these files; Prisma CLI reads `.env`. The Review Stack CLI uses
@@ -84,6 +94,7 @@ process environment variables. Never commit real credentials.
 | Variable | Purpose / default |
 | --- | --- |
 | `REVIEW_STACK_DEPLOYMENT_TIER` | Defaults to `local`. `staging` and `production` return `503 RELEASE_GATE_INCOMPLETE`. |
+| `REVIEW_STACK_APP_ORIGIN` | Explicit browser origin for upload/origin checks; use `http://localhost:3000` locally. Forwarded Host headers never configure this value. |
 | `REVIEW_STACK_GITHUB_MODE` | `fixture` for the local fixture boundary; `database` opts into local database persistence. |
 | `REVIEW_STACK_AGENT_MODE` | `fixture` locally; `disabled` disables the fixture task broker. |
 | `REVIEW_STACK_DATA_ROOT` | Local artifact/job directory; defaults to `.data`. |
@@ -109,7 +120,8 @@ then apply the checked-in migrations:
 
 ```sh
 npm run db:generate
-npx prisma migrate deploy
+npm run db:migrate
+npm run db:check
 ```
 
 Set `REVIEW_STACK_GITHUB_MODE=database` for local persistence. The optional
@@ -190,32 +202,38 @@ and [bundle schemas](schemas/reviewstack/v1/) for the interoperability contract.
 | `npm run lint` | Run ESLint. |
 | `npm run typecheck` | Run strict TypeScript checks. |
 | `npm test` | Run Vitest tests. Database integration tests are opt-in. |
+| `npm run test:coverage` | Run tests with V8 coverage and enforce global/domain/security/auth coverage floors. |
+| `npm run test:database` | Require explicitly configured disposable PostgreSQL URLs and run database integration tests. |
+| `npm run test:e2e` | Run Chromium fixture upload against a running local app; install its browser with `npx playwright install chromium`. |
 | `npm run build` | Build the Next.js application. |
 | `npm start` | Start a built application; development fixture auth/task endpoints are disabled. |
-| `npm run check` | Run lint, type checking, tests, then build; stops on failure. |
+| `npm run check` | Run lint, type checking, tests with coverage, then build; stops on failure. |
 | `npm run security:deps` | Audit production and development dependencies. |
 | `npm run security:baseline` | Run security regression tests. |
 | `npm run security:check` | Run dependency audit, then security regression tests. |
 | `npm run release:check` | Run functional and security checks together. |
 
-CI runs `npm ci --legacy-peer-deps` and `npm run release:check` on Ubuntu with
-Node.js 22. For database tests, use a disposable migrated database and explicitly
-set `RUN_DATABASE_INTEGRATION=true`; those tests write/delete test rows.
+CI uses Ubuntu, Node.js 22, and a fresh PostgreSQL 16 service. It applies migrations,
+rejects schema drift, runs all Vitest tests (including database integration),
+enforces coverage floors, builds, and audits dependencies. It also scans Git
+history, builds/scans Linux images, checks the production release boundary, and
+tests the fixture worker, browser upload, and persistence after container restart.
+Coverage and image scan reports are retained as workflow artifacts. See the
+[verification matrix](docs/deployment/verification.md) for scope and remaining
+manual gates. For local database tests, set both database URLs explicitly and use
+`npm run test:database`; tests write/delete synthetic rows. Default local test runs
+skip the explicitly opt-in database suite.
 
 ### Verification status
 
-The 2026-12-05 publication-preparation checks are recorded in
-[the verification record](docs/coordination/handoffs/publication-preparation-2026-12-05.md).
-The full check is currently **not green**: Slice 4 test expectations conflict with
-the current human-approval progress calculation. The dependency audit also reports
-known vulnerabilities, including Next.js vulnerabilities; Next.js can stop startup
-or build commands with a security upgrade reminder. Upgrade remediation is
-required before deployment. Earlier dated audit/build results describe their
-particular snapshot and do not establish the current status.
-
-Resolve the recorded product/spec conflict before changing review policy or tests.
-Publishing this source repository does not approve an application release or
-completion of any security checklist.
+The earlier [publication-preparation record](docs/coordination/handoffs/publication-preparation-2026-12-05.md)
+records the failures found before remediation. The review-policy calculation now
+keeps Senior scope separate from total human approval, and Agent evidence never
+counts as approval. Next.js/tooling and affected transitive dependencies were
+updated. Current results and any remaining gaps are in the
+[deployment verification record](docs/deployment/verification.md) and the workflow
+for the exact commit. A green automated pipeline does not approve production
+authentication, private-source handling, or the manual release checklist.
 
 ## Architecture and repository map
 

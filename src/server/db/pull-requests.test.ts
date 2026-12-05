@@ -111,7 +111,7 @@ describe('database pull request summaries', () => {
       activeStackTitle: 'Verified stack',
       activeStackStatus: 'verified',
       seniorApproved: 1,
-      seniorTotal: 1,
+      seniorTotal: 2,
       agentChecked: 1,
       agentTotal: 1,
     })

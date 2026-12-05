@@ -1,0 +1,51 @@
+# Synthetic fixture preview only. Access via localhost or an authenticated SSH tunnel.
+services:
+  web:
+    image: review-stack-fixture:${RELEASE_SHA:?Run npm run preview:up from a clean Git checkout}
+    build:
+      context: ../..
+      dockerfile: ops/single-host/Dockerfile
+      target: fixture-preview
+      args:
+        RELEASE_SHA: ${RELEASE_SHA:?A full Git SHA is required}
+    init: true
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 128
+    mem_limit: 768m
+    memswap_limit: 768m
+    cpus: 1.0
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      NODE_ENV: production
+      REVIEW_STACK_DEPLOYMENT_TIER: preview
+      REVIEW_STACK_GITHUB_MODE: disabled
+      REVIEW_STACK_AGENT_MODE: disabled
+      REVIEW_STACK_HOSTED_AGENT_MODE: disabled
+      REVIEW_STACK_DATA_ROOT: /app/.data
+      REVIEW_STACK_APP_ORIGIN: http://localhost:3000
+    volumes: [fixture-data:/app/.data]
+    tmpfs:
+      - /tmp:size=128m,mode=1777,noexec,nosuid,nodev
+      - /app/.next/cache:size=32m,uid=1000,gid=1000,noexec,nosuid,nodev
+    networks: [isolated]
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.status===200?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+    stop_grace_period: 30s
+
+networks:
+  isolated:
+    internal: true
+
+volumes:
+  fixture-data:

@@ -1,9 +1,10 @@
-name: CI and production baseline
+name: CI and deployment baseline
 
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,21 +14,132 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Verify scanner checksum and scan all history without printing source or secrets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v8.30.1 --repo gitleaks/gitleaks --dir "$RUNNER_TEMP" --pattern gitleaks_8.30.1_linux_x64.tar.gz --pattern gitleaks_8.30.1_checksums.txt
+          cd "$RUNNER_TEMP"
+          sha256sum --check --ignore-missing gitleaks_8.30.1_checksums.txt
+          tar -xzf gitleaks_8.30.1_linux_x64.tar.gz gitleaks
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/gitleaks" git . --log-opts=--all --redact --no-banner --log-level=error
+
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-bookworm
+        env:
+          POSTGRES_USER: review_stack_test
+          POSTGRES_PASSWORD: fixture_test_only
+          POSTGRES_DB: review_stack_test
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U review_stack_test -d review_stack_test"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://review_stack_test:fixture_test_only@localhost:5432/review_stack_test
+      DIRECT_URL: postgresql://review_stack_test:fixture_test_only@localhost:5432/review_stack_test
+      RUN_DATABASE_INTEGRATION: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
     steps:
-      - name: Check out exact revision
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
-
-      - name: Install locked dependencies
+      - name: Install locked dependencies and generate Linux Prisma client
         run: npm ci --legacy-peer-deps
-
-      - name: Run release baseline
+      - name: Apply every migration to a fresh disposable database
+        run: npm run db:migrate
+      - name: Reject database schema drift
+        run: npm run db:check
+      - name: Functional, coverage, build, and dependency/security gates
         run: npm run release:check
+      - name: Retain coverage evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-${{ github.sha }}
+          path: |
+            coverage/coverage-summary.json
+            coverage/lcov.info
+          if-no-files-found: error
+          retention-days: 14
+
+  containers:
+    needs: [verify, secrets]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RELEASE_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install browser test dependencies
+        run: |
+          npm ci --legacy-peer-deps
+          npx playwright install --with-deps chromium
+      - name: Build the Linux fixture preview and default blocked production image
+        run: |
+          docker build --file ops/single-host/Dockerfile --target fixture-preview --build-arg RELEASE_SHA="$RELEASE_SHA" --tag review-stack-fixture:ci .
+          docker build --file ops/single-host/Dockerfile --target production --build-arg RELEASE_SHA="$RELEASE_SHA" --tag review-stack-production:ci .
+      - name: Scan container OS and application dependencies
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78
+        with:
+          image-ref: review-stack-fixture:ci
+          format: json
+          output: container-scan.json
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          scanners: vuln
+      - name: Verify the production release boundary on the actual container
+        run: |
+          docker network create --internal review-stack-ci
+          docker run --detach --name blocked-release --network review-stack-ci --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 768m --publish 127.0.0.1:3001:3000 review-stack-production:ci
+          node scripts/wait-for-runtime.mjs http://localhost:3001/api/health 503
+          REVIEW_STACK_SMOKE_ORIGIN=http://localhost:3001 npm run smoke:release-boundary
+          docker rm --force blocked-release
+      - name: Verify preview resources, network isolation, and fixture worker
+        run: |
+          docker tag review-stack-fixture:ci "review-stack-fixture:$RELEASE_SHA"
+          docker compose --project-name review-stack-ci --file ops/single-host/compose.preview.yaml config --quiet
+          docker compose --project-name review-stack-ci --file ops/single-host/compose.preview.yaml up --detach --no-build --wait
+          npm run smoke:fixture
+          npm run test:e2e
+          docker compose --project-name review-stack-ci --file ops/single-host/compose.preview.yaml restart web
+          node scripts/wait-for-runtime.mjs http://localhost:3000/api/health 200
+          npm run smoke:fixture
+      - name: Retain image scan evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: container-scan-${{ github.sha }}
+          path: container-scan.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Retain browser failure evidence
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: browser-failure-${{ github.sha }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Clean up disposable containers
+        if: always()
+        run: |
+          docker compose --project-name review-stack-ci --file ops/single-host/compose.preview.yaml down --volumes
+          docker rm --force blocked-release 2>/dev/null || true

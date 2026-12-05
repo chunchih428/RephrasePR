@@ -1,3 +1,4 @@
+import {isSameOriginRequest} from '@/security/request-origin'
 import {NextResponse} from 'next/server'
 
 import {getFixtureAgentTaskRuntime} from '@/server/agent-tasks/fixture-runtime'
@@ -40,8 +41,7 @@ export async function POST(
   request: Request,
   {params}: {params: Promise<{roundId: string}>},
 ) {
-  const origin = request.headers.get('origin')
-  if (!origin || origin !== new URL(request.url).origin) {
+  if (!isSameOriginRequest(request)) {
     return jsonError(403, 'ORIGIN_INVALID', 'Upload requests must come from this application.')
   }
   const agentRuntime = getFixtureAgentTaskRuntime()

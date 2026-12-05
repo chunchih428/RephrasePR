@@ -39,8 +39,9 @@
     "progress": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["senior", "agent", "humanEscalation", "overallReady"],
+      "required": ["human", "senior", "agent", "humanEscalation", "overallReady"],
       "properties": {
+        "human": {"$ref": "#/$defs/countProgress"},
         "senior": {"$ref": "#/$defs/countProgress"},
         "agent": {"$ref": "#/$defs/countProgress"},
         "humanEscalation": {
@@ -55,6 +56,13 @@
         "seniorCompletionLabel": {"const": "Senior scope complete"}
       },
       "allOf": [
+        {
+          "if": {"properties": {"overallReady": {"const": true}}, "required": ["overallReady"]},
+          "then": {"properties": {"human": {
+            "type": "object",
+            "properties": {"complete": {"const": true}, "required": {"type": "integer", "minimum": 1}}
+          }}}
+        },
         {
           "if": {
             "properties": {
@@ -142,7 +150,10 @@
                   "required": ["status"]
                 }
               },
-              "required": ["agentCheck"]
+              "required": ["agentCheck", "seniorReview"],
+              "not": {
+                "properties": {"seniorReview": {"type": "object", "properties": {"status": {"const": "approved"}}}}
+              }
             },
             "then": {"properties": {"humanAttentionRequired": {"const": true}}},
             "else": {"properties": {"humanAttentionRequired": {"const": false}}}

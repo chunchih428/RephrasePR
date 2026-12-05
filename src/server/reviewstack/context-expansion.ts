@@ -71,7 +71,10 @@ export async function readVerifiedDiffContext(stackRevisionId: string, input: {
     throw new Error('This omitted context is too large to expand safely in one request.')
   }
   const [owner, repository, extra] = attempt.target.repository.split('/')
-  if (!owner || !repository || extra) throw new Error('The Review Stack repository binding is invalid.')
+  if (!owner || !/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(owner) ||
+    !repository || !/^(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/.test(repository) || extra) {
+    throw new Error('The Review Stack repository binding is invalid.')
+  }
   const gitDirectory = cachePath(owner, repository)
   const objectName = `${commit.treeSha}:${file.path}`
   const byteLength = Number.parseInt(runGit(['cat-file', '-s', objectName], {gitDirectory}).trim(), 10)

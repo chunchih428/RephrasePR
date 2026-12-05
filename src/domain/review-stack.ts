@@ -111,6 +111,9 @@ export interface PullRequestWorkspace {
 }
 
 export interface ReviewProgress {
+  humanApproved: number
+  humanTotal: number
+  humanComplete: boolean
   seniorApproved: number
   seniorTotal: number
   seniorComplete: boolean
@@ -123,26 +126,31 @@ export interface ReviewProgress {
 }
 
 export function getReviewProgress(commits: ReframedCommit[]): ReviewProgress {
-  const approval = commits
+  const senior = commits.filter((commit) => commit.level !== 'low' || commit.risk === 'high')
   const agent = commits.filter((commit) => commit.level === 'low' || commit.agentReview)
-  const seniorApproved = approval.filter((commit) => commit.status === 'senior-approved').length
+  const humanApproved = commits.filter((commit) => commit.status === 'senior-approved').length
+  const seniorApproved = senior.filter((commit) => commit.status === 'senior-approved').length
   const agentChecked = agent.filter((commit) => commit.agentReview
     ? commit.agentReview.verdict === 'passed' : commit.status === 'agent-checked').length
-  const humanEscalations = agent.filter((commit) => commit.agentReview
-    ? commit.agentReview.verdict === 'failed' : commit.status === 'agent-warning').length
-  const seniorComplete = seniorApproved === approval.length
+  const humanEscalations = agent.filter((commit) => commit.status !== 'senior-approved' && (commit.agentReview
+    ? commit.agentReview.verdict === 'failed' : commit.status === 'agent-warning')).length
+  const seniorComplete = seniorApproved === senior.length
+  const humanComplete = commits.length > 0 && humanApproved === commits.length
   const agentComplete = agentChecked === agent.length
 
   return {
+    humanApproved,
+    humanTotal: commits.length,
+    humanComplete,
     seniorApproved,
-    seniorTotal: approval.length,
+    seniorTotal: senior.length,
     seniorComplete,
     agentChecked,
     agentTotal: agent.length,
     agentComplete,
     humanEscalations,
     attention: commits.filter((commit) => commit.status !== 'senior-approved').length,
-    overallReady: seniorComplete,
+    overallReady: humanComplete,
   }
 }
 

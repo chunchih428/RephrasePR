@@ -2,7 +2,13 @@
 
 ## Product status
 
-Review Stack is under active development and is not yet approved for public production use. Slices 0 through 3 passed their local fixture/integration gates; Slice 4 is in progress. The application includes synthetic fixtures, local public-GitHub reads, optional database adapters, and an opt-in local hosted-agent experiment. Publishing this source repository does not approve external deployment, which remains blocked until every mandatory gate in `docs/security/pre-production-security-test.md` passes for an exact release commit. See `docs/coordination/handoffs/publication-preparation-2026-12-05.md` for the latest publication-preparation verification and unresolved checks.
+Review Stack is under active development and is not yet approved for public production use. Slices 0 through 3 passed their local fixture/integration gates; Slice 4 is in progress. The application includes synthetic fixtures, local public-GitHub reads, optional database adapters, and an opt-in local hosted-agent experiment. Publishing this source repository does not approve external deployment, which remains blocked until every mandatory gate in `docs/security/pre-production-security-test.md` passes for an exact release commit. See `docs/deployment/verification.md` for automated coverage and remaining manual gates; the earlier publication-preparation record is historical.
+
+The opt-in Docker fixture preview binds only host loopback, denies container egress,
+and disables GitHub, fixture identity/task APIs, and hosted agents. Use localhost
+or an authenticated SSH tunnel. `REVIEW_STACK_APP_ORIGIN` defines the exact trusted
+browser origin behind a proxy; arbitrary Host and forwarded headers do not configure
+it. Invalid explicit origins fail closed. This origin check is not authentication.
 
 ## Reporting a vulnerability
 

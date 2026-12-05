@@ -4,6 +4,7 @@
 !package-lock.json
 !next.config.ts
 !tsconfig.json
+!LICENSE
 !prisma/
 !prisma/schema.prisma
 !ops/
@@ -16,6 +17,8 @@
 !schemas/**
 !fixtures/
 !fixtures/repository.json
+!scripts/
+!scripts/validate-reviewstack-worker.ts
 
 # Regenerate platform-specific code inside the Linux build.
 src/generated/**
@@ -33,3 +36,7 @@ src/generated/**
 **/*.zip
 **/*.sqlite
 **/*.db
+
+# Only these deterministic synthetic archives are needed by the fixture preview.
+!fixtures/checkout-platform.bundle
+!fixtures/valid.reviewstack

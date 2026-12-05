@@ -346,7 +346,7 @@ describe('ReviewWorkspace', () => {
   it('reduces the stack header to one data-derived Rephrased Commit review status', () => {
     const commits = fixtureWorkspace.activeStack.commits
     const reviewedCount = commits.filter(
-      (commit) => commit.status === 'senior-approved' || commit.status === 'agent-checked',
+      (commit) => commit.status === 'senior-approved',
     ).length
     const html = renderToString(<ReviewWorkspace workspace={fixtureWorkspace} />)
       .replaceAll('<!-- -->', '')

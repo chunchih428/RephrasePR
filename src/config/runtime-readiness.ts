@@ -1,4 +1,4 @@
-export const currentReleaseStage = 'slice-2' as const
+export const currentReleaseStage = 'slice-4' as const
 
 export type DeploymentTier = 'local' | 'preview' | 'staging' | 'production'
 

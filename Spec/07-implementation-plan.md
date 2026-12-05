@@ -110,7 +110,7 @@ High/uncertain commits require Senior action; low-level commits accept evidence 
 
 ### Gate
 
-Senior scope can complete independently, while the workspace remains incomplete when required low-level or escalated work is outstanding. Agent pass never appears as human approval.
+Senior scope can complete independently, while the workspace remains incomplete until every Reframed Commit has an authorized human approval. Agent checks remain reference evidence: a pass never becomes human approval, and missing or adverse agent evidence never blocks an authorized approval. An empty stack is not ready.
 
 ## 7. Slice 5 — New SHA update and comparison
 

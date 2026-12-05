@@ -1,3 +1,4 @@
+import {isSameOriginRequest} from '@/security/request-origin'
 import {NextResponse} from 'next/server'
 
 import {createValidationAttempt} from '@/server/reviewstack/attempt-store'
@@ -32,8 +33,7 @@ async function readLimitedBody(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const origin = request.headers.get('origin')
-  if (!origin || origin !== new URL(request.url).origin) {
+  if (!isSameOriginRequest(request)) {
     return errorResponse(403, 'ORIGIN_INVALID', 'Upload requests must come from this application.')
   }
 

@@ -12,6 +12,9 @@ describe('review stack fixture', () => {
 
   it('reports human and agent progress separately', () => {
     expect(getReviewProgress(fixtureWorkspace.activeStack.commits)).toEqual({
+      humanApproved: 1,
+      humanTotal: 6,
+      humanComplete: false,
       seniorApproved: 1,
       seniorTotal: 4,
       seniorComplete: false,
@@ -19,7 +22,7 @@ describe('review stack fixture', () => {
       agentTotal: 2,
       agentComplete: false,
       humanEscalations: 1,
-      attention: 4,
+      attention: 5,
       overallReady: false,
     })
   })
@@ -48,5 +51,28 @@ describe('review stack fixture', () => {
       total: additions + deletions,
     })
     expect(getChangedLineCount(commit)).toBe(additions + deletions)
+  })
+
+  it('requires human approval even when every agent check passes', () => {
+    const commits = fixtureWorkspace.activeStack.commits.map((commit) => ({
+      ...commit,
+      status: 'agent-checked' as const,
+    }))
+    expect(getReviewProgress(commits)).toMatchObject({humanApproved: 0, humanComplete: false, overallReady: false})
+  })
+
+  it.each(['failed', 'unavailable', 'passed'] as const)('preserves %s agent evidence after human approval without blocking completion', (verdict) => {
+    const commits = fixtureWorkspace.activeStack.commits.map((commit) => ({
+      ...commit, status: 'senior-approved' as const,
+      agentReview: {verdict, model: 'fixture', summary: 'Reference evidence', reviewedAt: '2026-12-05T00:00:00Z'},
+    }))
+    expect(getReviewProgress(commits)).toMatchObject({
+      humanApproved: 6, humanComplete: true, seniorComplete: true, humanEscalations: 0, overallReady: true,
+    })
+    expect(commits[0].agentReview.verdict).toBe(verdict)
+  })
+
+  it('does not label an empty stack ready', () => {
+    expect(getReviewProgress([])).toMatchObject({humanTotal: 0, humanComplete: false, overallReady: false})
   })
 })

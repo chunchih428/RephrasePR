@@ -126,9 +126,9 @@ export function Dashboard() {
             <div className="progress-grid">
               <div>
                 <span className="progress-label">
-                  Approval <strong>{progress.seniorApproved}/{progress.seniorTotal}</strong>
+                  Approval <strong>{progress.humanApproved}/{progress.humanTotal}</strong>
                 </span>
-                <ProgressBar progress={(progress.seniorApproved / progress.seniorTotal) * 100} />
+                <ProgressBar progress={progress.humanTotal > 0 ? (progress.humanApproved / progress.humanTotal) * 100 : 0} />
               </div>
               <div>
                 <span className="progress-label">

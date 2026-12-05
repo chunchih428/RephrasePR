@@ -1,3 +1,4 @@
+import {isSameOriginRequest} from '@/security/request-origin'
 import {GitHubBoundaryError, toSafeProblem} from '@/server/github/errors'
 import {ReviewRoutingError} from './errors'
 
@@ -47,8 +48,7 @@ export function requireReviewRuntime<T>(runtime: T | null): T {
 }
 
 export function requireSameOrigin(request: Request) {
-  const origin = request.headers.get('origin')
-  if (origin && origin !== new URL(request.url).origin) {
+  if (!isSameOriginRequest(request, {allowMissing: true})) {
     throw new ReviewRoutingError('INVALID_REQUEST', 'The request origin is not allowed.')
   }
 }

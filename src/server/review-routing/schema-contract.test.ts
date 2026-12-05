@@ -49,6 +49,23 @@ function resolvePointer(root: unknown, pointer: string) {
 }
 
 describe('review routing v1 machine contract', () => {
+  it('requires human completion for overall readiness while preserving independent Senior and Agent counts', () => {
+    const validate = validator().getSchema(workspaceRoutingResponseSchema.$id)!
+    const value = {
+      reviewRound: {repository: {owner: 'octo-labs', name: 'checkout-platform'}, pullRequestNumber: 184,
+        id: 'round-1', baseSha: 'a'.repeat(40), originalHeadSha: 'b'.repeat(40), state: 'current'},
+      activeStack: {stackRevisionId: 'stack-1', version: 1}, items: [],
+      progress: {human: {completed: 1, required: 1, complete: true},
+        senior: {completed: 0, required: 0, complete: true}, seniorCompletionLabel: 'Senior scope complete',
+        agent: {completed: 0, required: 1, complete: false}, humanEscalation: {outstanding: 0}, overallReady: true},
+    }
+    expect(validate(value), JSON.stringify(validate.errors)).toBe(true)
+    const incomplete = {...value, progress: {...value.progress, human: {completed: 0, required: 1, complete: false}}}
+    expect(validate(incomplete)).toBe(false)
+    expect(validate({...incomplete, progress: {...incomplete.progress, overallReady: false}})).toBe(true)
+    expect(validate({...value, progress: {...value.progress, human: {completed: 0, required: 0, complete: true}}})).toBe(false)
+  })
+
   it('compiles every strict schema and resolves every OpenAPI reference', () => {
     const ajv = validator()
     for (const schema of schemas) {

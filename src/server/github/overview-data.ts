@@ -194,8 +194,8 @@ export async function loadPullRequestOverviewData(
       const progress = getReviewProgress(stack.commits)
       Object.assign(data.rounds[0], {activeStackId: stack.id, activeStackTitle: stack.title,
         activeStackGenerator: stack.generator, activeStackStatus: attempt?.activatedAt ? 'verified' : 'draft',
-        changedUnits: stack.commits.length, seniorApproved: progress.seniorApproved,
-        seniorTotal: progress.seniorTotal, agentChecked: progress.agentChecked, agentTotal: progress.agentTotal,
+        changedUnits: stack.commits.length, seniorApproved: progress.humanApproved,
+        seniorTotal: progress.humanTotal, agentChecked: progress.agentChecked, agentTotal: progress.agentTotal,
         rephrasedCommits: stack.commits.map((commit) => ({id: commit.id, sequence: commit.sequence,
           title: commit.title, level: commit.level === 'low' ? 'low' : 'high',
           status: commit.status === 'senior-approved' ? 'senior-approved'

@@ -21,6 +21,12 @@ Production-ready means the exact deployed commit has passed functional, security
 - Production and development-tool dependency audit gate.
 - Fail-closed runtime guard: the current build returns `503` when configured as `staging` or `production`.
 - CI and dependency update automation.
+- Initial PostgreSQL migration and fresh-database/drift/cascade-isolation checks in CI.
+- Coverage floors, full-history secret scanning, Linux image build/vulnerability scan,
+  production-boundary HTTP tests, and browser/worker fixture checks. Exact-commit
+  workflow results are evidence; definitions alone are not a pass.
+- Optional resource-limited, non-root, read-only, network-isolated fixture preview
+  through localhost or SSH. This does not enable external production traffic.
 - Persistent security context in `SECURITY.md` and a pre-production test plan.
 
 ## Release blockers

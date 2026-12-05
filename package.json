@@ -6,16 +6,25 @@
   "scripts": {
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate deploy",
+    "db:check": "prisma migrate diff --from-schema-datasource prisma/schema.prisma --to-schema-datamodel prisma/schema.prisma --exit-code",
     "dev": "next dev --webpack",
     "build": "next build --webpack",
     "start": "next start",
+    "preview:up": "node scripts/preview.mjs up",
+    "preview:down": "node scripts/preview.mjs down",
+    "smoke:fixture": "node scripts/check-fixture-runtime.mjs",
+    "smoke:release-boundary": "node scripts/check-release-boundary.mjs",
     "reviewstack": "tsx src/cli/main.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "npm run lint && npm run typecheck && npm run test && npm run build",
+    "test:coverage": "vitest run --coverage",
+    "test:database": "node scripts/test-database.mjs",
+    "test:e2e": "playwright test",
+    "check": "npm run lint && npm run typecheck && npm run test:coverage && npm run build",
     "security:deps": "npm audit --audit-level=high",
-    "security:baseline": "vitest run src/security src/config/runtime-readiness.test.ts src/cli src/server/reviewstack/bundle-validator.test.ts src/server/reviewstack/context-expansion.test.ts src/app/api/fixture/review-stacks/route.test.ts src/server/auth src/server/github src/server/agent-tasks src/server/review-routing src/app/api/db src/app/api/github src/app/api/agent-tasks src/app/api/reframed-commits src/app/api/rounds src/app/api/stacks src/app/api/webhooks/github",
+    "security:baseline": "vitest run src/security src/config/runtime-readiness.test.ts src/domain src/cli src/server/reviewstack/bundle-validator.test.ts src/server/reviewstack/context-expansion.test.ts src/server/reviewstack/context-expansion.integration.test.ts src/app/api/fixture/review-stacks/route.test.ts src/server/auth src/server/github src/server/agent-tasks src/server/review-routing src/app/api/db src/app/api/github src/app/api/agent-tasks src/app/api/reframed-commits src/app/api/rounds src/app/api/stacks src/app/api/webhooks/github",
     "security:check": "npm run security:deps && npm run security:baseline",
     "release:check": "npm run check && npm run security:check",
     "fixture:build": "node scripts/build-fixture-reviewstack.mjs"
@@ -26,7 +35,7 @@
     "@primer/react": "38.40.0",
     "@prisma/client": "^6.19.3",
     "ajv": "8.20.0",
-    "next": "16.4.0",
+    "next": "16.5.0",
     "prisma": "^6.19.3",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -35,18 +44,20 @@
     "yauzl": "3.4.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.65.2",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@types/react-is": "^19.0.0",
     "@types/yauzl": "2.10.3",
     "@types/yazl": "3.3.1",
+    "@vitest/coverage-v8": "4.1.12",
     "eslint": "9.39.5",
-    "eslint-config-next": "16.4.0",
+    "eslint-config-next": "16.5.0",
     "fast-glob": "file:ops/next-lint-glob",
     "typescript": "6.0.3",
-    "vite": "7.3.6",
-    "vitest": "4.1.11",
+    "vite": "7.3.8",
+    "vitest": "4.1.12",
     "yazl": "3.3.1"
   },
   "overrides": {
@@ -54,7 +65,8 @@
       "fast-glob": "$fast-glob"
     },
     "@prisma/config": {
-      "deepmerge-ts": "8.0.0"
+      "deepmerge-ts": "8.0.0",
+      "effect": "3.22.6"
     },
     "sharp": "0.35.5",
     "source-map-js": "1.2.2"

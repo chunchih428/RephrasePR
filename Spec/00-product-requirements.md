@@ -441,12 +441,12 @@ pending_agent_check -> agent_passed
 Display separate progress:
 
 - Senior/high-level review.
-- Domain review.
+- Human approval across every Reframed Commit, including low-level units.
 - Low-level agent checks.
 - Open Review Directions.
 - Overall workspace readiness.
 
-Completing senior scope must not imply that the whole PR is approved.
+Completing senior scope must not imply that the whole PR is approved. Overall workspace readiness requires an authorized human approval for every unit in a non-empty stack. Agent evidence never completes a unit or blocks an authorized human approval; an approved unit may retain warning, failed, or escalated evidence as history.
 
 ## 14. Updating a stack for a new PR SHA
 
