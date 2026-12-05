@@ -4,6 +4,12 @@ out/
 .data/
 .env
 .env.local
+.env.*
+!.env.example
+*.pem
+*.key
+*.log
+shared-data/
 src/generated/
 coverage/
 *.tsbuildinfo

@@ -2,7 +2,7 @@
 
 ## Product status
 
-Review Stack is under active development and is not yet approved for public production use. The current Slice 0 UI uses synthetic fixture data. External deployment remains blocked until every mandatory gate in `docs/security/pre-production-security-test.md` passes for an exact release commit.
+Review Stack is under active development and is not yet approved for public production use. Slices 0 through 3 passed their local fixture/integration gates; Slice 4 is in progress. The application includes synthetic fixtures, local public-GitHub reads, optional database adapters, and an opt-in local hosted-agent experiment. Publishing this source repository does not approve external deployment, which remains blocked until every mandatory gate in `docs/security/pre-production-security-test.md` passes for an exact release commit. See `docs/coordination/handoffs/publication-preparation-2026-12-05.md` for the latest publication-preparation verification and unresolved checks.
 
 ## Reporting a vulnerability
 

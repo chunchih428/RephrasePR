@@ -9,7 +9,7 @@ Production-ready means the exact deployed commit has passed functional, security
 - Strict TypeScript, lint, unit tests, and repeatable production build.
 - Request-scoped Content Security Policy nonce and baseline browser security headers.
 - Minimal non-cached health endpoint.
-- PostgreSQL/Prisma schema boundary; runtime ORM dependency is deferred until the production persistence adapter begins.
+- PostgreSQL/Prisma schema, generated runtime client, and local database adapters for mirrored PRs, rounds, stacks, and review state. These development adapters do not establish production authorization, encrypted storage, durable worker isolation, or release readiness.
 - Content-addressed local object-store adapter with traversal protection.
 - Idempotent fixture job queue with lease ownership tests.
 - Versioned `.reviewstack` JSON Schemas, checksum validation, and strict archive member/size/path/type limits.

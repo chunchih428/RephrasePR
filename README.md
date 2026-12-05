@@ -1,87 +1,271 @@
-# Review Stack
+# RephrasePR / Review Stack
 
-Review Stack is a GitHub-connected review workspace that reorganizes a large pull request into a verified sequence of high-to-low review decisions. This repository implements the Slice 0 foundation, the local Slice 1 bundle-validation workflow, and the locally integrated Slice 2 read-only GitHub/immutable-round fixture boundary from `Spec/07-implementation-plan.md`.
+Turn a large pull request into focused, verifiable review decisions.
 
-## Run locally
+RephrasePR is the repository name; **Review Stack** is the product name used in the
+code and specifications. It presents an existing GitHub PR as ordered semantic
+commits, with the original diff alongside them. An agent proposes the grouping;
+the validator independently applies every patch and requires the resulting Git
+tree to match the original PR Head exactly.
 
-Requirements: Node.js 22 or newer and npm 10 or newer.
+**Status: active development.** Slices 0-3 passed their local fixture/integration
+gates; Slice 4 review routing is in progress. This is a development snapshot, not
+an approved production release. Current checks have known failures; see
+[verification status](#verification-status).
 
-```bash
-npm install
-npm run dev
+## What it does
+
+- Groups changes into Reframed Commits with classifications, review questions,
+  and reader guidance.
+- Validates portable `.reviewstack` bundles through archive/schema checks,
+  checksums, sequential patch application, and final-tree identity verification.
+- Shows the Review Stack, file tree, split/unified diffs, Original Diff, and Viewed
+  state in a Primer-based workspace.
+- Binds Review Rounds to exact Base/Head SHAs and preserves published revisions.
+- Supports external agents through a shared protocol, CLI, and
+  [reference generator skill](skills/review-stack-generator/SKILL.md).
+- Includes local public-GitHub discovery, optional PostgreSQL persistence, and an
+  opt-in Gemini generation experiment. These are development paths, not production
+  authentication or repository authorization.
+
+Generation and validation do not push source commits, change the GitHub PR, or
+create staged PRs. Agent Check evidence remains separate from human approval.
+
+## Quick start
+
+Requirements: **Node.js 22**, **npm 10 or newer**, and **Git on `PATH`**. Node.js 22
+is the CI version. The current dependency graph requires `--legacy-peer-deps`.
+
+```sh
+git clone https://github.com/chunchih428/RephrasePR.git
+cd RephrasePR
+npm ci --legacy-peer-deps
+npm run dev -- --hostname 127.0.0.1
 ```
 
-Open <http://localhost:3000>. Choose **Upload result**, download the valid fixture bundle from the dialog, and upload it. The application quarantines the archive, validates it in a separate local worker, applies all patches in an ephemeral Git worktree, verifies the final tree, and then exposes the Review Stack and Original Diff. GitHub, PostgreSQL, and object storage are not required for this fixture workflow.
+Open <http://localhost:3000>. Use `localhost` consistently for the browser and CLI:
+the current upload boundary compares the exact Origin with the server URL.
+No GitHub account, API key, PostgreSQL server, or object
+storage service is required for the fixture demo. Installation generates the
+Prisma client automatically; generation does not create or connect to a database.
+Keep this development server on a trusted local machine.
 
-Regenerate the deterministic Git and `.reviewstack` fixtures with:
+### Try the verified fixture workflow
 
-```bash
+1. On the dashboard, choose **Upload result**.
+2. Download the example bundle in the dialog, or select
+   [`fixtures/valid.reviewstack`](fixtures/valid.reviewstack).
+3. Upload the bundle and wait for validation.
+4. Open the verified result to inspect its commits, files, guidance, and Original
+   Diff. Invalid archives, patches, and tree mismatches never become reviewable.
+
+The archive is quarantined under ignored `.data/` and checked by a separate local
+worker using disposable Git state. The example is synthetic test data, even where
+fixture UI labels describe a repository as private. Illustrative dashboard and
+repository states are not evidence of a live GitHub installation.
+
+Regenerate the deterministic Git/bundle fixtures with:
+
+```sh
 npm run fixture:build
 ```
 
-## Slice 3 CLI (local fixture gate)
+See [fixture documentation](fixtures/README.md). Keep `.data/` private: subsequent
+local work can contain source, patches, and review evidence. Some task state is
+in memory and is lost when the development server restarts.
 
-The CLI uses a credential file only when its absolute path is explicitly configured. Tokens are
-accepted through stdin and are never accepted as command-line arguments:
+## Local configuration
 
-```bash
-export REVIEW_STACK_API_BASE=http://127.0.0.1:3000
-export REVIEW_STACK_CREDENTIAL_FILE=/absolute/private/path/review-stack-token
+Defaults suffice for the fixture upload flow. For explicit configuration, copy
+[`.env.example`](.env.example) to `.env` or `.env.local` and adjust it locally.
+Next.js reads these files; Prisma CLI reads `.env`. The Review Stack CLI uses
+process environment variables. Never commit real credentials.
+
+| Variable | Purpose / default |
+| --- | --- |
+| `REVIEW_STACK_DEPLOYMENT_TIER` | Defaults to `local`. `staging` and `production` return `503 RELEASE_GATE_INCOMPLETE`. |
+| `REVIEW_STACK_GITHUB_MODE` | `fixture` for the local fixture boundary; `database` opts into local database persistence. |
+| `REVIEW_STACK_AGENT_MODE` | `fixture` locally; `disabled` disables the fixture task broker. |
+| `REVIEW_STACK_DATA_ROOT` | Local artifact/job directory; defaults to `.data`. |
+| `DATABASE_URL` | PostgreSQL URL for optional database-backed paths. |
+| `DIRECT_URL` | Direct PostgreSQL URL for Prisma migrations; also used by the development client when configured. |
+| `GITHUB_TOKEN` / `GH_TOKEN` | Optional server-side GitHub API credential. Some import/discovery paths otherwise try local `gh auth token`. |
+| `REVIEW_STACK_HOSTED_AGENT_MODE` | Defaults to `disabled`; `gemini` enables the local experiment when a key is present. |
+| `GEMINI_API_KEY` | Server-only credential for that experiment; keep it in private local configuration. |
+| `REVIEW_STACK_GEMINI_MODEL` | Model identifier configured in `.env.example`; availability depends on your provider account. |
+| `REVIEW_STACK_GEMINI_FALLBACK_MODELS` | Comma-separated fallback models; an empty value disables fallbacks. |
+| `REVIEW_STACK_API_BASE` | CLI API origin; defaults to `http://127.0.0.1:3000`. Remote origins must use HTTPS. |
+| `REVIEW_STACK_CREDENTIAL_FILE` | Explicit absolute path to a private CLI token file outside the repository. |
+
+Fixture GitHub and Agent Task boundaries require development mode and the `local`
+tier. `npm start` sets `NODE_ENV=production` and disables them. A production build
+therefore does not imply that the local task demo works under `npm start`.
+Access-controlled synthetic previews also require their own setup.
+
+### Optional local PostgreSQL
+
+Use a dedicated development database. Configure both database URLs in `.env`,
+then apply the checked-in migrations:
+
+```sh
+npm run db:generate
+npx prisma migrate deploy
+```
+
+Set `REVIEW_STACK_GITHUB_MODE=database` for local persistence. The optional
+`npx tsx prisma/seed.ts` script writes demonstration data to the configured database;
+it is not an import of current GitHub state. Never run it against production.
+Local adapters do not satisfy production authorization, backup, or storage gates.
+
+### Optional local Gemini experiment
+
+Set `REVIEW_STACK_HOSTED_AGENT_MODE=gemini` and a private server-side
+`GEMINI_API_KEY`, keep the deployment tier `local`, and restart the dev server.
+This sends the exact public PR diff and task metadata to Gemini and may incur
+provider charges. Use only public source you are authorized to send. Private-source
+hosted execution is not supported; the experiment is disabled outside the local tier.
+
+The worker derives patches from repository objects and uses the shared validator.
+A generated result is a verified draft, not automatic human approval or activation.
+See [ADR-004](Spec/adr/004-local-hosted-agent-provider.md) and the
+[architecture decisions](Spec/adr/) for segment grouping and guide degradation.
+
+## External-agent CLI
+
+Start the development server and create a generation task in the UI to obtain an
+actual task ID. Illustrative waiting-task pages are not issued tasks. The current
+UI does not hand off a scoped token. The task-creation API returns one in the
+`Review-Stack-Task-Token` response header; see the agent API contract. For the
+synthetic local demo only, tasks also accept the checked-in fixture session
+credential `fixture-session-reviewer` as `REVIEW_STACK_TASK_TOKEN`. This is test
+data, not GitHub authentication, and must never authorize real private source.
+The reference skill describes how to produce `agent-result.json` and ordered
+patches; the CLI packages and validates that output.
+
+Configure authentication in your shell. These examples assume a task credential
+is already present in `REVIEW_STACK_TASK_TOKEN`; do not paste credentials into
+command arguments or shell history.
+
+POSIX shell:
+
+```sh
+export REVIEW_STACK_API_BASE=http://localhost:3000
+export REVIEW_STACK_CREDENTIAL_FILE="$HOME/.config/review-stack/task-token"
 printf '%s\n' "$REVIEW_STACK_TASK_TOKEN" | npm run reviewstack -- auth login --token-stdin
-npm run reviewstack -- task pull <task-id> --output task.json
+```
+
+PowerShell:
+
+```powershell
+$env:REVIEW_STACK_API_BASE = 'http://localhost:3000'
+$env:REVIEW_STACK_CREDENTIAL_FILE = Join-Path $env:LOCALAPPDATA 'ReviewStack/task-token'
+$env:REVIEW_STACK_TASK_TOKEN | npm run reviewstack -- auth login --token-stdin
+```
+
+Replace `TASK_ID`, `./generated-stack`, and `/absolute/path/to/repository` with your
+actual task, producer output directory, and authorized local checkout:
+
+```sh
+npm run reviewstack -- task pull TASK_ID --output task.json
 npm run reviewstack -- stack pack ./generated-stack --task task.json --output result.reviewstack
 npm run reviewstack -- stack validate result.reviewstack --task task.json --repository /absolute/path/to/repository
-npm run reviewstack -- stack push result.reviewstack --task-id <task-id>
-npm run reviewstack -- task status <task-id>
+npm run reviewstack -- stack push result.reviewstack --task-id TASK_ID
+npm run reviewstack -- task status TASK_ID
 ```
 
-`stack validate` uses only a disposable local bare clone and index, applies every patch in order,
-and requires the computed final tree to equal the task's Original Head tree. Add `--json-output` to
-an npm-script command for stable machine-readable output (`--json` is also supported by the direct
-executable). The default API base is the loopback development server;
-non-loopback services must use HTTPS.
+`stack validate` uses disposable Git state and requires every patch to reconstruct
+the task's Original Head tree. Add `--json-output` for machine-readable results.
+Credentials are accepted through stdin only. File-based credential storage is an
+explicit local fallback; protect its directory with appropriate OS permissions.
+Do not commit token files or task outputs containing private source.
 
-This workflow is the Slice 3 local fixture/integration gate, not production authorization. OS-native
-credential storage, durable task persistence and queues, encrypted quarantine/object storage, isolated
-Git workers, current repository authorization, rate limits, monitoring, and the exact-release security
-test remain production blockers documented in `docs/design/slice-3.md` and
-`docs/security/pre-production-security-test.md`.
+See the [Slice 3 design](docs/design/slice-3.md), [agent schemas](schemas/agent/v1/),
+and [bundle schemas](schemas/reviewstack/v1/) for the interoperability contract.
 
-## Quality checks
+## Development and verification
 
-```bash
-npm run check
-```
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start the local Next.js development server with webpack. |
+| `npm run lint` | Run ESLint. |
+| `npm run typecheck` | Run strict TypeScript checks. |
+| `npm test` | Run Vitest tests. Database integration tests are opt-in. |
+| `npm run build` | Build the Next.js application. |
+| `npm start` | Start a built application; development fixture auth/task endpoints are disabled. |
+| `npm run check` | Run lint, type checking, tests, then build; stops on failure. |
+| `npm run security:deps` | Audit production and development dependencies. |
+| `npm run security:baseline` | Run security regression tests. |
+| `npm run security:check` | Run dependency audit, then security regression tests. |
+| `npm run release:check` | Run functional and security checks together. |
 
-This runs lint, strict TypeScript checking, domain tests, and a production build.
+CI runs `npm ci --legacy-peer-deps` and `npm run release:check` on Ubuntu with
+Node.js 22. For database tests, use a disposable migrated database and explicitly
+set `RUN_DATABASE_INTEGRATION=true`; those tests write/delete test rows.
 
-For dependency and HTTP security baselines:
+### Verification status
 
-```bash
-npm run security:check
-```
+The 2026-12-05 publication-preparation checks are recorded in
+[the verification record](docs/coordination/handoffs/publication-preparation-2026-12-05.md).
+The full check is currently **not green**: Slice 4 test expectations conflict with
+the current human-approval progress calculation. The dependency audit also reports
+known vulnerabilities, including Next.js vulnerabilities; Next.js can stop startup
+or build commands with a security upgrade reminder. Upgrade remediation is
+required before deployment. Earlier dated audit/build results describe their
+particular snapshot and do not establish the current status.
 
-Before a release candidate, run the combined gate:
+Resolve the recorded product/spec conflict before changing review policy or tests.
+Publishing this source repository does not approve an application release or
+completion of any security checklist.
 
-```bash
-npm run release:check
-```
+## Architecture and repository map
 
-The coded foundation is suitable for continued production engineering, but the product is not approved for external production traffic yet. Authentication, current GitHub repository authorization, production-grade encrypted quarantine, container-isolated Git workers, durable storage/jobs, and the recorded pre-production security test are mandatory release blockers. See `docs/production-readiness.md` and `docs/security/pre-production-security-test.md`.
+The Next.js App Router application uses React, TypeScript, Primer components and
+tokens, Prisma/PostgreSQL for optional persistence, and separate local workers for
+validation and experimental hosted generation. Domain rules live outside UI
+components. JSON Schemas define portable task and bundle contracts.
 
-## Repository map
+| Path | Contents |
+| --- | --- |
+| [`Spec/`](Spec/README.md) | Authoritative product, architecture, protocol, security, and delivery specifications. |
+| [`Spec/adr/`](Spec/adr/) | Architectural decisions and experiment boundaries. |
+| [`src/app/`](src/app/) | App Router pages, server actions, and HTTP endpoints. |
+| [`src/components/`](src/components/) | Primer-composed UI. |
+| [`src/domain/`](src/domain/) | Review concepts, routing, progress, and invariants. |
+| [`src/server/`](src/server/) | Authorization boundaries, GitHub adapters, persistence, agents, and validation. |
+| [`src/cli/`](src/cli/) | External-agent task and bundle CLI. |
+| [`src/fixtures/`](src/fixtures/) / [`fixtures/`](fixtures/) | Synthetic UI data and deterministic Git/bundle examples. |
+| [`schemas/`](schemas/) | Versioned JSON Schemas and API contracts. |
+| [`prisma/`](prisma/) | PostgreSQL schema, migrations, and optional demo seed. |
+| [`scripts/`](scripts/) | Fixture generation, workers, and release-boundary checks. |
+| [`skills/`](skills/) | Reference external-agent skill. |
+| [`docs/design/`](docs/design/) | Slice implementation decisions. |
+| [`docs/coordination/`](docs/coordination/) | Integration briefs, decisions, and historical handoffs. |
+| [`ops/`](ops/) / [`docs/deployment/`](docs/deployment/) | Dependency adapter, packaging experiments, and deployment plans. |
 
-- `Spec/` — authoritative product and engineering specification pack.
-- `docs/design/` — slice-specific implementation decisions.
-- `src/domain/` — framework-independent review types and rules.
-- `src/fixtures/` — representative presentation data.
-- `fixtures/` — deterministic Git bundle and valid portable Review Stack fixture.
-- `schemas/` — versioned machine-readable portable bundle contracts.
-- `src/components/` — Primer-composed product UI.
-- `src/server/` — storage, queue, and repository ports/adapters.
-- `prisma/` — PostgreSQL model introduced for the active slice. The runtime client is intentionally deferred until the production persistence adapter is implemented, keeping unused database tooling out of the shipped dependency graph.
-- `SECURITY.md` — threat boundaries, security invariants, and scanner context.
-- `docs/production-readiness.md` — implemented foundation and release blockers.
-- `docs/security/` — mandatory pre-production security test and sign-off gate.
+## Scope, contributions, and security
 
-The database schema records the Slice 1 production persistence target, but fixture mode uses an atomic local adapter under ignored `.data/`. It intentionally does not require a running database. Copy `.env.example` only when working on a persistence adapter.
+Read [AGENTS.md](AGENTS.md) and [the spec authority order](Spec/README.md) before
+changing behavior. Implement the [delivery plan](Spec/07-implementation-plan.md)
+one vertical slice at a time. Slices 5-8 (incremental comparison, structured Review
+Directions, Alternative Proposal, and Staged PR Prototype) are planned work;
+illustrative routes are not completed features.
+
+Preserve final-tree identity, immutable published rounds/revisions, read-only
+GitHub integration, and provider neutrality. Prefer Primer components and tokens,
+keep domain data out of UI components, and submit focused pull requests with
+verification evidence and unresolved limitations.
+
+For vulnerability reports, follow [SECURITY.md](SECURITY.md); do not put sensitive
+details or credentials in public issues. Production requires current repository
+authorization, secure identity/secrets, durable encrypted storage/jobs, isolated
+Git workers, operational recovery evidence, and the exact-release
+[pre-production security test](docs/security/pre-production-security-test.md).
+See [production readiness](docs/production-readiness.md) and the
+[single-host deployment plan](docs/deployment/single-host-plan.md).
+The Docker/Compose files are blocked packaging candidates, not public deployment
+instructions. Keep the runtime release guard enabled.
+
+## License
+
+Project code is available under the [MIT License](LICENSE). Third-party
+dependencies retain their respective licenses.
