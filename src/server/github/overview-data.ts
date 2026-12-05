@@ -1,4 +1,5 @@
 import type {PullRequestOverviewData} from '@/fixtures/github'
+import type {ReviewRoundHistoryItem} from '@/fixtures/github/types'
 import {getPullRequestOverviewData} from '@/fixtures/github'
 import {getFixtureGitHubRuntime} from './fixture/fixture-runtime'
 import {registerDynamicReviewRound} from './fixture/dynamic-round-registry'
@@ -6,6 +7,44 @@ import type {GitHubPullRequestSnapshot, GitHubRepositoryRef} from './types'
 import {getPersistedPullRequestOverview} from '@/server/db/pull-request-overview'
 import {findLatestVerifiedAttemptForTarget, readVerifiedWorkspace} from '@/server/reviewstack/attempt-store'
 import {getReviewProgress} from '@/domain/review-stack'
+import {fixtureReviewStackRound} from './fixture/fixture-data'
+
+async function withVerifiedFixtureRound(fixture: PullRequestOverviewData): Promise<PullRequestOverviewData> {
+  const target = fixtureReviewStackRound
+  if (fixture.repository.owner !== target.repository.owner || fixture.repository.name !== target.repository.name ||
+    fixture.pullRequest.number !== target.pullRequestNumber) return fixture
+  const attempt = await findLatestVerifiedAttemptForTarget({
+    repository: `${target.repository.owner}/${target.repository.name}`, pullRequestNumber: target.pullRequestNumber,
+    baseSha: target.baseSha, originalHeadSha: target.originalHeadSha,
+  })
+  const workspace = attempt ? await readVerifiedWorkspace(attempt.id) : null
+  if (!attempt || !workspace) return fixture
+  const stack = workspace.activeStack
+  const progress = getReviewProgress(stack.commits)
+  const round: ReviewRoundHistoryItem = {
+    ...fixture.rounds[0], id: workspace.activeRoundId, roundNumber: fixture.rounds.length + 1,
+    headSha: target.originalHeadSha.slice(0, 7), baseSha: target.baseSha.slice(0, 7), label: 'Current', state: 'current',
+    committedAt: attempt.createdAt, author: workspace.pullRequest.author, commitMessage: workspace.pullRequest.title,
+    activeStackId: stack.id, activeStackTitle: stack.title, activeStackGenerator: stack.generator,
+    activeStackStatus: attempt.activatedAt ? 'verified' : 'draft', changedUnits: stack.commits.length,
+    addedUnits: 0, removedUnits: 0, unchangedUnits: 0, openDirectionsCount: 0,
+    seniorApproved: progress.humanApproved, seniorTotal: progress.humanTotal,
+    agentChecked: progress.agentChecked, agentTotal: progress.agentTotal,
+    rephrasedCommits: stack.commits.map((commit) => ({id: commit.id, sequence: commit.sequence, title: commit.title,
+      level: commit.level === 'low' ? 'low' : 'high',
+      status: commit.status === 'senior-approved' ? 'senior-approved'
+        : commit.agentReview?.verdict === 'passed' || commit.status === 'agent-checked' ? 'agent-checked' : 'pending'})),
+    directions: [],
+  }
+  return {
+    ...fixture, currentHeadSha: target.originalHeadSha, baseSha: target.baseSha,
+    pullRequest: {...fixture.pullRequest, headSha: target.originalHeadSha, baseSha: target.baseSha,
+      activeRoundId: round.id, activeStackId: stack.id, activeStackTitle: stack.title,
+      activeStackStatus: attempt.activatedAt ? 'verified' : 'draft', roundCount: fixture.rounds.length + 1,
+      seniorApproved: progress.humanApproved, seniorTotal: progress.humanTotal},
+    rounds: [round, ...fixture.rounds.map((prior) => ({...prior, state: 'historical' as const, label: 'Historical'}))],
+  }
+}
 
 interface PublicGitHubPullRequest {
   id?: number
@@ -54,7 +93,7 @@ export async function loadPullRequestOverviewData(
   number: string,
 ): Promise<PullRequestOverviewData | null> {
   const fixture = getPullRequestOverviewData(owner, repository, Number(number))
-  if (fixture) return fixture
+  if (fixture) return withVerifiedFixtureRound(fixture)
 
   const pullRequestNumber = Number(number)
   if (

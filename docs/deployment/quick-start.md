@@ -20,8 +20,8 @@ npm run preview:up
 ```
 
 The wrapper refuses a dirty checkout and labels/tags the image with the exact
-commit SHA. It uses the pinned Node image and locked dependencies. No local npm
-installation is needed for this wrapper, which uses only Node built-ins.
+commit SHA. It uses the pinned Node image and locked dependencies. No local dependency
+installation (`npm ci`) is needed for this wrapper, which uses only Node built-ins.
 
 Open <http://localhost:3000>, choose **Upload result**, and upload the dialog's
 example or `fixtures/valid.reviewstack`. The worker independently verifies the

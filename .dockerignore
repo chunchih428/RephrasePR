@@ -7,6 +7,8 @@
 !LICENSE
 !prisma/
 !prisma/schema.prisma
+!prisma/migrations/
+!prisma/migrations/**
 !ops/
 !ops/next-lint-glob/
 !ops/next-lint-glob/package.json
@@ -19,6 +21,7 @@
 !fixtures/repository.json
 !scripts/
 !scripts/validate-reviewstack-worker.ts
+!scripts/check-prisma-runtime.ts
 
 # Regenerate platform-specific code inside the Linux build.
 src/generated/**

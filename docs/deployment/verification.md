@@ -10,10 +10,10 @@ not accepted test failures or disabled assertions in the new suite.
 | Comments | Bounds and control characters, unsafe file paths, immutable file/line/side anchors, submitted comment persistence through existing service tests. |
 | Credentials | Explicit absolute credential path, signed-out/malformed/directory cases, atomic replacement, POSIX file permissions, safe storage failure messages. |
 | Source context | Real Git-object reads for bounded gaps, invalid repository bindings and immutable file/tree identifiers, oversize files/gaps, absent source lines. |
-| Database | Initial migration on fresh PostgreSQL 16, schema drift rejection, real deletion of an approved active stack with cyclic event/state references, neighboring-PR and shared-artifact isolation. |
+| Database | Initial migration on fresh PostgreSQL 16, schema drift rejection, real deletion of an approved active stack with cyclic event/state references, neighboring-PR and shared-artifact isolation; actual musl Prisma schema engine migration and native client query from the preview image. |
 | Origin | Exact configured application origin, loopback development support, hostile Host/forwarded-header rejection, invalid configuration fails closed, required upload Origin. |
 | Release boundary | Actual Linux production container returns non-cacheable 503 on pages/APIs/images, GET/POST/DELETE/OPTIONS, normal and prefetch requests. |
-| Preview runtime | Non-root/read-only/resource-limited/internal-network Compose instance; packaged static assets and local Git worker; upload to final-tree verification and workspace rendering; persisted artifacts after restart. |
+| Preview runtime | Non-root/read-only/resource-limited/internal-network Compose instance; packaged static assets and local Git worker; upload to final-tree verification and actual workspace content (not just a streamed HTTP 200); exact fixture Head available in the layout; persisted artifacts after restart. |
 | Browser | Chromium clicks the hydrated upload UI, uploads the deterministic bundle, opens the verified workspace, checks Original Diff navigation and absence of uncaught page errors. |
 | Dependencies and history | Locked install, npm audit, pinned base image, Trivy Critical/High image gate, checksum-verified Gitleaks scan of Git history. |
 
@@ -39,6 +39,12 @@ npm 10.9.2, and an isolated PostgreSQL 16 instance containing only test rows.
 The source checkpoint and final results are recorded in the remediation handoff.
 The GitHub Actions run for the exact published commit is the Linux/container
 evidence; an unexecuted workflow is not a passing result.
+
+The first image scan rejected the Debian 12 candidate for OS findings and the
+base image's bundled npm tree. [ADR-008](../../Spec/adr/008-minimal-fixture-container-runtime.md)
+records the Alpine/musl runtime change and removal of unused package managers.
+The Critical/High gate includes unfixed findings; no ignore list or severity
+relaxation was introduced. The rejected scan remains a historical workflow artifact.
 
 Production remains blocked by secure identity/session lifecycle, current GitHub
 repository authorization, secret management, encrypted durable artifacts/jobs,

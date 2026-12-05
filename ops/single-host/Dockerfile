@@ -1,10 +1,10 @@
 # Release packaging only; this does not approve production traffic or local workers.
 # Pinned official multi-platform image index, resolved on 2026-12-05.
-FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS base
+FROM node:22-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694 AS base
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
+RUN apk upgrade --no-cache \
+    && apk add --no-cache openssl ca-certificates zlib libgcc libstdc++
 
 FROM base AS dependencies
 COPY package.json package-lock.json ./
@@ -30,6 +30,9 @@ COPY ops/next-lint-glob/ ./ops/next-lint-glob/
 RUN npm ci --omit=dev --legacy-peer-deps
 
 FROM base AS runtime
+# Runtime entrypoints invoke Node directly. Do not ship unused package-manager trees.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-* \
+    && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/yarn /usr/local/bin/yarnpkg /usr/local/bin/corepack
 ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0 \
     PORT=3000 \
@@ -51,8 +54,7 @@ CMD ["node", "server.js"]
 # Opt-in, synthetic fixture preview. Production remains the default final target.
 FROM runtime AS fixture-preview
 USER root
-RUN apt-get update && apt-get install -y --no-install-recommends git \
-    && rm -rf /var/lib/apt/lists/* \
+RUN apk add --no-cache git \
     && mkdir -p /app/.data && chown node:node /app/.data
 COPY --from=preview-dependencies --chown=node:node /app/node_modules/ ./node_modules/
 COPY --from=builder --chown=node:node /app/src/ ./src/
@@ -60,6 +62,8 @@ COPY --chown=node:node tsconfig.json ./tsconfig.json
 COPY --chown=node:node schemas/ ./schemas/
 COPY --chown=node:node fixtures/repository.json fixtures/checkout-platform.bundle fixtures/valid.reviewstack ./fixtures/
 COPY --chown=node:node scripts/validate-reviewstack-worker.ts ./scripts/validate-reviewstack-worker.ts
+COPY --chown=node:node scripts/check-prisma-runtime.ts ./scripts/check-prisma-runtime.ts
+COPY --chown=node:node prisma/ ./prisma/
 ENV REVIEW_STACK_DEPLOYMENT_TIER=preview \
     REVIEW_STACK_AGENT_MODE=disabled \
     REVIEW_STACK_DATA_ROOT=/app/.data

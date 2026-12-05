@@ -8,7 +8,9 @@ assert(parsed.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includ
   && !parsed.username && !parsed.password && parsed.pathname === '/' && !parsed.search && !parsed.hash,
 'Fixture smoke checks require a loopback HTTP origin.')
 async function request(path, options = {}) {
-  return fetch(new URL(path, origin), {redirect: 'manual', signal: AbortSignal.timeout(30_000), ...options})
+  const target = new URL(path, origin)
+  assert.equal(target.origin, parsed.origin, 'Fixture smoke requests must stay on the configured loopback origin.')
+  return fetch(target, {redirect: 'manual', signal: AbortSignal.timeout(30_000), ...options})
 }
 for (let attempt = 0; ; attempt++) {
   try {
@@ -44,7 +46,9 @@ for (let poll = 0; ; poll++) {
   const state = await response.json()
   assert.notEqual(state.state, 'invalid', 'The fixture worker must pass archive, patch, and final-tree checks.')
   if (state.state === 'verified') {
-    assert.equal((await request(state.reviewUrl)).status, 200, 'Verified workspace must render.')
+    const workspace = await request(state.reviewUrl)
+    assert.equal(workspace.status, 200, 'Verified workspace must render.')
+    assert.match(await workspace.text(), /Rephrased Commits/, 'A streamed not-found page must not pass as a workspace.')
     break
   }
   assert(poll < 44, 'The fixture worker did not finish within its bounded deadline.')

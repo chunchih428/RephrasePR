@@ -93,18 +93,10 @@ jobs:
           npm ci --legacy-peer-deps
           npx playwright install --with-deps chromium
       - name: Build the Linux fixture preview and default blocked production image
+        id: images
         run: |
           docker build --file ops/single-host/Dockerfile --target fixture-preview --build-arg RELEASE_SHA="$RELEASE_SHA" --tag review-stack-fixture:ci .
           docker build --file ops/single-host/Dockerfile --target production --build-arg RELEASE_SHA="$RELEASE_SHA" --tag review-stack-production:ci .
-      - name: Scan container OS and application dependencies
-        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78
-        with:
-          image-ref: review-stack-fixture:ci
-          format: json
-          output: container-scan.json
-          severity: CRITICAL,HIGH
-          exit-code: "1"
-          scanners: vuln
       - name: Verify the production release boundary on the actual container
         run: |
           docker network create --internal review-stack-ci
@@ -112,6 +104,15 @@ jobs:
           node scripts/wait-for-runtime.mjs http://localhost:3001/api/health 503
           REVIEW_STACK_SMOKE_ORIGIN=http://localhost:3001 npm run smoke:release-boundary
           docker rm --force blocked-release
+      - name: Verify musl Prisma migration and native query against a disposable database
+        run: |
+          docker run --detach --name native-db --network review-stack-ci --tmpfs /var/lib/postgresql/data:rw,size=128m --env POSTGRES_USER=review_stack_test --env POSTGRES_PASSWORD=fixture_test_only --env POSTGRES_DB=review_stack_test postgres:16-alpine
+          for attempt in $(seq 1 30); do
+            if docker exec native-db pg_isready -U review_stack_test -d review_stack_test; then break; fi
+            sleep 1
+          done
+          docker run --rm --read-only --tmpfs /tmp:rw,size=64m --network review-stack-ci --entrypoint node --env DATABASE_URL=postgresql://review_stack_test:fixture_test_only@native-db:5432/review_stack_test --env DIRECT_URL=postgresql://review_stack_test:fixture_test_only@native-db:5432/review_stack_test review-stack-fixture:ci node_modules/prisma/build/index.js migrate deploy
+          docker run --rm --read-only --tmpfs /tmp:rw,size=64m --network review-stack-ci --entrypoint node --env DATABASE_URL=postgresql://review_stack_test:fixture_test_only@native-db:5432/review_stack_test --env DIRECT_URL=postgresql://review_stack_test:fixture_test_only@native-db:5432/review_stack_test review-stack-fixture:ci --import tsx scripts/check-prisma-runtime.ts
       - name: Verify preview resources, network isolation, and fixture worker
         run: |
           docker tag review-stack-fixture:ci "review-stack-fixture:$RELEASE_SHA"
@@ -122,6 +123,16 @@ jobs:
           docker compose --project-name review-stack-ci --file ops/single-host/compose.preview.yaml restart web
           node scripts/wait-for-runtime.mjs http://localhost:3000/api/health 200
           npm run smoke:fixture
+      - name: Scan container OS and application dependencies
+        if: always() && steps.images.outcome == 'success'
+        uses: aquasecurity/trivy-action@475ab18123c21804f6ef7a5d0f5c80d7f136cc78
+        with:
+          image-ref: review-stack-fixture:ci
+          format: json
+          output: container-scan.json
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          scanners: vuln
       - name: Retain image scan evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -142,4 +153,4 @@ jobs:
         if: always()
         run: |
           docker compose --project-name review-stack-ci --file ops/single-host/compose.preview.yaml down --volumes
-          docker rm --force blocked-release 2>/dev/null || true
+          docker rm --force blocked-release native-db 2>/dev/null || true
